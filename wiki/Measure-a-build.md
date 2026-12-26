@@ -35,7 +35,7 @@ at the right of the heading. The panel still shows the last result.
 | Placement | When to use it |
 | --- | --- |
 | Auto | Start here. On the deck of a grid it normally gives Fixed, on terrain Ground. If the support is unclear, choose a placement and click again |
-| Fixed | Keeps the full position and tilt of a dynamic child. It gives a [plain pin](Pools-and-slots.md#pinned-at-a-fixed-spot) |
+| Fixed | Keeps the full position of a dynamic child, and its tilt if that is more than 1° ([more on this](#a-yaw-or-both-axes)). It gives a [plain pin](Pools-and-slots.md#pinned-at-a-fixed-spot) |
 | Ground | Works out height and tilt anew from the terrain. It gives a [pin to the ground](Pools-and-slots.md#pinned-to-the-ground-beside-its-parent). A static child always needs it. Check the heading and the horizontal offsets |
 
 A new parent sets the placement back to Auto. If you see **No parent**, right-click to get to **Select Parent Grid** and
@@ -186,23 +186,43 @@ chat names the structure. They still copy the pin or the offset.
 
 - **Measure a grid that stands as built.** The pin then fits every pose, as each stands on its own bottom centre, where
   there is room for it. Use `Poses="false"` on a slot without that room.
-- A **Fixed** pin measured on a tipped child has the tilt in it. It is right only for a slot with `Poses="false"`.
+- A **Fixed** pin measured on a tipped child has the turn in it. It is right only for a slot with `Poses="false"`.
 - A **Ground** pin measured on a tipped child drops the tilt, and it is off to the side by about half the height of the
   grid.
 - A tipped parent gives a wrong pin, and the **Ground** tool gives a wrong offset for a tipped grid.
 - A pasted build gives no warning, as Scrapyard doesn't know which structure it is.
 
-### Precision of copied pins
+### A Yaw or both axes
 
-A copied pin looks like this:
+A grid that stands level on its parent gives a fixed pin with a `Yaw`:
+
+```xml
+<Pinned Yaw="270">
+  <Offset x="-1.692" y="2.5" z="9.201" />
+</Pinned>
+```
+
+It is also given when the grid is tilted by up to 1° against its parent, pitch and roll together, as a build that rests
+on its wheels or landing gear is hardly ever quite level. The pin then leaves the tilt out, and the panel says so:
+**Levelled. 0.4° of tilt left out.** The offset stays as measured, so the grid can stand a little higher or lower at its
+ends, up to 1.7 cm for each metre from its [pivot](Structures.md#the-pivot-and-the-box).
+
+With a `Yaw` you can add more headings by hand. `Yaw="0 180"` lets the grid look either way.
+
+With more tilt the pin has both axes instead, and the grid keeps its tilt:
 
 ```xml
 <Pinned>
-  <Offset x="-1.692" y="2.5" z="9.201" />
-  <Forward x="-1" y="0" z="0" />
-  <Up x="0" y="1" z="0" />
+  <Offset x="0.015" y="2.386" z="4.991" />
+  <Forward x="1" y="0" z="0.0061" />
+  <Up x="0.0011" y="0.9823" z="-0.1872" />
 </Pinned>
 ```
+
+To keep a tilt of less than 1°, run `/sy measure fixed`. The chat shows the measured `Forward` and `Up`. Write them into
+the pin in place of the `Yaw`.
+
+### Precision of copied pins
 
 **Paste the numbers as they are,** with all their digits, so that the grid keeps its place.
 

@@ -1076,6 +1076,8 @@ authoring](notes/authoring.md). The decisions:
 - **A copied pin is shortened only if it stays the same:** within 1 mm for each component of the offset and 0.005° of
   rotation. The client reads the short text back with the reader and the planner of the engine. If a check fails, the
   full text is copied. Measurements and messages keep all digits.
+- **A fixed pin that is tilted by at most 1° is copied level, with a `Yaw`.** A parked vehicle is never quite level, and
+  the author wants the heading, which can also be made a list of several. The panel says how much tilt was left out.
 - **Ground works out each step on the client,** from a fit of the terrain that the server sends once. If that doesn't
   fit into one message, the server answers each step. A copy is always a fresh calculation on the server, and it is
   written only if it agrees with the preview on show. In the trial every step was at least a full update faster than one

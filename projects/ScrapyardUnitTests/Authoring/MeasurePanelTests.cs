@@ -208,6 +208,37 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(warn, rows.Any(r => r.Visible && r.Fitted.Contains("Pitch and roll reset")));
         }
 
+        [Theory]
+        [InlineData(0, "fixed", null)]
+        [InlineData(0.04, "fixed", null)]
+        [InlineData(0.44, "fixed", "Levelled. 0.4\u00b0 of tilt left out.")]
+        [InlineData(0.99, "fixed", "Levelled. 1.0\u00b0 of tilt left out.")]
+        [InlineData(1.01, "fixed", null)]
+        [InlineData(0.44, "ground", null)]
+        public void TheToolSaysOnThePanelAloneThatItLevelledAPin(double tilt, string placement, string message)
+        {
+            Equip();
+            _world.Target = _world.Parent = SupportTests.Grid(1);
+            Parent();
+            _world.Target.Grids[0].World = MatrixD.CreateRotationX(tilt * System.Math.PI / 180)
+                * MatrixD.CreateTranslation(1, 2, 3);
+            var cycle = new ToolButtons { Right = true, NewRight = true, Shift = true };
+            Press(cycle);
+            if (placement == "ground") Press(cycle);
+            Click();
+            Assert.Single(_copies);
+            Assert.Empty(_lines);
+            var rows = FitMeasurement(1920, 1080).Rows.Where(r => r.Visible).ToList();
+            Assert.Single(rows, r => r.Label == (placement == "ground" ? "Ground" : "Fixed"));
+            var levelled = rows.Where(r => r.Fitted.Contains("Levelled")).ToList();
+            Assert.Equal(message, levelled.Select(r => r.Fitted).SingleOrDefault());
+            if (message != null) Assert.Equal(Text, levelled[0].Colour);
+
+            // Nothing was copied, so nothing was levelled.
+            _client.Last.Outcome = SelectionOutcome.MeasuredOnly;
+            Assert.DoesNotContain(FitMeasurement(1920, 1080).Rows, r => r.Visible && r.Fitted.Contains("Levelled"));
+        }
+
         private const string Hidden = "Outline hidden \u00b7 out of range or gone";
         private static readonly Outlines BothHidden = new() { From = OutlineState.Hidden, Child = OutlineState.Hidden };
 

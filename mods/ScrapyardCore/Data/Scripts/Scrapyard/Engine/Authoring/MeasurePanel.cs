@@ -124,6 +124,8 @@ namespace Scrapyard.Engine.Authoring
                     bool ground = last.Values.Mode == PinMode.Ground;
                     if (ground && !last.Measured.RequiresGround)
                         rows.Message("Pitch and roll reset. Use Fixed to keep them.", MeterColours.Warning);
+                    string levelled = MeasureText.Levelled(last);
+                    if (levelled != null) rows.Message(levelled, MeterColours.Text);
                     var p = last.Values.OffsetMetres;
                     string xyz = "X " + Metres(p.X) + (ground ? "" : "    Y " + Metres(p.Y)) + "    Z " + Metres(p.Z) + " m";
                     rows.Add(ground ? "Ground" : "Fixed", MeterColours.Text, xyz, MeterColours.Text, .7f, optional: true);

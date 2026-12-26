@@ -1,3 +1,4 @@
+using System;
 using Scrapyard.Engine.Content.Definitions;
 using VRageMath;
 
@@ -13,6 +14,16 @@ namespace Scrapyard.Engine.Authoring
         public Vector3D Up => _local.Up;
         public readonly double YawRadians;
         public readonly string Note;
+
+        /// <summary>The largest <see cref="TiltDegrees"/> that the copied pin leaves out, in degrees.</summary>
+        internal const double MostLevelled = 1;
+
+        /// <summary>The angle between the Up of the two pieces, so pitch and roll together. 0 for a ground pin.</summary>
+        internal double TiltDegrees => Mode == PinMode.Ground ? 0
+            : Math.Atan2(new Vector2D(Up.X, Up.Z).Length(), Up.Y) * 180 / Math.PI;
+
+        /// <summary>A fixed pin that is copied with a Yaw in place of its axes.</summary>
+        internal bool Levelled => Mode == PinMode.Fixed && TiltDegrees <= MostLevelled;
 
         internal Measurement(MatrixD local)
         {

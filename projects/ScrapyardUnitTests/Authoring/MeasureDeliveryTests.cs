@@ -30,7 +30,7 @@ namespace Scrapyard.UnitTests.Authoring
             if (ground) Press(cycle);
             Click();
             string expected = ground ? "<Pinned OnGround=\"true\" Yaw=\"0\">\n  <Offset x=\"-3.086\" z=\"9.146\" />\n</Pinned>"
-                : "<Pinned>\n  <Offset x=\"-3.086\" y=\"2.5\" z=\"9.146\" />\n  <Forward x=\"0\" y=\"0\" z=\"-1\" />\n  <Up x=\"0\" y=\"1\" z=\"0\" />\n</Pinned>";
+                : "<Pinned Yaw=\"0\">\n  <Offset x=\"-3.086\" y=\"2.5\" z=\"9.146\" />\n</Pinned>";
             Assert.Equal(expected, Assert.Single(_copies));
             Assert.Equal(-3.085979, _client.Last.Values.OffsetMetres.X, 10);
             string command = ground ? "measure ground" : "measure fixed";
@@ -90,10 +90,13 @@ namespace Scrapyard.UnitTests.Authoring
             var forward = new Vector3D(x, 0, -Math.Sqrt(1 - x * x));
             _world.Target.Grids[0].World = MatrixD.CreateWorld(new Vector3D(1, 0.0625, 2), forward, Vector3D.Up);
             Type("measure fixed");
+            Assert.Equal("<Pinned Yaw=\"1.79\">\n  <Offset x=\"1\" y=\"0.062\" z=\"2\" />\n</Pinned>", Assert.Single(_copies));
+
+            // A roll of 60 degrees keeps the axes.
+            _world.Target.Grids[0].World = MatrixD.CreateWorld(new Vector3D(1, 0.0625, 2), forward, new Vector3D(-forward.Z, 0.5, x));
+            Type("measure fixed");
             Assert.Equal(x, _client.Last.Values.Forward.X);
-            Assert.Equal("<Pinned>\n  <Offset x=\"1\" y=\"0.062\" z=\"2\" />\n" +
-                "  <Forward x=\"0.0312\" y=\"0\" z=\"-0.9995\" />\n  <Up x=\"0\" y=\"1\" z=\"0\" />\n</Pinned>",
-                Assert.Single(_copies));
+            Assert.Contains("\n  <Forward x=\"0.0312\" y=\"0\" z=\"-0.9995\" />\n", _copies.Last());
         }
 
         [Theory]
@@ -233,8 +236,28 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(7, rows.Length);
             Assert.All(rows, row => Assert.InRange(row.Length, 1, 42));
             Assert.DoesNotContain("11000000000000000", string.Join("\n", _lines));
-            Assert.Contains("<Forward ", Assert.Single(_copies));
-            Assert.Contains("<Up ", _copies[0]);
+            Assert.StartsWith("<Pinned Yaw=\"339.95\">\n  <Offset ", Assert.Single(_copies));
+            Assert.DoesNotContain("<Forward ", _copies[0]);
+        }
+
+        [Theory]
+        [InlineData(true, 0.04, null)]
+        [InlineData(false, 0.44, "Levelled. 0.4\u00b0 of tilt left out.")]
+        [InlineData(true, 0.99, "Levelled. 1.0\u00b0 of tilt left out.")]
+        [InlineData(false, 1.01, null)]
+        public void TheCommandSaysInChatHowMuchTiltItLeftOut(bool local, double tilt, string line)
+        {
+            StartDelivery(local);
+            _world.Target = _world.Parent = SupportTests.Grid(1);
+            if (local) Type("measure parent"); else Deliver("measure parent");
+            _world.Target = SupportTests.Grid(2);
+            _world.Target.Grids[0].World = MatrixD.CreateRotationX(tilt * Math.PI / 180) * MatrixD.CreateTranslation(1, 2, 3);
+            if (local) Type("measure fixed"); else Deliver("measure fixed");
+            var rows = _lines.Last().Split('\n');
+            Assert.StartsWith("Up  ", rows[5]);
+            if (line != null) Assert.Equal(line, rows[6]);
+            else Assert.DoesNotContain("Levelled", _lines.Last());
+            Assert.Equal(tilt < 1, _copies.Single().StartsWith("<Pinned Yaw=\"0\">"));
         }
 
         [Fact]

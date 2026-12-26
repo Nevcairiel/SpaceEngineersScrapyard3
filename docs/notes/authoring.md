@@ -216,8 +216,9 @@ A ground pin is only measured if exactly one planet's gravity reaches each of th
   than 1e−5.
 - The client can copy a shorter text than this exact one, by rules of its own (`PinXml.Clipboard`). It never saves a pin
   that was refused here.
-- A fixed pin always has both axes. A pin with a fixed `Yaw` instead is the same thing written by hand: the reader makes
-  both axes of it with the same rounded sine and cosine that the prefabs use.
+- The exact text of a fixed pin always has both axes. A pin with a fixed `Yaw` instead is the same thing in short: the
+  reader makes both axes of it with the same rounded sine and cosine that the prefabs use. The clipboard gets that form
+  for a [level pin](#level-pins).
 
 ### What tests the export
 
@@ -915,8 +916,8 @@ the wiki under [Precision of copied pins](../../wiki/Measure-a-build.md#precisio
 - Each offset must be within 1 mm. Ground keeps its check of the heading, 1e-5 of a unit direction. Fixed goes through
   `PlanJob.Local` and checks the combined rotation of all three axes and the shortest change in `PinnedTurn`, each at
   most 0.005°. A switch between `Forward` and `Up` near the vertical is refused.
-- If one check fails or the text isn't shorter, the exact text is copied. The exact placement and its text always belong
-  together.
+- For a ground pin, and a fixed one that keeps its axes: if one check fails or the text isn't shorter, the exact text is
+  copied. The exact placement and its text always belong together.
 - The server, the messages, the preview and Ground keep their full precision. `PinXml.Number` is exact, and
   `GroundOffset` uses it too.
 
@@ -929,6 +930,22 @@ isn't promised.
 
 Both kinds of rounded pins were pasted on the client and looked right. A truck spawned from its copied pin settled 0.306
 mm and 0.000039° from the measured one.
+
+### Level pins
+
+A fixed pin whose child is tilted by at most 1° against its parent is copied with a `Yaw` in place of the axes
+(`Measurement.Levelled`, `PinXml.Level`). The tilt is the angle between the two Ups, so pitch and roll count together.
+
+- The `Yaw` is the heading of `PlanJob.PinnedTurn` in two decimals, which keeps it within 0.005°. It is always written,
+  also as `0`, so that an author can make a list of it. The offset is rounded as above, and given in full if that
+  misses it by more than 1 mm.
+- A levelled pin never goes back to the axes, so what the panel and the chat say about it always fits the copy.
+- **It can't sink the child into a level floor.** A tilted grid rests on its lowest edge and the pivot lies above that,
+  so the level grid stands a little higher. On a floor that slopes by up to 1° itself it can be off by 1.7 cm for each
+  metre from the pivot.
+- The panel names the tilt from 0.05° on, as less would read as 0.0°. The tool says nothing in chat. The command does,
+  below `Forward` and `Up`, which stay the measured ones.
+- Hendrik set the limit, and that there is no switch for it.
 
 ## Panels
 

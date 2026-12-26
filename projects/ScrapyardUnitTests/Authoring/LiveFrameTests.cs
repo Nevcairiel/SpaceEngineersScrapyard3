@@ -360,7 +360,7 @@ namespace Scrapyard.UnitTests.Authoring
             // Only the packet to a guest has a limit.
             Assert.Equal(local, _client.Last.Measured.Check != null);
             Assert.NotNull(_client.Last.From.Check);
-            Assert.StartsWith("<Pinned>", Assert.Single(_copies));
+            Assert.StartsWith("<Pinned Yaw=\"0\">", Assert.Single(_copies));
         }
 
         [Fact]
@@ -501,7 +501,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Contains("ground lift", _lines.Last());
             Target(20, "Cart");
             Deliver("measure");
-            Assert.StartsWith("<Pinned>", Assert.Single(_copies));
+            Assert.StartsWith("<Pinned Yaw=\"0\">", Assert.Single(_copies));
             Assert.Null(_client.Last.From.Check);
             Assert.DoesNotContain("parent as", _lines.Last());
             Deliver("measure ground");
@@ -558,7 +558,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.True(_client.Last.Measured.FrameIssue);
             Assert.Contains("equally good", _lines.Last());
             Assert.Contains("Set Up and Forward on the structure", _lines.Last());
-            Assert.StartsWith("<Pinned>", Assert.Single(_copies));
+            Assert.StartsWith("<Pinned Yaw=\"0\">", Assert.Single(_copies));
         }
 
         [Theory]
@@ -597,7 +597,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.NotNull(_client.From);
             Assert.Empty(_copies);
             MeasureCommand(local, "fixed");
-            Assert.StartsWith("<Pinned>", Assert.Single(_copies));
+            Assert.StartsWith("<Pinned Yaw=\"0\">", Assert.Single(_copies));
         }
     }
 }

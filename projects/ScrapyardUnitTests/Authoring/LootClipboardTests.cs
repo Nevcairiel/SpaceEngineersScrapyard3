@@ -278,8 +278,7 @@ namespace Scrapyard.UnitTests.Authoring
                 return;
             }
             if (!direct) _client.Receive(Answer(), true);
-            Assert.Equal("<Pinned>\n  <Offset x=\"0\" y=\"0\" z=\"0\" />\n  <Forward x=\"0\" y=\"0\" z=\"-1\" />\n"
-                + "  <Up x=\"0\" y=\"1\" z=\"0\" />\n</Pinned>", Assert.Single(_copies));
+            Assert.Equal("<Pinned Yaw=\"0\">\n  <Offset x=\"0\" y=\"0\" z=\"0\" />\n</Pinned>", Assert.Single(_copies));
         }
 
         [Theory]

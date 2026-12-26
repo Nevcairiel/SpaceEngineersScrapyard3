@@ -260,7 +260,7 @@ namespace Scrapyard.Engine.Commands
                 new CommandArgument(CommandField.As, "as", "structure", "Measures with the pivot and the facing of this structure.", null, CommandValue.ContentId));
             var mode = new CommandGroup("placement", "it goes by what the build stands on",
                 Keyword(CommandField.Ground, "ground", "Gives a pin to the ground."),
-                Keyword(CommandField.Fixed, "fixed", "Gives a plain pin, with the full position and tilt."));
+                Keyword(CommandField.Fixed, "fixed", "Gives a plain pin, with the full position. A tilt of up to 1 degree is left out."));
             yield return new CommandDefinition(CommandKind.Measure, "measure", 14, "Measures where one build stands beside another.",
                 "Aim at the parent and select it, then aim at the other build. If the two can be used for a pin, it is copied.",
                 new[] { new CommandGroup("select", null, Keyword(CommandField.From, "parent", "Selects the build you aim at as the parent.")), use },

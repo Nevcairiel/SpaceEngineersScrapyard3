@@ -107,6 +107,14 @@ namespace Scrapyard.Engine.Authoring
             return check.Warn;
         }
 
+        // That the copied pin has no tilt, where there was one to speak of. Null: nothing to say.
+        internal static string Levelled(MeasureResult result)
+        {
+            var m = result.Values;
+            return result.Outcome == SelectionOutcome.Exportable && m.Levelled && m.TiltDegrees >= 0.05
+                ? "Levelled. " + m.TiltDegrees.ToString("0.0", CultureInfo.InvariantCulture) + "\u00b0 of tilt left out." : null;
+        }
+
         public static void Show(MeasureResult result, Action<string> display)
         {
             var lines = new List<string>();
@@ -130,6 +138,8 @@ namespace Scrapyard.Engine.Authoring
                     lines.Add("XYZ  " + Vector(m.OffsetMetres) + " m");
                     lines.Add("Forward  " + Vector(m.Forward));
                     lines.Add("Up  " + Vector(m.Up));
+                    string levelled = Levelled(result);
+                    if (levelled != null) lines.Add(levelled);
                 }
                 else
                 {

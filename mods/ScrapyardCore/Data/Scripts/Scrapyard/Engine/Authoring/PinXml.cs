@@ -62,15 +62,18 @@ namespace Scrapyard.Engine.Authoring
 
         private static string Text(PinnedXml xml)
         {
-            if (xml.OnGround != null)
-                return "<Pinned OnGround=\"true\" Yaw=\"" + xml.Yaw + "\">\n" + Element("Offset", xml.Offset) + "</Pinned>";
+            if (xml.Yaw != null)
+                return "<Pinned" + (xml.OnGround != null ? " OnGround=\"true\"" : "") + " Yaw=\"" + xml.Yaw + "\">\n"
+                    + Element("Offset", xml.Offset) + "</Pinned>";
             return "<Pinned>\n" + Element("Offset", xml.Offset) + Element("Forward", xml.Forward)
                 + Element("Up", xml.Up) + "</Pinned>";
         }
 
-        // Only called after exact export succeeds. Keep the whole exact pin on any loss of precision.
+        // Only called after exact export succeeds. Keep the whole exact pin on any loss of precision,
+        // but for the small tilt that a levelled pin leaves out.
         internal static string Clipboard(Measurement value, string exact)
         {
+            if (value.Levelled) return Level(value);
             bool ground = value.Mode == PinMode.Ground;
             var xml = new PinnedXml { Offset = Rounded(value.OffsetMetres, 3, ground) };
             if (ground)
@@ -92,6 +95,23 @@ namespace Scrapyard.Engine.Authoring
             bool safe = ground ? SameTurn(value.YawRadians, Headings.FromDegrees(pin.Yaw))
                 : SameRotation(value, PlanJob.Local(pin));
             return safe ? shorter : exact;
+        }
+
+        // The heading alone, for a piece that is all but level in its parent. Two decimals keep it
+        // within the 0.005 degrees of a copy.
+        private static string Level(Measurement value)
+        {
+            var before = MatrixD.CreateWorld(Vector3D.Zero, value.Forward, value.Up);
+            double degrees = Math.Round(PlanJob.PinnedTurn(before) * 180 / Math.PI, 2);
+            var xml = new PinnedXml
+            {
+                Offset = Rounded(value.OffsetMetres, 3),
+                Yaw = ShortNumber(degrees == 360 ? 0 : degrees)
+            };
+            var pin = Read(xml);
+            if (pin == null || !Near(pin.Offset, value.OffsetMetres))
+                xml.Offset = Vector(value.OffsetMetres);
+            return Text(xml);
         }
 
         private static bool SameRotation(Measurement value, MatrixD after)

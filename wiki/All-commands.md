@@ -316,7 +316,7 @@ Measures where one build stands beside another. Aim at the parent and select it,
 | `parent` | Selects the build you aim at as the parent. | It is needed. |
 | `as <structure>` | Measures with the pivot and the facing of this structure. | a grid that Scrapyard placed has its own structure, and any other build is measured as it stands. |
 | `ground` | Gives a pin to the ground. | it goes by what the build stands on. |
-| `fixed` | Gives a plain pin, with the full position and tilt. | it goes by what the build stands on. |
+| `fixed` | Gives a plain pin, with the full position. A tilt of up to 1 degree is left out. | it goes by what the build stands on. |
 | `clear` | Forgets the parent. | It is needed. |
 
 Examples:
