@@ -62,9 +62,11 @@ trap {
     Exit-RunFailed $_.Exception.Message
 }
 
-function Get-GridCount([string] $of) {
+# The entity ids of the world's grids. A grid's own is the first one in it.
+function Get-GridIds([string] $of) {
     $sector = [System.IO.File]::ReadAllText((Join-Path $of 'SANDBOX_0_0_0_.sbs'))
-    return [regex]::Matches($sector, '<MyObjectBuilder_EntityBase xsi:type="MyObjectBuilder_CubeGrid">').Count
+    return [regex]::Matches($sector, '(?s)<MyObjectBuilder_EntityBase xsi:type="MyObjectBuilder_CubeGrid">.*?<EntityId>(-?\d+)</EntityId>') |
+        ForEach-Object { $_.Groups[1].Value }
 }
 
 $World = (Resolve-Path -LiteralPath $World).ProviderPath.TrimEnd('\')
@@ -117,9 +119,13 @@ if ($from.StartsWith($to, 'OrdinalIgnoreCase') -or $to.StartsWith($from, 'Ordina
 if ((Split-Path -Leaf $World) -ne $sessionName) {
     Write-Host "NOTE: the world's folder is not named '$sessionName'. Played from there it takes its settings from the save of that name" -ForegroundColor Yellow
 }
+# Copied before the old one goes: the world could be that one under another path.
+$new = "$copy.new"
+if (Test-Path -LiteralPath $new) { Remove-Item -LiteralPath $new -Recurse -Force }
+Copy-Item -LiteralPath $World -Destination $new -Recurse
 if (Test-Path -LiteralPath $copy) { Remove-Item -LiteralPath $copy -Recurse -Force }
-Copy-Item -LiteralPath $World -Destination $copy -Recurse
-$before = Get-GridCount $copy
+Move-Item -LiteralPath $new -Destination $copy
+$before = @(Get-GridIds $copy)
 
 $ready = $false
 $saved = $false
@@ -149,7 +155,8 @@ if (-not $ready) { Exit-RunFailed 'the world was not loaded' }
 
 Write-Step 'Result'
 $lines = (Get-RunLog) -split "`n"
-$after = Get-GridCount $copy
+$after = @(Get-GridIds $copy)
+$lost = @($before | Where-Object { $after -notcontains $_ })
 $modErrors = @(Get-ModErrorLines $lines)
 # What the content's own messages look like, with the capitals.
 $engineErrors = @(Get-EngineErrors $lines) + @($lines | Where-Object { $_ -cmatch 'Scrapyard: ERROR ' })
@@ -159,12 +166,12 @@ Write-Host "loaded: $(@($lines | Where-Object { $_ -match 'Loading session:' } |
 if ($contentRead) { $contentRead | ForEach-Object { Write-Host $_.Trim() } } else { Write-Host 'the engine did not run: no line about its content' }
 @($lines | Where-Object { $_ -cmatch 'Scrapyard: director: started' }) | ForEach-Object { Write-Host $_.Trim() }
 Write-Host "saved by the stop: $saved"
-Write-Host "grids: $before before, $after after"
+Write-Host "grids: $($before.Count) before, $($after.Count) after, $($lost.Count) lost$(if ($lost) { ": $($lost -join ', ')" })"
 if ($modErrors) { $modErrors | ForEach-Object { Write-Host $_ } }
 if ($engineErrors) { Write-EngineErrors $engineErrors }
 
 Write-Host ''
-if ($saved -and $contentRead -and $after -ge $before -and -not $modErrors -and -not $engineErrors) {
+if ($saved -and $contentRead -and -not $lost -and -not $modErrors -and -not $engineErrors) {
     Write-Host 'RESULT: passed' -ForegroundColor Green
     exit 0
 }
