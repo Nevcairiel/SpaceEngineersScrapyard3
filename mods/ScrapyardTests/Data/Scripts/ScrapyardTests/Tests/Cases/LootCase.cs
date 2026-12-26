@@ -55,6 +55,9 @@ namespace Scrapyard.Tests.Cases
         public const string Freight3Prefab = "[AmmoMagazine/RapidFireAutomaticRifleGun_Mag_50rd 3]";
         public const string TurretPrefab = "[AmmoMagazine/RapidFireAutomaticRifleGun_Mag_50rd 10]";
 
+        /// <summary>The magazine that all three hold in the prefab.</summary>
+        public const string Magazine = "RapidFireAutomaticRifleGun_Mag_50rd";
+
         public const int MostTicksToSpawn = 900;
 
         // The ground the case's hangar stands on: steeper and rougher than a building of the
@@ -253,6 +256,44 @@ namespace Scrapyard.Tests.Cases
         public static MyInventory Inventory(IMySlimBlock slim, int index = 0)
         {
             return (MyInventory)slim.FatBlock.GetInventory(index);
+        }
+
+        // One item for each kind of inventory the cases use: what a constraint lets through of
+        // these tells it from another.
+        private static readonly MyDefinitionId[] Probes =
+        {
+            new MyDefinitionId(typeof(MyObjectBuilder_Ore), "Ice"),
+            new MyDefinitionId(typeof(MyObjectBuilder_Ore), "Stone"),
+            new MyDefinitionId(typeof(MyObjectBuilder_Ingot), "Iron"),
+            new MyDefinitionId(typeof(MyObjectBuilder_Component), "SteelPlate"),
+            new MyDefinitionId(typeof(MyObjectBuilder_AmmoMagazine), Magazine),
+            new MyDefinitionId(typeof(MyObjectBuilder_AmmoMagazine), "AntiPersonnelTurret_Mag"),
+        };
+
+        /// <summary>
+        /// The block's inventories as text to compare, whatever they hold: how many there are,
+        /// and of each its limits, its flags and which of a few items its constraint lets through.
+        /// </summary>
+        public static string Limits(IMySlimBlock slim)
+        {
+            int count = slim.FatBlock.InventoryCount;
+            var text = new StringBuilder();
+            text.Append(count).Append(count == 1 ? " inventory" : " inventories");
+            for (int i = 0; i < count; i++)
+            {
+                MyInventory inventory = Inventory(slim, i);
+                text.Append(" [").Append(inventory.MaxVolume).Append(" m³, ").Append(inventory.MaxMass).Append(" kg, ")
+                    .Append(inventory.MaxItemCount).Append(" items, ").Append(inventory.GetFlags()).Append(", takes");
+                foreach (MyDefinitionId probe in Probes)
+                {
+                    if (inventory.CheckConstraint(probe))
+                        text.Append(' ').Append(probe.SubtypeName);
+                }
+
+                text.Append(']');
+            }
+
+            return text.ToString();
         }
 
         /// <summary>

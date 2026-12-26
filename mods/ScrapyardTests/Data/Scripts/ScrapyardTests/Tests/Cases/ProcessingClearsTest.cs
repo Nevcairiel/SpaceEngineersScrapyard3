@@ -34,8 +34,9 @@ namespace Scrapyard.Tests.Cases
     /// of its grids: that one is left out, the others come. Then a grid of the case's own, written by the case, made
     /// once as written and once cleared by the builder's routine: a block with its items in
     /// an aggregate inside an aggregate, an assembler with items in its input and output, a
-    /// block with them only in its own field and one with them in both. No loot queue takes
-    /// part. Every grid it made is removed again.
+    /// block with them only in its own field and one with them in both. Each cleared block has
+    /// the inventories of the uncleared one, with their limits, flags and constraints, and
+    /// takes an item again. No loot queue takes part. Every grid it made is removed again.
     /// </summary>
     public sealed class ProcessingClearsTest : IGameTest, IAbandonableGameTest
     {
@@ -180,6 +181,16 @@ namespace Scrapyard.Tests.Cases
                     yield return step;
             }
 
+            // A block without its inventory's data gets one of the game's own, which for the
+            // turret is smaller and has other flags.
+            Spawn uncleared = spawns[spawns.Length - 1];
+            LootCase.Note(Name, uncleared.Label + ": " + uncleared.Limits);
+            foreach (Spawn spawn in spawns)
+            {
+                if (spawn.Limits != uncleared.Limits)
+                    yield return spawn.Label + ": the hangar has " + spawn.Limits + ", without clearing " + uncleared.Limits;
+            }
+
             foreach (string step in EmptiedGrid())
                 yield return step;
 
@@ -249,6 +260,9 @@ namespace Scrapyard.Tests.Cases
             public string Freight2;
             public string Freight3;
             public string Turret;
+
+            // Seen in the spawn: the inventories of the three blocks, whatever they hold.
+            public string Limits;
         }
 
         // The hangar measured with the spawn's rules and spawned at the site; its three
@@ -294,6 +308,14 @@ namespace Scrapyard.Tests.Cases
                 yield break;
             }
 
+            // Before their contents are read, which needs an inventory.
+            spawn.Limits = "Freight2 " + LootCase.Limits(freight2) + ", Freight3 " + LootCase.Limits(freight3) + ", the turret " + LootCase.Limits(turret);
+            if (freight2.FatBlock.InventoryCount == 0 || freight3.FatBlock.InventoryCount == 0 || turret.FatBlock.InventoryCount == 0)
+            {
+                yield return spawn.Label + ": a block of the hangar lost its inventory: " + spawn.Limits;
+                yield break;
+            }
+
             string held2 = LootCase.Contents(LootCase.Inventory(freight2));
             string held3 = LootCase.Contents(LootCase.Inventory(freight3));
             string heldTurret = LootCase.Contents(LootCase.Inventory(turret));
@@ -302,6 +324,15 @@ namespace Scrapyard.Tests.Cases
             {
                 yield return spawn.Label + ": Freight2 holds " + held2 + ", Freight3 " + held3 + " and the turret " + heldTurret
                     + ", expected " + spawn.Freight2 + ", " + spawn.Freight3 + " and " + spawn.Turret;
+                yield break;
+            }
+
+            wrong = (spawn.Freight2 == "[]" ? Takes("Freight2", freight2, 0, typeof(MyObjectBuilder_AmmoMagazine), LootCase.Magazine) : null)
+                ?? (spawn.Freight3 == "[]" ? Takes("Freight3", freight3, 0, typeof(MyObjectBuilder_AmmoMagazine), LootCase.Magazine) : null)
+                ?? (spawn.Turret == "[]" ? Takes("the turret", turret, 0, typeof(MyObjectBuilder_AmmoMagazine), LootCase.Magazine) : null);
+            if (wrong != null)
+            {
+                yield return spawn.Label + ": " + wrong;
                 yield break;
             }
 
@@ -584,6 +615,12 @@ namespace Scrapyard.Tests.Cases
                     return "the case's grids lack the block at " + at + ": as written " + madeWritten + "; cleared " + madeCleared;
                 if (ItemsIn(emptied.FatBlock) != 0)
                     return "made cleared, the block at " + at + " still holds items: " + madeCleared;
+
+                string limits = LootCase.Limits(slim);
+                string limitsCleared = LootCase.Limits(emptied);
+                LootCase.Note(Name, LootCase.TypeOf(slim) + " of the case's grid: " + limits);
+                if (limitsCleared != limits)
+                    return "made cleared, " + LootCase.TypeOf(slim) + " has " + limitsCleared + ", as written " + limits;
             }
 
             // The generator is made with its own field, which replaces what its component held.
@@ -593,7 +630,25 @@ namespace Scrapyard.Tests.Cases
                 ?? Holds("the assembler's output", (MyInventory)assembler.OutputInventory, "[Component/SteelPlate 20]")
                 ?? Holds("the connector", LootCase.Inventory(asWritten.GetCubeBlock(OwnFieldAt)), "[Ingot/Nickel 5]")
                 ?? Holds("the oxygen generator", LootCase.Inventory(asWritten.GetCubeBlock(BothAt)), "[Ore/Ice 200]");
-            return wrong == null ? null : "made as written, " + wrong + ": " + madeWritten;
+            if (wrong != null)
+                return "made as written, " + wrong + ": " + madeWritten;
+
+            wrong = Takes("the cargo container", clearedGrid.GetCubeBlock(NestedAt), 0, typeof(MyObjectBuilder_Ingot), "Iron")
+                ?? Takes("the assembler's input", clearedGrid.GetCubeBlock(AssemblerAt), 0, typeof(MyObjectBuilder_Ingot), "Iron")
+                ?? Takes("the assembler's output", clearedGrid.GetCubeBlock(AssemblerAt), 1, typeof(MyObjectBuilder_Component), "SteelPlate")
+                ?? Takes("the connector", clearedGrid.GetCubeBlock(OwnFieldAt), 0, typeof(MyObjectBuilder_Ingot), "Nickel")
+                ?? Takes("the oxygen generator", clearedGrid.GetCubeBlock(BothAt), 0, typeof(MyObjectBuilder_Ore), "Ice");
+            return wrong == null ? null : "made cleared, " + wrong;
+        }
+
+        // Puts one item into an inventory that was cleared: null when that is then all it holds.
+        private static string Takes(string what, IMySlimBlock slim, int index, Type type, string subtype)
+        {
+            MyInventory inventory = LootCase.Inventory(slim, index);
+            inventory.AddItems(1, LootCase.Item(type, subtype));
+            string expected = "[" + BlockRemoval.TypeName(new MyDefinitionId(type, subtype).TypeId.ToString()) + "/" + subtype + " 1]";
+            string held = LootCase.Contents(inventory);
+            return held == expected ? null : what + " holds " + held + " after one item was put in, expected " + expected;
         }
 
         private static string Holds(string what, MyInventory inventory, string expected)

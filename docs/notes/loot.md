@@ -257,6 +257,9 @@ The game counts UTF-16 units. It cuts the text at 1000 (`MyObjectBuilder_Datapad
   connector, ship tool base, gatling gun, turret base, drill, missile launcher and oxygen generator (connector and
   oxygen generator tested, the others read).
 - A mod script may use all of these builder types (tested in the build and in the game).
+- **Only the items are taken out, the inventory's data stays.** It holds the limits and flags, and a block without it
+  gets an inventory of the game's own, which can differ. The interior turret of the example's hangar then has 0.08 m³
+  instead of 0.384 m³ and other flags (tested). The case compares each cleared block with the uncleared one.
 - Over 122 builder types of blocks no other field holds items that can be used (read). `ConstructionInventory` is the
   old form of the construction stockpile and is left alone.
 
