@@ -167,9 +167,6 @@ Hendrik has approved none of these yet. The design is made for the first four.
 
 ## Work folders
 
-What is still in `Work`:
-
-- **`SY-Archive`** has the patches, scripts and written reports of the finished phases, and the recordings of the parked
-  rovers. Its `README.txt` explains each archive, and `PATCHES.md` says what each patch measured and which commit it
-  applies to.
-- `SY-Phase10-Work` has only the password of `SY-Torch-Player` and the script that copies it.
+Only **`SY-Archive`** is left in `Work`. It has the patches, scripts and written reports of the finished phases, and the
+recordings of the parked rovers. Its `README.txt` explains each archive, and `PATCHES.md` says what each patch measured
+and which commit it applies to.

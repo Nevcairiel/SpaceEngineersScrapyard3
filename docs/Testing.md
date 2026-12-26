@@ -78,8 +78,7 @@ and how to prove a save. The [checks](notes/testing.md#checks-with-a-player) are
 - Keep a copy of the server's configuration first.
 - After each start look at the log: the server listens on `127.0.0.1:27017`, the mods loaded, and the player is an
   admin. An autosave can take a promotion back.
-- Prefer no password while it listens on loopback only. Check that before you remove one. Give Hendrik the address
-  together with whether a password is needed.
+- **It has no password,** as it listens on `127.0.0.1` only. Check that before each start.
 - Afterwards wait until the player has left and the save is complete. Then stop the server, put the configuration back
   and compare it with the copy.
 
