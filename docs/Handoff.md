@@ -29,8 +29,8 @@ about a large dynamic grid in the ground are new.
 tour, with the director off. Nobody has seen its signals, its datapads in play, or a client on a server with it. The
 engine was tested for all of that with the example mod.
 
-**Compare the next run** with the last results in the work folder `SY-Phase12-Part3-Work`: `Best1` of the content check,
-and `Closing1` of the suite with `Closing1-FarPlanet` and `Closing1-DamagedTable`.
+**The results of the last full content check** are in the folder `check` of SY-Content, which git ignores. Compare the
+next run with them.
 
 **In Hendrik's game folder** is the junction `Mods\Scrapyard` to `Content` in SY-Content. Of the test saves **SY11
 Project Review Local** and **SY12 Themes** are left. The second is the first tour, with the vehicles as they were before
@@ -52,8 +52,7 @@ the schema and every command has an entry, and when its examples load without er
   written there directly. Or they stay in this repository, are reviewed with the code, and a script or a GitHub Action
   publishes them.
 - A unit test can hold the pages to the code: every name in `KnownNames` has an entry, and every XML example loads.
-- `links.py` in the [archive](#work-folders), under `SY-Docs-Work`, checks every link and heading in both repositories.
-  With `common.py` beside it, it runs from a folder in `Work`.
+- `tools/Check-Links.py` checks every link and heading in both repositories.
 
 ## Open player checks
 
@@ -167,20 +166,9 @@ Hendrik has approved none of these yet. The design is made for the first four.
 
 ## Work folders
 
-The folders in `Work` hold what is still needed and no commit has. **Ask Hendrik before deleting any.** The evidence of
-the finished phases was deleted.
+What is still in `Work`:
 
-- **`SY-Archive`** has all patches, scripts and written reports of that time. `PATCHES.md` says what each patch measured
-  and which commit it applies to. The older archives, `CleanedCopies*.zip` and `DevServerProbes-2026-12-25.zip`, are in
-  the folders they came from. A `README.txt` beside each explains it.
-- `SY-Phase10-Work`: `Publisher`, the tool for uploads to the Workshop, and `Workshop`, from which its `PublishProbe.cs`
-  takes the probe.
-- `SY-Phase11-Work`: `Task13\Step4\Step4f`, the recordings of the parked rovers. Its scripts also read the three
-  `rover-*.txt` and `Leader-Local\SY11 Leader Local\SANDBOX_0_0_0_.sbs` in `Step4d` beside it. And
-  `Task10\Feedback\Publish-Feedback03.ps1`, the script around an upload.
-- `SY-Phase11a-Work`: `Task7\site-search.patch` (it applies to `00d4f63`), and `Task4`, a world saved by an older build,
-  to [load after a change of the table](notes/testing.md#a-world-saved-by-an-older-version).
-- `SY-Phase12-Part2-Work`: `stage_tour.py`, `load.ps1` and `Tour.md`, to make a world to look at, and `make_trial.py`
-  and `read_trial.py`, to try how pieces of track join.
-- `SY-Phase12-Part3-Work`: `Best1` and the three `Closing1` with the scripts beside them, to compare the next runs with.
-- `SY-Docs-Work` and `SY-Texts-Work`: lists for texts and comments that are done. Nothing needs them any more.
+- **`SY-Archive`** has the patches, scripts and written reports of the finished phases, and the recordings of the parked
+  rovers. Its `README.txt` explains each archive, and `PATCHES.md` says what each patch measured and which commit it
+  applies to.
+- `SY-Phase10-Work` has only the password of `SY-Torch-Player` and the script that copies it.
