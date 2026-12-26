@@ -84,6 +84,12 @@ and how to prove a save. The [checks](notes/testing.md#checks-with-a-player) are
 
 ## Workshop
 
+The release item, for players:
+
+| Id | Title | Mod |
+| --- | --- | --- |
+| 3863933174 | `Scrapyard 3.0 - Core` | `mods/ScrapyardCore` |
+
 The test items. They are separate from any release item, and each may keep an older build that was tested, so don't
 expect the newest code in it.
 
@@ -107,7 +113,7 @@ How to upload is in the [readme of the upload tool](../projects/WorkshopUpload/R
 - **Never publish from the game's Mods screen.** It makes the item public (read in the game's code).
 - **Upload only what `stage` made.** The testing mod, tools, server configuration, logs and credentials never go
   into a package.
-- Write a new id into the table above at once, also when the submission after it fails.
+- Write a new id into the tables above at once, also when the submission after it fails.
 
 ### Around an update
 

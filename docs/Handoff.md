@@ -17,8 +17,8 @@ and `git log -6 --oneline` on `master`, here and in SY-Content.
 **What comes next is Hendrik's choice:** one of the [later features](#later-features), or what is needed [before a public
 release](#before-a-public-release). No plan is under way.
 
-**The builds on the Workshop are old.** The Unlisted test item of the core has `979c636`, and no later code was
-uploaded. Since then a player can notice that 96 places are tried for a cluster, that trees are cleared, that a line by
+**The test items on the Workshop have old builds.** The one of the core has `979c636`. Since then a player can
+notice that 96 places are tried for a cluster, that trees are cleared, that a line by
 `Offset` goes on without its first piece, and that a cluster is built at the best of four sites. For an author, `Yaw` on
 a structure and the weight of a pool in a pool have changed. `<Pose>`, `Poses`, several numbers in `Yaw` and the warning
 about a large dynamic grid in the ground are new.
@@ -51,13 +51,10 @@ Hendrik has approved none of these yet. The design is made for the first four.
 
 ## Before a public release
 
-- **The wiki in public.** This repository is private and so is its wiki. Players can read it only when the repository is
-  public or the pages are published somewhere else.
 - **The schema on the web.** Whether `Scrapyard.xsd` is hosted somewhere, so that content mods need no copy, is decided
   with the publishing. Hendrik wants nothing done about it until then.
-- **The Workshop.** The release needs items of its own, separate from the test items, and Hendrik's approval for each
-  upload. The converted mod has no item yet. The
-  [upload tool](../projects/WorkshopUpload/README.md) can only make Unlisted ones.
+- **The Workshop.** The core has its [release item](Testing.md#workshop), Unlisted until Hendrik makes it public. The
+  converted mod has none yet, and the core places nothing without a content mod. Hendrik approves each upload.
 
 ## Work folders
 
