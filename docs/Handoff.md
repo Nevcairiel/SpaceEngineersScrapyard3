@@ -52,7 +52,7 @@ What has passed is in the [Phase 11 handoff](plans/2026-12-15-phase-11-handoff.m
   Cancelling a pending pick needs a dedicated client where the reply can be seen in flight.
 - **Next client session.** Check the alert on an observable clipboard failure and measure
   the real rendering cost.
-- **Signals and diagnostics.** See [signals](Scrapyard-Implementation-Notes.md#phase-11-task-5-live-signals)
+- **Signals and diagnostics.** See [signals](notes/signals.md#changing-the-settings-while-the-world-runs)
   for light HUD and third-person gaps and [diagnostics](Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging)
   for issue wording and placement traces.
 - **Datapads.** Replication at the size limit.
@@ -87,6 +87,13 @@ are the main list. Besides them:
 - **Planning time** was not measured again since a job compares up to four sites. It takes 1031 terrain samples instead
   of 667 on average. A tick is still held to 500, so nothing points at a problem. Look at it in the next run that
   times planning.
+- **Signals on the HUD, with one player:** the light HUD, first against third person, the name near the crosshair and the
+  change from dot to arrow at the edges, each with the real markers.
+- **Signals with a second player,** on a dedicated server and in a world hosted by a player. One visits a cluster with a
+  marker, the other stays away. The marker must be gone for the other one by the next pulse. After a respawn without a
+  reconnect new markers must come.
+- **Signals under load:** a client over EOS, many players, real latency, and the largest message (4096 bytes) between two
+  machines. None was tried.
 
 ## Work folders
 

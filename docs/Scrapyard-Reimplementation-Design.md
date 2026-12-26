@@ -2058,7 +2058,7 @@ screen-space drawing API added to the ModAPI in WF3: an icon, a label and the di
   process.
 
 **Verified in Phase 10.** The stock client drew custom markers in
-single player and on a dedicated server. See the [player results](Scrapyard-Implementation-Notes.md#phase-10-task-7--solo-acceptance)
+single player and on a dedicated server. See the [player results](notes/signals.md#the-markers-on-the-client)
 for range, discovery, persistence and remote camera checks.
 
 **World settings.** The same settings apply to all themes. Only the admin
