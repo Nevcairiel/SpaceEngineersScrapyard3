@@ -120,8 +120,8 @@ follows are in the guide under [Ids and other mods](Content-XML.md#ids-and-other
   depend on the other mods loaded. The target and its own entries never do.
 - A pool has to work on its own. One without a usable entry of its own is not used, whatever other mods add. A structure
   that was written inline in it stays defined.
-- An extension of the mod's *own* pool or theme counts as written there. A mistake in it costs what a mistake in the
-  definition would cost.
+- An extension of the mod's *own* pool or theme counts as written there. A mistake in one of its entries or slots costs
+  what it would cost in the definition. A mistake on the extension itself costs only the extension.
 
 **A mod that is needed but not there** gives one error at the mod that needs it, with the number of places and one of
 them, and not an error for each place. The same holds for a mod whose content isn't used at all. What follows from it,
@@ -143,7 +143,7 @@ such as a theme that loses its anchor, is still reported where it happens.
   given to the mod that caused it. If a structure with a static grid only reaches a plain pin through an entry that
   another mod added to a pool, that entry is left out at that mod, and the slot stays.
 - Settings that don't belong to the chosen placement are errors and aren't ignored, since the author expects something
-  of them.
+  of them. One exception: the `y` of an `Offset` on a ground pin or line is ignored without a message.
 - **The faction is checked later,** just before the first tick, as the game creates the factions after the mods' data is
   loaded ([§6.3](#63-faction)).
 - **Every referenced prefab is read and measured at the load** ([§6.1](#61-creating-grids)). A structure with an error
@@ -598,8 +598,9 @@ spread.
    - `players`: no living player is nearer than `MinPlayerDistance`.
    - `clusters`: it overlaps no ended cluster and no site that another job has reserved, and keeps `MinGridClearance`
      from every live cluster.
-   - `grids`: no grid has its box within `MinGridClearance`. It is the box of the whole grid, turned with it, so a long
-     grid keeps more ground free than it covers. Projections and grids that are being removed don't count.
+   - `grids`: no grid has its box within `MinGridClearance`. It is the box along the world's axes around the whole grid,
+     so a long grid that lies diagonally to them keeps more ground free than it covers. Projections and grids that are
+     being removed don't count.
    - `safezones`: no enabled safe zone touches it.
 
    A candidate that passes **reserves its site** and is planned in full ([§5.3](#53-planning-a-cluster)).
@@ -657,8 +658,9 @@ spot.
    - *Scatter:* eight tries, each with a new point, direction, gap and heading. The gap is met to within 2 cm. The first
      try that keeps its spacing, passes the ground checks and finds places for its own required slots is taken.
    - *Pinned:* the position comes from the frame of the parent, without a check of the terrain.
-   - *Pinned to the ground:* the position on the map and the heading come from the parent. It is checked like a
-     scattered piece, with one try and without spacing towards its parent.
+   - *Pinned to the ground:* the position on the map and the heading come from the parent. It gets the ground checks of
+     a scattered piece, with one try. It keeps no spacing from any piece: it may overlap its parent and only must not
+     overlap the others.
    - *Line:* from the pivot of the last piece by its extent in the direction, the gap, and the extent of the next one
      back to its own pivot.
 3. **Ground checks** for each piece that stands on terrain: height variation, slope, and the small grids of a static
@@ -997,7 +999,8 @@ How an admin uses all this is in the [admin guide](Admin-Guide.md). Here are the
 
 - **The server checks the rights before it decodes a request.** Only the whole first word `/sy` takes a line out of the
   ordinary chat. Someone without rights gets one refusal per session and then no answer.
-- Only the sender sees an answer. Every accepted command is written to the logs with the id of its sender.
+- Only the sender sees an answer. Every accepted command that places or changes something is written to the logs with
+  the id of its sender. Reports to the clipboard, Measure, Ground and Loot leave no such line.
 - **One command catalogue** in the code gives the parser its names and the help its text. A new form is added there with
   its description, its effect and a tested example.
 - Errors quote at most 40 characters of a bad word.
@@ -1091,7 +1094,7 @@ storage, for this load and the one before.
 | Queries for grids | one sphere per candidate, and one more with the plan |
 | Clusters | a limit per area and no global one |
 | Reading prefabs | once at the load of the session, then in the background at each spawn |
-| Filling loot | 25 units per tick over all clusters. A unit is a piece begun or a block that was picked |
+| Filling loot | 25 units per tick over all clusters. A unit is a piece begun, a block that was picked, or a cluster taken out because its record is gone |
 | Discovery of signals | every 120 ticks, one distance for each pair of a living player and an undiscovered cluster |
 | Delivery of signals | in the same sample, up to 64 messages of 4096 bytes for a player. An unchanged set is sent again after 1800 ticks |
 
@@ -1199,9 +1202,9 @@ appears over a few ticks. At 2.5 km or more nobody sees that. The engine doesn't
 **Four mods,** each in its own folder under `mods/`:
 
 - **The core** is the engine, without content and test code.
-- **The example** has a few real prefabs of Scrapyard and content files that use every feature: both ways to find "up",
-  pinned pieces on pinned pieces, lines in a ring and at an offset, and pieces with rotors and wheels, static and loose.
-  It names a prefab of the base game too, as an upright build without a cockpit.
+- **The example** has a few real prefabs of Scrapyard and content files that use the main features: both ways to find
+  "up", pinned pieces on pinned pieces, lines in a ring and at an offset, and pieces with rotors and wheels, static and
+  loose. It names a prefab of the base game too, as an upright build without a cockpit.
 - **The example add-on** extends content of the example, so that what one mod may do to another's is tested with real
   files.
 - **The testing mod** is the core's source with tests, compiled as one mod.
