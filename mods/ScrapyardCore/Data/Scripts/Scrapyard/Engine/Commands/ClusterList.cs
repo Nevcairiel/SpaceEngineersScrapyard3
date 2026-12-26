@@ -139,7 +139,7 @@ namespace Scrapyard.Engine.Commands
             return lines;
         }
 
-        // "#3: Farm (ScrapyardExample), seed 110, 16 grids, 12 counting, 523 m NE, placing".
+        // "#3: Farm (ScrapyardExample), seed 110, 16 grids, 12 counting, 523 m NE, spawning".
         // The word for loot that is due comes before the name: a line too long for the wire
         // is cut at its end, and the name has no bound.
         private static string Line(ClusterTable table, ClusterRecord record, string where, Func<long, bool> lootDue)
@@ -153,7 +153,7 @@ namespace Scrapyard.Engine.Commands
 
             return "#" + record.Id.ToString(Invariant) + ": " + (lootDue != null && lootDue(record.Id) ? "[loot due] " : "") + Named(record.Theme ?? record.Structure) + ", seed " + record.Seed.ToString(Invariant)
                 + ", " + record.Grids.Count.ToString(Invariant) + (record.Grids.Count == 1 ? " grid, " : " grids, ") + counting.ToString(Invariant) + " counting"
-                + (where == null ? "" : ", " + where) + (record.Placing ? ", placing" : "");
+                + (where == null ? "" : ", " + where) + (record.Placing ? ", spawning" : "");
         }
 
         // "Farm (ScrapyardExample)" for a key; a key without a mod, which no record of the

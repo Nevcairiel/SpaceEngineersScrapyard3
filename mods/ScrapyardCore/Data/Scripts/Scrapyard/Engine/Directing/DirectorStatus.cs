@@ -168,7 +168,7 @@ namespace Scrapyard.Engine.Directing
             {
                 if (job.Player == id)
                 {
-                    facts.Add(brief ? (job.Spawning ? "spawning" : "placing") : "job " + Wording.Whole(job.Id) + " in flight");
+                    facts.Add(brief ? (job.Spawning ? "spawning" : "looking for a place") : "job " + Wording.Whole(job.Id) + " in flight");
                     break;
                 }
             }

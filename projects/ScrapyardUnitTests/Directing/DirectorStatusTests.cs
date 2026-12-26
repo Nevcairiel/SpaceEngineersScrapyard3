@@ -981,8 +981,8 @@ namespace Scrapyard.UnitTests.Directing
             string Ask(long id) => DirectorStatus.Summary(D, _table.Now, _world.States, _world.Planet, id);
             Assert.Equal("Director on, 1 active job", Ask(0));
             Assert.Equal(Ask(0), Ask(9));
-            Assert.Contains("placing", Ask(7));
-            Assert.DoesNotContain("placing", Ask(8));
+            Assert.Contains("looking for a place", Ask(7));
+            Assert.DoesNotContain("looking for a place", Ask(8));
             Assert.DoesNotContain("Other", Ask(7));
             Assert.Equal(2, Ask(8).Split('\n').Length);
         }
@@ -1024,7 +1024,7 @@ namespace Scrapyard.UnitTests.Directing
         public void TheBriefLineSaysWhetherTheJobPlacesOrSpawns()
         {
             QueuedJob(7);
-            Assert.Equal("Director on, 1 active job\nYou: no travel point, first attempt free, attempt open, placing", Brief(7));
+            Assert.Equal("Director on, 1 active job\nYou: no travel point, first attempt free, attempt open, looking for a place", Brief(7));
 
             ToSpawning(7);
             Assert.Equal("Director on, 1 active job\nYou: no travel point, first attempt free, attempt open, spawning", Brief(7));

@@ -548,7 +548,7 @@ further ones, go nearer to them and ask again. A line looks like this:
   the mod HUD Compass from the Workshop, as the game itself has no compass. Without it, go some way in one direction and
   ask again. If the distance falls, you are on the right way.
 - **`[loot due]`** means that its containers are not filled yet. That usually takes a few ticks.
-- **`placing`** means that its pieces are still being built. `/sy director` calls this `spawning`.
+- **`spawning`** means that its pieces are still being built.
 
 The first line of the answer counts the live clusters in this distance, and the ended ones whose place is still
 remembered. If you have no place in the world, for example while you are dead, you get the ten oldest without distances.
@@ -604,8 +604,8 @@ You: 4210/6000 m, cooldown 87 s
   cluster came, the chance said no.
 - **`new to the director`** or **`no travel point`**, with **`first attempt free`**, stands there until your first
   cluster came. That one needs no travel and no chance roll. **`travel point on another planet`** counts as far enough.
-- **`placing`** means that a place for your next cluster is being looked for, **`spawning`** that its pieces are being
-  built. Both often take less than a second.
+- **`looking for a place`** is about your next cluster. **`spawning`** means that its pieces are being built. Both often
+  take less than a second.
 - **`cooldown 87 s`** is the pause after a cluster of yours. **`retry not before 42 s`** is the pause after a failed
   attempt. Both give the earliest time, not the time a cluster comes. The director looks at each player only every 15
   seconds.
