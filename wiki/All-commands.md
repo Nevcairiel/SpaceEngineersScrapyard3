@@ -4,7 +4,7 @@
 
 Every command with all its words, in the order of `/sy help`. Only admins can use them.
 
-- What stands in `[ ]` can be left out. Of what stands between `|` you choose one. Leave out the `( )`, they only hold a choice together. Replace what stands in `< >`.
+- What stands in `[ ]` can be left out. Of what stands between `|` you choose one. Leave out the `( )`, they only hold a choice together. Replace what stands in `< >`, and also a word in `[ ]` that the table below shows in `< >`.
 - Leave a space behind `/sy`. Capitals make no difference in the words of a command, but they do in ids. Put a value that has spaces in double quotes. A word in quotes is always a value and never a word of the command.
 - **A place as numbers:** Three numbers x y z with spaces between them. They can have a decimal point and an exponent, such as 3e3.
 - **A place as a GPS entry:** A GPS entry as the game copies it: `GPS:name:x:y:z:` with GPS in capitals. The name can have spaces. The numbers can't have an exponent. The colour at the end isn't needed.

@@ -75,9 +75,10 @@ silo and a large hangar. Each grid has 8 tries and is left out if none of them f
 
 ### Pinned: at a fixed spot
 
-`<Pinned><Offset x="0" y="3" z="5" /></Pinned>` puts the pivot of the grid at this point, counted from the pivot of its
-parent. The grid follows the parent when that is tilted. Use it for what stands inside or on top of something, such as a
-car in a garage. [The authoring tool](Measure-a-build.md#use-the-sy-authoring-tool) measures these numbers for you.
+`<Pinned><Offset x="0" y="3" z="5" /></Pinned>` puts the pivot of the grid at this point, the
+[`Offset`](Content-elements.md#offset), counted from the pivot of its parent. The grid follows the parent when that is
+tilted. Use it for what stands inside or on top of something, such as a car in a garage. [The authoring
+tool](Measure-a-build.md#use-the-sy-authoring-tool) measures these numbers for you.
 
 - **Turn it** with `Yaw`, or with `Forward` and `Up` for any direction. Without either it looks the way its parent does.
   For example, a quarter turn to the right is either of these:

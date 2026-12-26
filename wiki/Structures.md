@@ -66,10 +66,11 @@ settle it, as it turns from the first.
 point by which the grid is placed: the middle of the bottom of the box. On a bridge with two pillars it is midway
 between them, at the level of their feet.
 
-- **[`Footprint`](Content-elements.md#footprint)** replaces the box, with two corners counted from the pivot. The pivot
-  is then the middle of the bottom of the new box. Use it for a long overhang: a tower crane stands better with a box
-  around its tower only. Other grids may then stand below the overhang. Say the box of a crane is 40 m long, from
-  `x="-20"` to `x="20"`, and its tower takes the 5 m at the left end:
+- **[`Footprint`](Content-elements.md#footprint)** replaces the box, with two corners, [`Min`](Content-elements.md#min)
+  and [`Max`](Content-elements.md#max), counted from the pivot. The pivot is then the middle of the bottom of the new
+  box. Use it for a long overhang: a tower crane stands better with a box around its tower only. Other grids may then
+  stand below the overhang. Say the box of a crane is 40 m long, from `x="-20"` to `x="20"`, and its tower takes the 5 m
+  at the left end:
 
   ```xml
   <Structure Prefab="My Crane">

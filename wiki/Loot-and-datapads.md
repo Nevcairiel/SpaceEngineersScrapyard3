@@ -54,8 +54,9 @@ A [loot rule](Content-elements.md#rule) says which blocks get which type. `Conta
 </LootRules>
 ```
 
-A set does something only where it is named. For your whole mod that is `Defaults` in the manifest, `<Defaults
-Owner="SCRAP" Loot="BasicLoot">`. A theme or a structure can [name another](#which-loot-a-grid-gets).
+A set ([`LootRules`](Content-elements.md#lootrules)) does something only where it is named. For your whole mod that is
+`Defaults` in the manifest, `<Defaults Owner="SCRAP" Loot="BasicLoot">`. A theme or a structure can [name
+another](#which-loot-a-grid-gets).
 
 - **`Count` or `Fraction`** is how many of the matching blocks get filled in each grid, subgrids included. `Count="0-6"`
   fills any number from none to six, `Fraction="0.5"` half of them. A fraction is rounded to the nearest whole number,
@@ -119,8 +120,9 @@ it fills:
 </DatapadSet>
 ```
 
-- In `<Datapads From="SettlerStories" Chance="0.2" Count="1" />`, `Chance` is whether a grid gets any and `Count` is how
-  many it gets. Each goes into another container that got loot. If too few got some, the rest are left out.
+- [`Datapads`](Content-elements.md#datapads) in a rule names the set. In `<Datapads From="SettlerStories" Chance="0.2"
+  Count="1" />`, `Chance` is whether a grid gets any and `Count` is how many it gets. Each goes into another container
+  that got loot. If too few got some, the rest are left out.
 - Within one cluster no text comes twice. When all of a set are used, it gives no more there.
 - The indentation of the lines doesn't count. Blank lines between paragraphs stay.
 - **Write the text in one piece.** A comment in the middle makes the game drop all that stands before it. Scrapyard
@@ -134,7 +136,8 @@ it fills:
 - If the prefab has a datapad with the same title and text in that container, the two show as one item with the amount
   2.
 
-**How long a datapad may be.** One that breaks a limit is left out with an error, and the others of the set stay:
+**How long a [datapad](Content-elements.md#datapad) may be.** One that breaks a limit is left out with an error, and the
+others of the set stay:
 
 | Limit | What to do |
 | --- | --- |

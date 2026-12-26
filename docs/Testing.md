@@ -131,6 +131,9 @@ The unit tests hold the pages of the wiki to the code: every command and setting
 `xml` block of a written page must load without an error or a warning. An example is seldom a whole file, so the test
 puts it where it belongs. For an element it doesn't know yet, add its place to `WikiExampleTests.Surround`.
 
+**Nothing holds the rest of a written page to the code:** defaults such as "6 km", limits, quoted messages and XML in the
+middle of a line. After a change to one of these, search `wiki` for it.
+
 **The wiki is published by a GitHub Action,** `.github/workflows/wiki.yml`, after each push to `master` that changes
 `wiki`. It checks nothing, so run the link check and the unit tests before. What was edited in the browser is lost, as
 the wiki becomes what the folder is. To see the result before a push, clone the wiki and run:

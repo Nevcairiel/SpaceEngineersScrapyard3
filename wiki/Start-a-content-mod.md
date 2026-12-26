@@ -61,7 +61,7 @@ To see it:
   mod and "MOD PARTIALLY SKIPPED".
 - **Keep your Scrapyard files out of `Data`.** The game reads every `.sbc` file there as its own definitions and rejects
   elements it doesn't know. Files under `Data/Scripts` can't be read at all.
-- A path in `File` starts at the folder of your mod.
+- A path in [`File`](Content-elements.md#file) starts at the folder of your mod.
 - **The `Id` in the first element** has only letters without accents, digits, `_` and `-`, so no spaces. Write
   `SchemaVersion="1"` as shown. A mistake in one of these two costs all content of your mod.
 - **Changes count from the next load of the world.**

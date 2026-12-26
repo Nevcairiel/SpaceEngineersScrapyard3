@@ -80,6 +80,13 @@ namespace Scrapyard.UnitTests.Wiki
         }
 
         [Fact]
+        public void TheTableOfCommandsHasThemAll()
+        {
+            var table = new WikiPage("Commands").Sections[0].Rows.Skip(2).SelectMany(r => Regex.Matches(r[0], "/sy (\\w+)").Cast<Match>()).Select(m => m.Groups[1].Value);
+            Assert.Equal(CommandCatalogue.Default.All.Where(c => c.Kind != CommandKind.Help).Select(c => c.Name).OrderBy(n => n), table.OrderBy(n => n));
+        }
+
+        [Fact]
         public void EverySettingExists()
         {
             string groups = string.Join("|", SettingsCatalogue.All.Select(s => s.Group).Distinct());

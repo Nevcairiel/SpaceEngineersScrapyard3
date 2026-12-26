@@ -32,12 +32,12 @@ A [theme](Content-elements.md#theme) is a whole place, with an anchor in the mid
 </Conditions>
 ```
 
-- `Atmosphere` is `Required`, `Forbidden` or `Any`.
-- `Planets` takes `Allowed`, `Blocked` or both, with commas between the names. Blocked wins. The name is that of the
-  kind of planet and not the one a player gave it: `EarthLike`, `Mars`, `Alien`, `Pertam`, `Triton`, `Moon`, `Europa`
-  and `Titan` for those of the game. For a planet from a mod it is the `SubtypeId` of its `PlanetGeneratorDefinition`,
-  in an `.sbc` file in the `Data` folder of that mod. **Nothing warns you about a mistyped name.** It just matches no
-  planet.
+- [`Atmosphere`](Content-elements.md#atmosphere) is `Required`, `Forbidden` or `Any`.
+- [`Planets`](Content-elements.md#planets) takes `Allowed`, `Blocked` or both, with commas between the names. Blocked
+  wins. The name is that of the kind of planet and not the one a player gave it: `EarthLike`, `Mars`, `Alien`, `Pertam`,
+  `Triton`, `Moon`, `Europa` and `Titan` for those of the game. For a planet from a mod it is the `SubtypeId` of its
+  `PlanetGeneratorDefinition`, in an `.sbc` file in the `Data` folder of that mod. **Nothing warns you about a mistyped
+  name.** It just matches no planet.
 - Without conditions it may appear on every planet. Clusters only come on planets.
 - **`Conditions` in a theme take the place of all of `Defaults`.** If `Defaults` ask for an atmosphere and the theme
   only names planets, the atmosphere no longer counts, so write it again. `<Conditions />` allows every planet.

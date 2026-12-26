@@ -18,7 +18,9 @@ A [processing rule](Content-elements.md#processingrules) changes a prefab as it 
   `Subtype`, and a `ClearInventories` where those you write are all empty.
 - **A mistyped block type or name costs nothing but the rule,** and the grid appears with the block. A type or subtype
   that the game doesn't have gives a warning, so look at the warnings in `/sy errors` too. A wrong `Name` gives none.
-- A rule picks blocks by `Name`, `Type` and `Subtype`. All that you write must match exactly, with the same capitals.
+- A rule, [`RemoveBlocks`](Content-elements.md#removeblocks) or
+  [`ClearInventories`](Content-elements.md#clearinventories), picks blocks by `Name`, `Type` and `Subtype`. All that you
+  write must match exactly, with the same capitals.
 - **Type and subtype** stand in the prefab file, in the element of the block. `xsi:type="MyObjectBuilder_Warhead"` is
   `Type="Warhead"`, without `MyObjectBuilder_`. The subtype is its `<SubtypeName>`, which can be empty. For a block with
   an inventory the [authoring tool](Loot-and-datapads.md#copy-a-block-selector) copies both.
