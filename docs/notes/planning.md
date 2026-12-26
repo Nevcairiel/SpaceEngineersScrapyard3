@@ -378,6 +378,11 @@ under the lowest ground (`Spawn.StaticBurial`). With more variation the ground c
 need them not to be sunk at all, for 3 to 4 more sites in 100. So Hendrik decided to keep 2 m. For rougher ground the
 prefabs need a deeper foundation. If they are too rare in play, their themes can get more weight.
 
+**A line goes on after a first piece that found no ground,** if it has an `Offset`. Before that was built, 41 pieces of
+track were missing in the clusters of a check, 23 of them never tried. With it 421 of 966 pieces of track stood instead
+of 384, and 1950 of 2996 pipes instead of 1872 (1000 jobs of each theme, still at the first site). It isn't more, as
+ground that is too uneven for one piece mostly is so for the next.
+
 ### What planning costs
 
 Measured in the same run as the sites above, on the game thread, with one plan a job:
