@@ -704,7 +704,9 @@ game in your `Data/ContainerTypes.sbc`:
 ```
 
 `Frequency` is how often an item is drawn, compared with the others. The game's own types are in its
-`Content/Data/ContainerTypes.sbc`, and you can use them too.
+`Content/Data/ContainerTypes.sbc`, and you can use them too. Many of them can also give a datapad with one of the game's
+own stories, for example `PersonalItemsMilitary` and `BasicComponents`. No rule of yours has a say in that. If you don't
+want them, write a type of your own.
 
 A loot rule says which blocks get which type. `Container` is the `SubtypeId` of the type. `MyLockerLoot` is a second
 type, written like the first:

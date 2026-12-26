@@ -104,8 +104,9 @@ changes the container type that everybody shares.
 - **Item sets** (read in 1.211.019). An entry of a container type can carry the name of a `Set` beside its item. When
   one of them is drawn, every entry of that set is added. The game's own types use it.
 - **Datapads in a container type** (read in 1.211.019). Such an entry is filled by the game as a story datapad
-  (`MySessionComponentEconomy.TryFillStoryDatapad`), or not added when the game has no story for it. This has nothing to
-  do with the engine's datapads.
+  (`MySessionComponentEconomy.TryFillStoryDatapad`), or not added when the game has no story for it. 17 of the game's 82
+  types have one, among them `BasicComponents` and `PersonalItemsMilitary` (counted in 1.211.019). This has nothing to
+  do with the engine's datapads, neither their choice nor their counts.
 - **The shared state is the selection in the definition.** When something throws between, the selection stays set, for
   every later fill of that type. `GenerateContent` raises `BeforeContentsChanged` before it adds its first item, after
   the type has selected it, so a handler that throws there does this. `GameLootWorld` therefore calls `DeselectAll()`

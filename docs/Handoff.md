@@ -167,7 +167,8 @@ Hendrik has approved none of these yet. The design is made for the first four.
 - **The pivot and the axes of a piece in the outline of the tool.** Today an author has to measure a second build to see
   which way a piece faces.
 - **Parked rovers in Ground.** Small movements of the suspension end a trial. What was tried and what a new attempt has
-  to do is in the notes on [the authoring tool](notes/authoring.md#what-counts-as-movement).
+  to do is in the notes on [the authoring tool](notes/authoring.md#what-counts-as-movement). The recordings of the
+  trials are kept for replay, see [the work folders](#work-folders).
 - **A preview of processing in the tool,** put off by Hendrik until after the release. It would show on the aimed build
   what the processing rules remove and clear, without changing it. Decided for it:
   - A tracked spawn uses the full list of its structure. Other sets of rules are only for untracked builds.
@@ -198,5 +199,15 @@ The folders in `Work` hold evidence, patches and logs that no commit has. **Ask 
 copies of the repository in them were removed. What no commit holds of them is in the `CleanedCopies` archives there,
 and each `README.txt` explains it.
 
-The evidence can go with the clean-up of the documents. Two things in it are still needed: `Task7\site-search.patch` in
-`SY-Phase11a-Work`, and `Publisher` in `SY-Phase10-Work`, the tool for uploads to the Workshop.
+The evidence can go with the clean-up of the documents. **These are still needed:**
+
+- `SY-Phase10-Work`: `Publisher`, the tool for uploads to the Workshop.
+- `SY-Phase11-Work`: `Task13\Step4\Step4f` with the three `rover-*.txt` in `Step4d` beside it, the recordings of the
+  parked rovers. And `Task10\Feedback\Publish-Feedback03.ps1`, the script around an upload.
+- `SY-Phase11a-Work`: `Task7\site-search.patch` (it applies to `00d4f63`), and `Task4`, a world saved by an older build,
+  to [load after a change of the table](notes/testing.md#a-world-saved-by-an-older-version).
+- `SY-Phase12-Part2-Work`: `stage_tour.py`, `load.ps1` and `Tour.md`, to make a world to look at, and `make_trial.py`
+  and `read_trial.py`, to try how pieces of track join.
+- `SY-Phase12-Part3-Work`: `Best1` and the three `Closing1` with the scripts beside them, to compare the next runs with.
+- `SY-Docs-Work`: `findings-code.md`.
+- The archives `CleanedCopies*.zip` and `DevServerProbes-2026-12-25.zip`, which hold what no commit has.
