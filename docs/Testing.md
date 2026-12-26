@@ -8,6 +8,7 @@ How the tools work, and the checks that a player does by hand, are in the [notes
 - [Evidence](#evidence)
 - [Player server](#player-server)
 - [Workshop](#workshop)
+- [Documents](#documents)
 
 ## In-game suite
 
@@ -143,3 +144,10 @@ The tool waits 90 seconds for each answer of Steam, then says
   now refuse because the item has a title. Go on with `update`.
 - `Workshop agreement needed` means that the owner has to accept Steam's Workshop agreement. In `allocate` the id is
   already recorded then: don't create again.
+
+## Documents
+
+    python tools/Check-Links.py
+
+After a change to a document, a heading or a file that one links to. It checks every link in this repository and in
+SY-Content.
