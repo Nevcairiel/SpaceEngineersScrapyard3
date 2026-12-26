@@ -7,16 +7,16 @@ and removes the markers of clusters. What a signal is and why it behaves as it d
 What is said of the game was read or seen in version 01_211_019. For the general points on drawing, the coordinates and
 the UI scale no version was noted, but markers drawn this way were seen on 01_211_019.
 
-- [Drawing on the HUD](#drawing-on-the-hud): [the calls](#the-calls), [layers](#layers), [HUD modes](#hud-modes),
-  [menus and screens](#menus-and-screens), [from the world to the screen](#from-the-world-to-the-screen),
-  [the UI scale](#the-ui-scale), [how the game draws its GPS markers](#how-the-game-draws-its-gps-markers)
+- [Drawing on the HUD](#drawing-on-the-hud): [the calls](#the-calls), [layers](#layers), [HUD modes](#hud-modes), [menus
+  and screens](#menus-and-screens), [from the world to the screen](#from-the-world-to-the-screen), [the UI
+  scale](#the-ui-scale), [how the game draws its GPS markers](#how-the-game-draws-its-gps-markers)
 - [Messages between server and client](#messages-between-server-and-client): [who sent a message](#who-sent-a-message),
-  [sending and its limits](#sending-and-its-limits), [players and their ids](#players-and-their-ids),
-  [the connection's key](#the-connections-key), [text in messages](#text-in-messages), [the channels](#the-channels)
-- [The protocol of the signals](#the-protocol-of-the-signals): [layout of the messages](#layout-of-the-messages),
-  [how much fits](#how-much-fits), [registration and renewal](#registration-and-renewal),
-  [rules that look needless but are not](#rules-that-look-needless-but-are-not),
-  [when a set is sent again](#when-a-set-is-sent-again), [what it costs](#what-it-costs)
+  [sending and its limits](#sending-and-its-limits), [players and their ids](#players-and-their-ids), [the connection's
+  key](#the-connections-key), [text in messages](#text-in-messages), [the channels](#the-channels)
+- [The protocol of the signals](#the-protocol-of-the-signals): [layout of the messages](#layout-of-the-messages), [how
+  much fits](#how-much-fits), [registration and renewal](#registration-and-renewal), [rules that look needless but are
+  not](#rules-that-look-needless-but-are-not), [when a set is sent again](#when-a-set-is-sent-again), [what it
+  costs](#what-it-costs)
 - [Discovery](#discovery)
 - [The markers on the client](#the-markers-on-the-client)
 - [Changing the settings while the world runs](#changing-the-settings-while-the-world-runs)
@@ -117,12 +117,12 @@ it is a [known limit](#left-on-purpose).
   mod asks for appears at `c + (p - c) * s`, where `c` is the window's centre and `s` the scale.
 - The camera's `ViewportSize` and `ViewportOffset` are those of the 3D view, which isn't scaled. So what is drawn at a
   projected point is off by `(1 - s)` of its distance from the centre: nothing straight ahead, 30 % at a scale of 70 %.
-  This concerns the markers with label and distance, and the floating labels of a measurement. Panels, the alert and
-  the tool strip are laid out within the scaled space and are right.
+  This concerns the markers with label and distance, and the floating labels of a measurement. Panels, the alert and the
+  tool strip are laid out within the scaled space and are right.
 - **A mod can't read the scale.** It is in `MyConfig.SpriteMainViewportScale`, `MyGuiManager.UIScale` and the renderer,
   and none of them is whitelisted. `IMyConfig` and `MyScreenSpace` have no member for it. `IMyInput.GetMousePosition`
-  gives the position already divided by the scale, and the raw position isn't in the ModAPI. So the mouse doesn't
-  give the scale away either.
+  gives the position already divided by the scale, and the raw position isn't in the ModAPI. So the mouse doesn't give
+  the scale away either.
 - **The scaled viewport clips.** Nothing of a mod can appear in the band outside it. Even with a known scale a marker
   there could only turn into an arrow at the edge early. The game draws its own markers with `ignoreBounds: true`, which
   is closed to mods.
@@ -188,9 +188,9 @@ next session of the same process. So a session object ignores all messages once 
 
 ### Players and their ids
 
-- `IMyPlayerCollection.GetPlayers` lists `MyPlayerCollection.m_players` without asking for a character. It appends to the
-  list it is given. `MyPlayer.IsBot` is the opposite of `IsRealPlayer`, and `MyPlayer.Character` is the character of the
-  identity.
+- `IMyPlayerCollection.GetPlayers` lists `MyPlayerCollection.m_players` without asking for a character. It appends to
+  the list it is given. `MyPlayer.IsBot` is the opposite of `IsRealPlayer`, and `MyPlayer.Character` is the character of
+  the identity.
 - `IMyPlayer.SteamUserId` is the Steam part of the player's id. `MyPlayer.PlayerId.IsValid` requires an id that isn't 0.
 - When a client leaves, `Multiplayer_ClientRemoved` on the server removes the players of its Steam id with
   `removeCharacter: false`. **So a character can stay longer than the player's entry.**
@@ -206,8 +206,9 @@ next session of the same process. So a session object ignores all messages once 
 
 - Each client makes a random `System.Guid` for its connection, and the server puts it into each message to this client.
   `MySpaceGameDefaultIlChecker.AllowDefaultNamespaces` allows `System.Guid` for mod scripts.
-- `Guid.NewGuid()` calls `CoCreateGuid` in the .NET Framework that was installed (64 bit). Microsoft documents
-  [122 bits of strong entropy on Windows](https://learn.microsoft.com/en-us/dotnet/api/system.guid.newguid?view=netframework-4.8#remarks).
+- `Guid.NewGuid()` calls `CoCreateGuid` in the .NET Framework that was installed (64 bit). Microsoft documents [122 bits
+  of strong entropy on
+  Windows](https://learn.microsoft.com/en-us/dotnet/api/system.guid.newguid?view=netframework-4.8#remarks).
 - **It protects nothing if someone else can read it.** So neither side writes it to a log.
 - A right key also doesn't protect against a damaged sequence number that still passes the checks.
 
@@ -233,7 +234,8 @@ commands (`CommandWire`) was left with the first way.
 
 `SignalLink` connects a session with the network. `SignalServer` holds the registrations and what each client got last.
 `SignalClient` holds one connection. The times, the order of a switch and the overflow are described in the
-[design](../Scrapyard-Reimplementation-Design.md#8a-signals-hud-markers). Only the server has content, so each marker carries its label.
+[design](../Scrapyard-Reimplementation-Design.md#8a-signals-hud-markers). Only the server has content, so each marker
+carries its label.
 
 ### Layout of the messages
 
@@ -296,8 +298,8 @@ instead, and without it the same set comes back. The client applied the whole se
 
 ### Rules that look needless but are not
 
-- **Set all state before a send.** On a host the answer comes inside the call. A client sets its next deadline first, and
-  the server marks all peers with the new revision before it tells the first one.
+- **Set all state before a send.** On a host the answer comes inside the call. A client sets its next deadline first,
+  and the server marks all peers with the new revision before it tells the first one.
 - **Never go through a dictionary while sending.** Copy the receivers. Before each part check again that the peer, its
   revision and the switch are still the same. A reconnect or a second switch inside the first packet has to stop the
   rest.
@@ -317,11 +319,11 @@ instead, and without it the same set comes back. The client applied the whole se
 
 - A lost message can't be noticed, as [the return value doesn't show it](#sending-and-its-limits). The next changed set
   repairs it, or the refresh 1800 ticks after the last send. For an unchanged set that is the 15th sample.
-- A send that throws or returns false is tried again at the next sample, with the world as it is then. A sequence is used
-  up also when only some parts went out.
+- A send that throws or returns false is tried again at the next sample, with the world as it is then. A sequence is
+  used up also when only some parts went out.
 - **A player who is missing from one sample keeps the registration** and gets a fresh set when they are back. An earlier
-  state dropped the registration here. The client had stopped asking after the first answer, so it kept old markers until
-  it reconnected.
+  state dropped the registration here. The client had stopped asking after the first answer, so it kept old markers
+  until it reconnected.
 - If the table is empty but a client is registered, the scan still reads the players. Otherwise the last marker would
   never be cleared.
 - When settings or markers can't be encoded, the client keeps its last set. The server warns and tries again at each
@@ -330,17 +332,17 @@ instead, and without it the same set comes back. The client applied the whole se
 
 ### What it costs
 
-All times are from test programs outside the game (net48). They leave out the game's drawing, its network and its list of
-players.
+All times are from test programs outside the game (net48). They leave out the game's drawing, its network and its list
+of players.
 
-- **With signals off** over 36,000 ticks, after 3600 ticks to warm up, with an empty table: 0, 1, 16 and 256 clients took
-  0.630, 1.108, 7.822 and 117.152 ms in all. This covers the server's control, all simulated clients, the delivery in
-  memory and the scan. No list of players was read. Each connection renewed 20 times, 1660 bytes in all. With clusters in
-  the table the players were read 300 times, no markers were selected and nothing of them was sent. So the renewal can
-  stay on while signals are off.
-- **With signals on,** 16 players and an unchanged set, the median of a sample was 0.014 ms with 10 markers, 1.21 ms with
-  1000 and 7.30 ms with 6000. An overflow that lasts, with 7000 markers, took 13.59 ms for each sample. There is one
-  sample in 120 ticks. This was measured on an earlier state, with version 1 of the protocol.
+- **With signals off** over 36,000 ticks, after 3600 ticks to warm up, with an empty table: 0, 1, 16 and 256 clients
+  took 0.630, 1.108, 7.822 and 117.152 ms in all. This covers the server's control, all simulated clients, the delivery
+  in memory and the scan. No list of players was read. Each connection renewed 20 times, 1660 bytes in all. With
+  clusters in the table the players were read 300 times, no markers were selected and nothing of them was sent. So the
+  renewal can stay on while signals are off.
+- **With signals on,** 16 players and an unchanged set, the median of a sample was 0.014 ms with 10 markers, 1.21 ms
+  with 1000 and 7.30 ms with 6000. An overflow that lasts, with 7000 markers, took 13.59 ms for each sample. There is
+  one sample in 120 ticks. This was measured on an earlier state, with version 1 of the protocol.
 - **Drawing on the client,** over 120 frames in which markers were visible, had a median of 0.008 ms with 100 points,
   0.077 ms with 1000 and 0.465 ms with 6000. Also on an earlier state, which measured the distance from the body. The
   projection was a simulated one, and the draw call only counted.
@@ -360,8 +362,8 @@ how the distance is taken is in the [design](../Scrapyard-Reimplementation-Desig
 - **It doesn't use what the director knows of the players.** The director also asks for a planet and for safe zones, and
   discovery needs neither. Both use `GamePlayers.TryPosition` for the check of a live body and its position. How a seat
   and remote control show there is in the [notes on the director](director.md).
-- **The record doesn't keep whether a signal is on.** That depends on the world and the theme as they are now. So turning
-  signals on later, or bringing a missing theme back, shows only the clusters that nobody has visited (tested).
+- **The record doesn't keep whether a signal is on.** That depends on the world and the theme as they are now. So
+  turning signals on later, or bringing a missing theme back, shows only the clusters that nobody has visited (tested).
 - **`ClusterRecord.Discovered` stays** when grids are added, when a part of the cluster is lost, and over a save and a
   restart (tested, and seen by a player for the restart). A cluster made again from the same seed has an id of its own
   and starts undiscovered. How the flag is saved is in the [notes on tracking](tracking.md).
@@ -372,10 +374,10 @@ how the distance is taken is in the [design](../Scrapyard-Reimplementation-Desig
   - A player who stands still, one in a cockpit and one inside a safe zone all discover.
   - A visit counts with signals off, and one between two pulses. At the next pulse the marker is gone.
   - A ship that is steered into the range by remote control doesn't discover. The body counts.
-- **A player can discover a cluster before its marker ever showed.** The discovery range (2000 m) is a setting of its own
-  and doesn't follow `MinSpawnDistance` (2500 m). With the defaults 500 m lie between the two. A player who travels
-  towards a new cluster can cross them before the first pulse, and a cluster that an admin spawns nearby is discovered at
-  once. Then nobody ever sees its marker. Hendrik set the ranges, and this is [accepted](#left-on-purpose).
+- **A player can discover a cluster before its marker ever showed.** The discovery range (2000 m) is a setting of its
+  own and doesn't follow `MinSpawnDistance` (2500 m). With the defaults 500 m lie between the two. A player who travels
+  towards a new cluster can cross them before the first pulse, and a cluster that an admin spawns nearby is discovered
+  at once. Then nobody ever sees its marker. Hendrik set the ranges, and this is [accepted](#left-on-purpose).
 - **A beacon in a prefab is independent of the marker.** The structure `Outpost` of the example mod is the game's
   `P24_Alien1`. It has a large beacon that is on, with the text `Strange Signal` and a radius of 8000 m. It stays on the
   HUD after the discovery and looks like a marker that wasn't removed.
@@ -391,14 +393,14 @@ how the distance is taken is in the [design](../Scrapyard-Reimplementation-Desig
   camera and 8.5 km from the body. On the way back it went again.
 - **Without a live body nothing is drawn,** whatever the client still has. So the markers are hidden also when the empty
   set that the server sends after a death is lost.
-- **One clock for the pulses.** It starts with the first marker that is really drawn. A hidden HUD, or a set out of range,
-  doesn't use up the first pulse. A refresh, a changed setting or a respawn doesn't start it again. Only a new revision
-  does, so turning signals off and on gives a fresh pulse even when no frame was drawn between.
-- The clock counts simulation ticks in 64 bits. In single player the pause menu freezes a pulse in the middle, and it goes
-  on afterwards. On a dedicated server the menu stops nothing. Both were seen by a player.
-- **The figures of the drawing:** the dot is 16 pixels wide. It turns into an arrow when it is less than 8 pixels from an
-  edge. The arrow stands 24 pixels inside the edge and is made of two turned bars of `SquareSimple`. Only a dot near the
-  crosshair has a name.
+- **One clock for the pulses.** It starts with the first marker that is really drawn. A hidden HUD, or a set out of
+  range, doesn't use up the first pulse. A refresh, a changed setting or a respawn doesn't start it again. Only a new
+  revision does, so turning signals off and on gives a fresh pulse even when no frame was drawn between.
+- The clock counts simulation ticks in 64 bits. In single player the pause menu freezes a pulse in the middle, and it
+  goes on afterwards. On a dedicated server the menu stops nothing. Both were seen by a player.
+- **The figures of the drawing:** the dot is 16 pixels wide. It turns into an arrow when it is less than 8 pixels from
+  an edge. The arrow stands 24 pixels inside the edge and is made of two turned bars of `SquareSimple`. Only a dot near
+  the crosshair has a name.
 - A marker and a GPS on the same place lie on one point, at the origin and 10,000 km out (seen by a player from about 13
   and 20 m). Nothing jumped or shook.
 - Labels with letters such as `ÄÖÜ` and `É` are drawn right in the font `White` (seen by a player).
@@ -411,13 +413,14 @@ A command changes and checks the settings file first, see [commands](commands.md
 
 - **`Signals.Enabled` works at once.** A file that couldn't be written changes nothing. A file that was written and
   checked is applied, even if cleaning up afterwards failed.
-- **The same command given twice repairs a difference.** If the file already has the value but the running switch hasn't,
-  the switch is set. If both have it, registrations, delivery and pulses are left alone.
-- The reply tells the state of the server, read back from the switch. When a player's client gets it can't be told there.
+- **The same command given twice repairs a difference.** If the file already has the value but the running switch
+  hasn't, the switch is set. If both have it, registrations, delivery and pulses are left alone.
+- The reply tells the state of the server, read back from the switch. When a player's client gets it can't be told
+  there.
 - **The two ranges and the two times are applied together** at the next scan. All players then get a new set with them,
   without a new pulse. No scan is started for it.
-- Seen by a player, in single player and on a dedicated server: markers appear without a reconnect, they go in the middle
-  of a pulse, a visit made while signals are off is kept, and the switch is still on after a restart.
+- Seen by a player, in single player and on a dedicated server: markers appear without a reconnect, they go in the
+  middle of a pulse, a visit made while signals are off is kept, and the switch is still on after a restart.
 
 ## The Signal element of a theme
 
@@ -444,8 +447,8 @@ What it takes is in the [design](../Scrapyard-Reimplementation-Design.md#42-defi
 - **At most 24 lines about the control of a connection are written in a session.** The server counts each valid
   confirmation, but writes only the first of each peer and revision. Otherwise the renewals use up the 24 lines, and on
   a host the line of a later switch was missing.
-- `signals: first discovery scan complete` always goes to the game's log, once in a session, after the players were read.
-  With no cluster and no registered client it doesn't come.
+- `signals: first discovery scan complete` always goes to the game's log, once in a session, after the players were
+  read. With no cluster and no registered client it doesn't come.
 
 ## What the tests cover
 
@@ -454,9 +457,9 @@ What it takes is in the [design](../Scrapyard-Reimplementation-Design.md#42-defi
 - In the game `signal-exchange` runs the protocol in the game's script runtime, with a made-up player and a local
   transport. `signal-session` goes through the real message handlers. As the sender on a dedicated server is 0, it only
   sees a rejection. `settings-first` turns the switch of the real session on and off.
-- **Neither has a client.** Only a player shows drawing, a visit and delivery over a network. How to check that by hand is
-  in the [test rules](../Testing.md). The mod for drawing and messages alone, the signal probe, is described in the
-  [notes on testing](testing.md).
+- **Neither has a client.** Only a player shows drawing, a visit and delivery over a network. How to check that by hand
+  is in the [notes on testing](testing.md#signals). The mod for drawing and messages alone, the signal probe, is
+  described there too.
 - What no player has tried yet, such as a second player, is open work.
 
 ## Left on purpose

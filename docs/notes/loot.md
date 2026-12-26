@@ -1,8 +1,9 @@
 # Loot
 
 How loot is rolled and put into the blocks of a cluster, and what the game does with inventories, container types and
-datapads. What loot does and why is in the design, under [After spawning](../Scrapyard-Reimplementation-Design.md#7-after-spawning) and *Loot rule
-set* and *Datapad set* in [Definition types](../Scrapyard-Reimplementation-Design.md#42-definition-types).
+datapads. What loot does and why is in the design, under [After
+spawning](../Scrapyard-Reimplementation-Design.md#7-after-spawning) and *Loot rule set* and *Datapad set* in [Definition
+types](../Scrapyard-Reimplementation-Design.md#42-definition-types).
 
 *Read* means read in the decompiled game. *Tested* means seen in a case on the dedicated test server, with no client.
 The version of the game wasn't noted for either. Where 1.211.019 is named, the point was read in that version.
@@ -101,8 +102,8 @@ changes the container type that everybody shares.
 - **So a fill adds up to what the type says of each kind,** and a second fill of the same type adds little or nothing.
   Tested: 1 ice became one stack of 1101. 1200 ice, the type's highest amount, got nothing. A container full of stone
   got nothing. Other items stayed, and ice came beside them.
-- **Item sets** (read in 1.211.019). An entry of a container type can name a `Set` instead of one item. One draw then
-  adds every item of that set. The game's own types use it.
+- **Item sets** (read in 1.211.019). An entry of a container type can carry the name of a `Set` beside its item. When
+  one of them is drawn, every entry of that set is added. The game's own types use it.
 - **Datapads in a container type** (read in 1.211.019). Such an entry is filled by the game as a story datapad
   (`MySessionComponentEconomy.TryFillStoryDatapad`), or not added when the game has no story for it. This has nothing to
   do with the engine's datapads.
@@ -201,7 +202,8 @@ builder.
 - **The builder's setters throw for a null title or text** (read). The content never gives one.
 - **A GPS in the text.** When the text has a GPS string (`GPS:name:x:y:z:`), the game's datapad screen
   (`MyGuiDatapadEditScreen`) shows a button that creates the GPS. It uses `MyGpsCollection.ParseOneGPS` (read). The
-  [planned datapad leads](../Scrapyard-Reimplementation-Design.md#14-planned-feature-datapad-leads-and-deferred-sites) rest on this.
+  [planned datapad leads](../Scrapyard-Reimplementation-Design.md#14-planned-feature-datapad-leads-and-deferred-sites)
+  rest on this.
 
 ### The limits of title and text
 
@@ -262,8 +264,7 @@ The game counts UTF-16 units. It cuts the text at 1000 (`MyObjectBuilder_Datapad
 
 - **Clearing the components alone can leave a block filled.** MES and LiteNPCSpawner do that. The field of its own is
   read when the component container gave the block no inventory. A drill, a missile launcher and an oxygen generator
-  read theirs in any case. Tested: an oxygen generator with 100 ice in its component and 200 in the field came up with
-  200.
+  read theirs in any case. Tested: an oxygen generator with 100 ice in its component and 200 in the field came up with 200.
 - **Only the items go.** The inventory's id, limits and flags and the shape of the aggregate stay, and the block comes
   up with an empty inventory (tested).
 - **The game's own prefab isn't changed.** `MyObjectBuilder_Base.Clone` goes through the game's serializer, so the copy

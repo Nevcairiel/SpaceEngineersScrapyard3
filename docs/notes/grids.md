@@ -59,11 +59,12 @@ was read in that version.
 - **Copy.** `PrefabLoader.Acquire` gives the content prefab's own `CubeGrids`. `PieceBuilder` clones each (`Clone()`),
   removes blocks and resets fields on the clone. This runs on a worker (`MyAPIGateway.Parallel.Start`). The builders of
   the content prefab are never changed.
-- **Placeholder.** On the game thread, `MyPrefabDefinition.InitLazy(new MyObjectBuilder_PrefabDefinition { CubeGrids =
-  clones })` puts the clones into one of the 30 empty prefabs that the core mod ships (`PlaceholderPool`). `Unload()`
-  empties it again once the game has called back.
-- **Spawn.** `SpawnPrefab(list, placeholderName, position, forward, up, ..., SpawningOptions.UseOnlyWorldMatrix,
-  ownerId, callback)`.
+- **Placeholder.** On the game thread,
+  `MyPrefabDefinition.InitLazy(new MyObjectBuilder_PrefabDefinition { CubeGrids = clones })` puts the clones into one of
+  the 30 empty prefabs that the core mod ships (`PlaceholderPool`). `Unload()` empties it again once the game has called
+  back.
+- **Spawn.**
+  `SpawnPrefab(list, placeholderName, position, forward, up, ..., SpawningOptions.UseOnlyWorldMatrix, ownerId, callback)`.
 
 All jobs together share a budget of blocks for each tick (`Spawn.BlocksPerTick`, case `runner-block-budget`). A piece is
 started while the blocks started before it in the tick are under the number. So one piece goes over it. The blocks
@@ -151,8 +152,8 @@ Read, most of it in `MyPrefabManager`:
 
 ### When a spawn goes wrong
 
-- **Fewer grids than the piece has.** A harvester built with one grid emptied but left in the builders gave `the game
-  created 5 of its 6 grids`. The five were closed and the piece failed.
+- **Fewer grids than the piece has.** A harvester built with one grid emptied but left in the builders gave
+  `the game created 5 of its 6 grids`. The five were closed and the piece failed.
 - **A callback that never comes ends the game.** The completion of `SpawnPrefab` adds the grids and then works through a
   stack of callbacks: it sets each grid's position, fills the result list, raises
   `MyVisualScriptLogicProvider.PrefabSpawnedDetailed`, sets the properties and calls the caller last.
@@ -222,8 +223,8 @@ tested unless it says otherwise:
     it is in no world. `AddEntity(entity, true)` puts it into the scene and starts physics and replication. This would
     be the way to make all grids of a piece first and to add them in one tick.
 - **`MyEntities.CreateAsync`**
-  - It passes the whitelist and its handlers arrive on a dedicated server. But the game hands the results out only `if
-    (MyMultiplayer.Static != null)` (`MyEntities.UpdateAfterSimulation`), and an offline world never starts a lobby
+  - It passes the whitelist and its handlers arrive on a dedicated server. But the game hands the results out only
+    `if (MyMultiplayer.Static != null)` (`MyEntities.UpdateAfterSimulation`), and an offline world never starts a lobby
     (`MySession.StartServerRequest` runs only when online). So by the code the handler never comes there. This was not
     tried in a game client.
   - It constructs the entity on the game's creation thread, so `OnEntityCreate` is raised off the game thread here as
@@ -607,9 +608,9 @@ run, so the case holds them against limits and not against a recorded text.
 
 ## Trees and boulders
 
-What is cleared and when is in the [design](../Scrapyard-Reimplementation-Design.md#61-creating-grids). The numbers here were measured with the
-example content unless it says otherwise, on the EarthLike planet of the test world. Some of them come from throw-away
-cases, and a plugin that makes the environment sectors under a site exist.
+What is cleared and when is in the [design](../Scrapyard-Reimplementation-Design.md#61-creating-grids). The numbers here
+were measured with the example content unless it says otherwise, on the EarthLike planet of the test world. Some of them
+come from throw-away cases, and a plugin that makes the environment sectors under a site exist.
 
 ### Where the server has trees
 
@@ -659,6 +660,8 @@ run:
 | Dumpster #01 | 9 of 14 | 40 m | 0 of 16 | 1.9 m, on a slope of 25° |
 
 - The first block went 13 updates or more after the piece arrived, and as few as 4 after its sector did.
+- Of the 16 cleared, 10 were cleared in the update their sector came, after the piece, and 6 before the piece was set.
+  Those 6 stood on the very places where 6 of the 14 met a tree.
 - Pieces set on cleared ground *after* another had hit the tree there lost no block either (80 tries). But some moved
   more, up to 7.4 m. Where no tree had been hit, they moved no more than on fresh ground. So the crash probably changed
   the ground. That was not looked into.
@@ -823,8 +826,8 @@ It sets four trucks and three buildings over trees at one wooded place.
 
 ## Damage and spawn protection
 
-There is no spawn protection: every grid is created with block damage on (`PieceBuilder.Reset` sets `DestructibleBlocks
-= true` and `Immune = false`, whatever the prefab's file says). Hendrik decided this, see [Left on
+There is no spawn protection: every grid is created with block damage on (`PieceBuilder.Reset` sets
+`DestructibleBlocks = true` and `Immune = false`, whatever the prefab's file says). Hendrik decided this, see [Left on
 purpose](#left-on-purpose). If one is ever built, this is what is known:
 
 - The builder has the field `MyObjectBuilder_CubeGrid.DestructibleBlocks`. On a live grid it is
@@ -958,8 +961,8 @@ Read in the game's code unless it says otherwise:
 
 ## Faction
 
-Why a content mod ships its own faction is in the [design](../Scrapyard-Reimplementation-Design.md#63-faction). Read in the game's code unless it
-says otherwise:
+Why a content mod ships its own faction is in the [design](../Scrapyard-Reimplementation-Design.md#63-faction). Read in
+the game's code unless it says otherwise:
 
 - **The grids belong to the faction's `FounderId`,** as with LiteNPCSpawner. A faction with no founder silently gives
   grids that belong to nobody. MES resolves the faction to an identity at the spawn and logs an error when it gets

@@ -34,7 +34,8 @@ and mixed placements depend on the stock EarthLike height map.
 The checked-in fixture covers the eight targets above. Separate Task 1
 fixtures under `SY-Phase11-Work\Task1` tested a wheel on a static
 chassis (`GroupCheck`), the saved station (`StationCheck`) and the
-distant server ray (`Final-J`). See the [probe results](../../docs/notes/authoring.md#the-tools-item).
+distant server ray (`Final-J`). What the ray showed is under
+[Selecting live builds](../../docs/notes/authoring.md#selecting-live-builds).
 Tasks 8 and 9 should cover these cases in the production tests.
 
 ## Local visual check

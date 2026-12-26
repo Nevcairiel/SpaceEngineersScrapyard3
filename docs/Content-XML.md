@@ -895,8 +895,8 @@ grids.
    G doesn't show the tool after you became an admin, close and open G again.
 2. Press the key for **Reload** in the game's controls until the title is **Measure**. It cycles through **Measure →
    [Loot](#check-loot-rules) → [Ground](#preview-a-groundoffset) → Measure**. In **Select Parent Grid**, aim at the
-   parent and left-click. If the strip at the bottom says **Measure Child Grid**, right-click first. Check the pale blue
-   **Parent** label and the **[P] Parent** tag on the grid.
+   parent and left-click. If the strip says **Measure Child Grid**, right-click first. Check the pale blue **Parent**
+   label and the **[P] Parent** tag on the grid.
 3. Aim at a separate child and left-click. Check the name beside the sand-coloured **Measured** label, then the
    placement and the offsets. Paste the `<Pinned>` XML into the slot and look at it before you measure again.
    `Sent to clipboard` only says that the copy was tried. The paste shows whether it worked.
