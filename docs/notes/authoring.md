@@ -940,9 +940,9 @@ A fixed pin whose child is tilted by at most 1° against its parent is copied wi
   also as `0`, so that an author can make a list of it. The offset is rounded as above, and given in full if that
   misses it by more than 1 mm.
 - A levelled pin never goes back to the axes, so what the panel and the chat say about it always fits the copy.
-- **It can't sink the child into a level floor.** A tilted grid rests on its lowest edge and the pivot lies above that,
-  so the level grid stands a little higher. On a floor that slopes by up to 1° itself it can be off by 1.7 cm for each
-  metre from the pivot.
+- **It can be off by up to 1.7 cm for each metre from the pivot.** A stiff grid on a level floor rests on its lowest edge
+  with the pivot above that, so it only gets a little higher. A vehicle that sags has all its tyres on the floor and its
+  pivot below, so the tyres at the high end get into the floor. With 0.8° and axles 3 m from the middle that is 4 cm.
 - The panel names the tilt from 0.05° on, as less would read as 0.0°. The tool says nothing in chat. The command does,
   below `Forward` and `Up`, which stay the measured ones.
 - Hendrik set the limit, and that there is no switch for it.
