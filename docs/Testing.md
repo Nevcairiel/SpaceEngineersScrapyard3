@@ -24,6 +24,13 @@ Workshop. How the runner works and what it checks is in the
 - An accepted line is about one pose: `X, pose 2: turned up to 9 | why` says nothing about `X` as
   built or its other poses, and `X: …` nothing about a pose.
 
+- The whole mod takes about 16 minutes, a few pieces one, with `-Only` and ids without the mod's prefix.
+- The converted content is loose wrecks, so a run can show a new one that rolls or tips. Find the cause
+  before accepting it. If only `accepted.txt` has changed, judge the last results again instead of
+  repeating the run.
+- `tools/compare_measures.py` and `tools/compare_themes.py` in SY-Content hold a run against the scripts'
+  own figures.
+
 ## Evidence
 
 - Keep `RESULT: passed`, both `ScrapyardTestResults.txt` reports with run IDs and matching

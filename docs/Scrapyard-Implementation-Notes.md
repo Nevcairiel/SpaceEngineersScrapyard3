@@ -9415,6 +9415,9 @@ a clock around each step. The test world's EarthLike, a player who stands still,
 - **A whole job** takes 0.38 ms on average, 2.0 ms at the 99th percentile and 4.3 ms at most, in
   2.2 ticks on average and 13 at most. The heaviest themes average 0.87 ms (`Industrial`) and
   0.83 ms (`Warehouse`).
+- **That was with one plan a job.** Since a job compares up to four sites it takes 1031 samples instead of
+  667 on average, and 7237 instead of 4120 at the 99th percentile, so its total time grows and it runs over
+  more ticks. A tick is still held to its 500 samples. It wasn't timed again.
 - **First use.** The first job after the start took 39 ms, the second 13 ms and the fourth 4 ms. The
   others stayed at 1.8 ms or less. It is probably the game compiling the code at its first use. That
   is once for each start of the server, whatever the content.
@@ -9442,3 +9445,25 @@ them, was given another:
 
 The run is `2026-12-25T22:37:52.3429396Z` on `3a3407d` with SY-Content at `f107bfd`. The patch and
 the figures of every job are `Planning1` in the work folder `SY-Phase12-Part3-Work`.
+
+### Phase 12 closing
+
+On 26 December 2026 all runs passed on `2028a8f`, with a clean working tree. Its mods, tools and
+tests are those of `cf08ffd`. Only documents changed since.
+
+| Run | Unit tests | Result | Run ids |
+| --- | --- | --- | --- |
+| Full suite | 5694 passed, 105 of the conversion | 52 passed | `2026-12-26T08:01:57.3153201Z`, `2026-12-26T08:07:06.1272421Z` |
+| `-FarPlanet` | not repeated | 52 passed | `2026-12-26T08:08:24.5743109Z`, `2026-12-26T08:13:33.6727611Z` |
+| `-DamagedTable` | not repeated | 52 passed, then `damaged-table` | `2026-12-26T08:14:45.1364509Z`, `2026-12-26T08:19:51.6309837Z`, `2026-12-26T08:20:25.6063361Z` |
+| Content check of the conversion, on `cf08ffd` | | Passed | `2026-12-26T00:40:46.1329321Z` |
+
+The logs and reports are in `SY-Phase12-Part3-Work`: `Closing1`, `Closing1-FarPlanet`,
+`Closing1-DamagedTable` and `Best1`.
+
+A fresh Opus reviewer and then Fable read the whole of part 3. Neither found a fault in the code. Opus
+also ran 5,554 random plans and 250 placement jobs with poses, yaws and lines mixed. They came out the
+same at every budget, and each job took the site that a search by brute force found. The minor points were in documents and are corrected.
+
+**Tried and dropped by Hendrik:** the pieces of a line that sink to meet their neighbours in height.
+The steps stay as they are.

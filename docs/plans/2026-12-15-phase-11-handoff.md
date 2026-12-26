@@ -11,7 +11,7 @@ The current state and next step are in the [handoff](../Handoff.md#start-here).
 
 ## Phase 12, part 2
 
-Moved to the [handoff](../Handoff.md#phase-12-part-2).
+Closed, see the [roadmap](2026-12-09-roadmap.md).
 
 ## Clear trees at a site
 
