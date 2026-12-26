@@ -149,7 +149,7 @@ namespace Scrapyard.Engine.Authoring
                     if (!child.RequiresGround)
                     {
                         lines.Add("Ground resets pitch and roll.");
-                        lines.Add("Keep this pose with /sy measure fixed.");
+                        lines.Add("/sy measure fixed keeps a tilt over 1\u00b0.");
                     }
                 }
             }

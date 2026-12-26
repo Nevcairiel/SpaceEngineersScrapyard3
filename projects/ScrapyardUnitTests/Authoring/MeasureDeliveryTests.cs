@@ -339,7 +339,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal("marker", Assert.Single(_copies));
             _world.Target.Grids[0].World = MatrixD.CreateRotationZ(Math.PI);
             run("measure");
-            Assert.Contains("Ground resets pitch and roll.", _lines.Last());
+            Assert.Contains("Ground resets pitch and roll.\n/sy measure fixed keeps a tilt over 1\u00b0.", _lines.Last());
             Assert.Contains("/sy measure fixed", _lines.Last());
             Assert.Contains("OnGround", _copies.Last());
             run("measure ground");

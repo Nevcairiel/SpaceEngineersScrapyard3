@@ -171,7 +171,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(2, rows.Count(r => r.Label == (restricted ? "Owner" : "As")));
             Assert.Equal(2, rows.Count(r => r.Fitted == "Controls disagree. Set Up and Forward."));
             Assert.Equal(restricted, rows.Any(r => r.Fitted.Contains("Measure only")));
-            Assert.Contains(rows, r => r.Fitted == "Pitch and roll reset. Use Fixed to keep them.");
+            Assert.Contains(rows, r => r.Fitted == "Pitch and roll reset. Fixed keeps over 1\u00b0.");
             Assert.All(rows.Where(r => r.Label == null), r => Assert.Equal(Warning, r.Colour));
             Assert.All(rows.Where(r => r.Label == null), r => Assert.Equal(Warning, r.Bar));
             Assert.Single(rows, r => r.Label == "Ground");

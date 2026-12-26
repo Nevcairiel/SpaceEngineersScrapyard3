@@ -108,7 +108,7 @@ namespace Scrapyard.Engine.Authoring
         internal static MeasureError Ground(string detail, bool requiresGround, bool terrain)
         {
             if (terrain && !requiresGround)
-                detail = "Terrain support found. " + detail + "\nUse /sy measure fixed to keep this pose.";
+                detail = "Terrain support found. " + detail + "\nUse /sy measure fixed instead.";
             return new MeasureError(requiresGround ? MeasureFailure.StaticGround : MeasureFailure.Ground, detail);
         }
 
