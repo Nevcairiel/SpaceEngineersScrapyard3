@@ -257,9 +257,6 @@ The game counts UTF-16 units. It cuts the text at 1000 (`MyObjectBuilder_Datapad
   connector, ship tool base, gatling gun, turret base, drill, missile launcher and oxygen generator (connector and
   oxygen generator tested, the others read).
 - A mod script may use all of these builder types (tested in the build and in the game).
-- **Only the items are taken out, the inventory's data stays.** It holds the limits and flags, and a block without it
-  gets an inventory of the game's own, which can differ. The interior turret of the example's hangar then has 0.08 m³
-  instead of 0.384 m³ and other flags (tested). The case compares each cleared block with the uncleared one.
 - Over 122 builder types of blocks no other field holds items that can be used (read). `ConstructionInventory` is the
   old form of the construction stockpile and is left alone.
 
@@ -268,8 +265,10 @@ The game counts UTF-16 units. It cuts the text at 1000 (`MyObjectBuilder_Datapad
 - **Clearing the components alone can leave a block filled.** MES and LiteNPCSpawner do that. The field of its own is
   read when the component container gave the block no inventory. A drill, a missile launcher and an oxygen generator
   read theirs in any case. Tested: an oxygen generator with 100 ice in its component and 200 in the field came up with 200.
-- **Only the items go.** The inventory's id, limits and flags and the shape of the aggregate stay, and the block comes
-  up with an empty inventory (tested).
+- **Only the items go.** The inventory's id, limits and flags and the shape of the aggregate stay. The block comes up
+  with an empty inventory that has the limits, flags and constraint of an uncleared one and takes items again (tested).
+- **A block without its inventory's data gets an inventory of the game's own,** which can differ. The turret of the
+  example's hangar then has 0.08 m³ instead of 0.384 m³ and other flags (seen in a trial).
 - **The game's own prefab isn't changed.** `MyObjectBuilder_Base.Clone` goes through the game's serializer, so the copy
   shares nothing with it (read). The prefab's own data held its items after every build (tested, with the prefab held
   meanwhile, as one that is let go is read anew and would hide a change).

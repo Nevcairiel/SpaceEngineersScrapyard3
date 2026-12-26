@@ -329,7 +329,7 @@ namespace Scrapyard.Tests.Cases
 
             wrong = (spawn.Freight2 == "[]" ? Takes("Freight2", freight2, 0, typeof(MyObjectBuilder_AmmoMagazine), LootCase.Magazine) : null)
                 ?? (spawn.Freight3 == "[]" ? Takes("Freight3", freight3, 0, typeof(MyObjectBuilder_AmmoMagazine), LootCase.Magazine) : null)
-                ?? (spawn.Turret == "[]" ? Takes("the turret", turret, 0, typeof(MyObjectBuilder_AmmoMagazine), LootCase.Magazine) : null);
+                ?? (spawn.Turret == "[]" ? Takes("the turret", turret, 0, typeof(MyObjectBuilder_AmmoMagazine), LootCase.TurretMagazine) : null);
             if (wrong != null)
             {
                 yield return spawn.Label + ": " + wrong;
@@ -641,10 +641,13 @@ namespace Scrapyard.Tests.Cases
             return wrong == null ? null : "made cleared, " + wrong;
         }
 
-        // Puts one item into an inventory that was cleared: null when that is then all it holds.
+        // Puts one item into an inventory that was cleared: null when the inventory accepts it
+        // and it is then all it holds. Adding alone looks only at the room, not at the constraint.
         private static string Takes(string what, IMySlimBlock slim, int index, Type type, string subtype)
         {
             MyInventory inventory = LootCase.Inventory(slim, index);
+            if (!inventory.CanItemsBeAdded(1, new MyDefinitionId(type, subtype)))
+                return what + " does not accept " + subtype;
             inventory.AddItems(1, LootCase.Item(type, subtype));
             string expected = "[" + BlockRemoval.TypeName(new MyDefinitionId(type, subtype).TypeId.ToString()) + "/" + subtype + " 1]";
             string held = LootCase.Contents(inventory);

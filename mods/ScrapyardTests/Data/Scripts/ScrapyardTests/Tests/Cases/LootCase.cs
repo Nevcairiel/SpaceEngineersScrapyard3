@@ -58,6 +58,9 @@ namespace Scrapyard.Tests.Cases
         /// <summary>The magazine that all three hold in the prefab.</summary>
         public const string Magazine = "RapidFireAutomaticRifleGun_Mag_50rd";
 
+        /// <summary>One that the hangar's turret is made for: its constraint doesn't let the prefab's own through.</summary>
+        public const string TurretMagazine = "AntiPersonnelTurret_Mag";
+
         public const int MostTicksToSpawn = 900;
 
         // The ground the case's hangar stands on: steeper and rougher than a building of the
@@ -267,7 +270,7 @@ namespace Scrapyard.Tests.Cases
             new MyDefinitionId(typeof(MyObjectBuilder_Ingot), "Iron"),
             new MyDefinitionId(typeof(MyObjectBuilder_Component), "SteelPlate"),
             new MyDefinitionId(typeof(MyObjectBuilder_AmmoMagazine), Magazine),
-            new MyDefinitionId(typeof(MyObjectBuilder_AmmoMagazine), "AntiPersonnelTurret_Mag"),
+            new MyDefinitionId(typeof(MyObjectBuilder_AmmoMagazine), TurretMagazine),
         };
 
         /// <summary>
