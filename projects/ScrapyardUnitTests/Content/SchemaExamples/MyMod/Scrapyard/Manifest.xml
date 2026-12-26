@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  With OtherMod beside it, the examples in the editor schema. The first of each element and
+  attribute is shown, so a short and typical one has to come first. Names and values follow
+  the guide for authors.
+-->
+<ScrapyardManifest SchemaVersion="1" Id="MyMod">
+  <Defaults Owner="SCRAP" Loot="BasicLoot" />
+
+  <StructureProfile Id="Building" GroundOffset="-1.5" MaxSlope="8" MaxHeightVariation="2" Processing="Harmless" Loot="BasicLoot" />
+  <SlotProfile Id="NearAnchor" Count="1-2" Chance="0.7" Spacing="4" Required="true" Poses="false">
+    <Scatter Distance="5-10" />
+  </SlotProfile>
+
+  <Structure Prefab="My Silo" MaxSlope="8" MaxHeightVariation="2" />
+  <Structure Prefab="My Hangar" Id="Dark hangar" Profile="Building" ForceStatic="true" Yaw="180" GroundOffset="-1.5"
+             Processing="Harmless, NoLights" Loot="BasicLoot" />
+
+  <Pool Id="Sheds">
+    <Entry Prefab="Shed Long" />
+    <Entry Prefab="Shed Short" />
+  </Pool>
+  <Pool Id="Yard clutter" Profile="Building" NothingWeight="2">
+    <Entry Prefab="Barrel" />
+    <Entry Prefab="Dumpster" />
+  </Pool>
+  <Pool Id="OtherMod/Sheds" Mode="Extend">
+    <Entry Prefab="My Shed" />
+  </Pool>
+
+  <Theme Id="Farm" Weight="2">
+    <Anchor Ref="My Silo" />
+    <Slot Ref="Sheds" Count="1-3"><Scatter Distance="15-30" /></Slot>
+  </Theme>
+  <Theme Id="Airfield" Owner="SCRAP" Loot="BasicLoot">
+    <Anchor Ref="Dark hangar" />
+    <Slot Ref="Yard clutter" Profile="NearAnchor" />
+  </Theme>
+  <Theme Id="OtherMod/Farm" Mode="Extend">
+    <Slot Ref="My Shed"><Scatter Distance="15-30" /></Slot>
+  </Theme>
+
+  <LootRules Id="BasicLoot">
+    <Rule Container="MyCargoLoot" Count="0-6">
+      <Block Type="CargoContainer" Subtype="LargeBlockSmallContainer" />
+    </Rule>
+    <Rule Container="MyLockerLoot" Fraction="0.5">
+      <Block Type="CargoContainer" Subtype="LargeBlockLockers" />
+      <Datapads From="SettlerStories" Chance="0.2" Count="1" />
+    </Rule>
+  </LootRules>
+  <DatapadSet Id="SettlerStories">
+    <Datapad Title="Day 41" Weight="2">We have water for six days. After that we walk to the depot.</Datapad>
+  </DatapadSet>
+  <ProcessingRules Id="Harmless">
+    <RemoveBlocks Type="Warhead" />
+    <ClearInventories Type="CargoContainer" />
+  </ProcessingRules>
+  <ProcessingRules Id="NoLights">
+    <RemoveBlocks Type="InteriorLight" Subtype="SmallLight" />
+    <RemoveBlocks Name="DeleteThisBlock" />
+    <ClearInventories Name="Empty this" Subtype="LargeBlockSmallContainer" />
+  </ProcessingRules>
+</ScrapyardManifest>

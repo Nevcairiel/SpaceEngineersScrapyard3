@@ -17,7 +17,7 @@ namespace Scrapyard.UnitTests.Reports
         private static ContentRegistry Example(string before, string after, string other = null, string replacement = null)
         {
             var files = new FakeContentFiles();
-            var folder = Path.Combine(RepositoryPaths.Root, "projects/ScrapyardUnitTests/Content/SchemaExamples");
+            var folder = Path.Combine(RepositoryPaths.Root, "projects/ScrapyardUnitTests/Content/Workshop");
             var mod = files.AddMod("Example");
             string Read(string path)
             {
@@ -67,7 +67,7 @@ namespace Scrapyard.UnitTests.Reports
         [InlineData(CommandField.Theme, "Farm")]
         public void InspectionMatchesReviewedReport(CommandField kind, string id)
         {
-            var registry = id == "Farm" ? CompleteContent.Load() : CompleteContent.LoadSchemaExamples();
+            var registry = id == "Farm" ? CompleteContent.Load() : CompleteContent.LoadWorkshop();
             var actual = Inspection.Show(registry, kind, id, null);
             Assert.Null(actual.Error);
             Assert.DoesNotContain("[path withheld]", actual.Text);
@@ -91,7 +91,7 @@ namespace Scrapyard.UnitTests.Reports
         [InlineData("Direction=\"0\"", 2, "Direction 0 deg")]
         public void EqualPlacementDefaultsStillShowTheirSource(string attribute, int slot, string display)
         {
-            var original = CompleteContent.LoadSchemaExamples();
+            var original = CompleteContent.LoadWorkshop();
             var omitted = Example(attribute, "");
             foreach (var index in new int?[] { null, slot })
             {

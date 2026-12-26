@@ -6,16 +6,17 @@ using System.Xml.Linq;
 
 namespace Scrapyard.Authoring
 {
-    /// <summary>Index actual loader fixtures by the same immediate contexts as the catalogue.</summary>
+    /// <summary>
+    /// The examples an author sees in the editor, by the same immediate contexts as the catalogue.
+    /// The first of each counts. The unit tests load these files as real content.
+    /// </summary>
     public sealed class SchemaExamples
     {
         public static readonly string[] Documents =
         {
-            "Complete/Complete/Scrapyard/Manifest.xml",
-            "Complete/Complete/Scrapyard/More.xml",
-            "Complete/CompleteAddOn/Scrapyard/Manifest.xml",
-            "SchemaExamples/Scrapyard/Manifest.xml",
-            "SchemaExamples/Scrapyard/More.xml"
+            "SchemaExamples/MyMod/Scrapyard/Manifest.xml",
+            "SchemaExamples/OtherMod/Scrapyard/Manifest.xml",
+            "SchemaExamples/OtherMod/Scrapyard/Farm.xml"
         };
 
         private readonly Dictionary<string, string> _samples = new Dictionary<string, string>();
@@ -25,20 +26,18 @@ namespace Scrapyard.Authoring
             string folder = Path.Combine(root, "projects/ScrapyardUnitTests/Content");
             foreach (string file in Documents)
                 Index(XDocument.Load(Path.Combine(folder, file)));
-            Index(XDocument.Load(Path.Combine(folder, "SchemaExamples/Restricted.xml")), true);
+            Index(XDocument.Load(Path.Combine(folder, "SchemaExamples/Restricted.xml")));
         }
 
         public string this[string key] => _samples.TryGetValue(key, out string sample) ? sample :
             throw new InvalidDataException("Missing XML example for " + key);
 
-        private void Index(XDocument doc, bool restricted = false)
+        private void Index(XDocument doc)
         {
             foreach (XElement element in doc.Descendants())
             {
                 string key = (element.Parent == null ? "" : element.Parent.Name.LocalName + "/") + element.Name.LocalName;
-                string sample = element.ToString(SaveOptions.DisableFormatting);
-                if (!_samples.TryGetValue(key, out string old) || (!restricted && sample.Length < old.Length))
-                    _samples[key] = sample;
+                if (!_samples.ContainsKey(key)) _samples[key] = element.ToString(SaveOptions.DisableFormatting);
                 foreach (var a in element.Attributes().Where(a => !a.IsNamespaceDeclaration && a.Name.Namespace == XNamespace.None))
                 {
                     string field = key + "/@" + a.Name.LocalName;

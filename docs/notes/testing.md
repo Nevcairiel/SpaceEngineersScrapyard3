@@ -304,7 +304,7 @@ significant digits and not more, because the last bit of a sine is not the same 
 
 Some values in the unit tests' content fixtures look doubled and are meant. Don't tidy them up.
 
-- In `SchemaExamples`, `Station` has `MaxHeightVariation` 3 over the 2 of its profile `Low`. If the entry's own value
+- In `Workshop`, `Station` has `MaxHeightVariation` 3 over the 2 of its profile `Low`. If the entry's own value
   got lost, the value itself would change.
 - `Hut` writes 2, the same as `Low`, and also the same `Loot` and `Processing`. If its own value got lost, only the
   origin would change. So only `Origins.txt` can catch that, not `Expected.txt`.

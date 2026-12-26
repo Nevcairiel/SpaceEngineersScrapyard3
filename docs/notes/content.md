@@ -286,7 +286,7 @@ Change these together:
 
 1. the class in `Engine/Content/Xml`,
 2. the catalogue, with the value in `Fields.cs`, and use the same field in the builder,
-3. the example files in `projects/ScrapyardUnitTests/Content/SchemaExamples` and `Content/Complete`,
+3. the content in `projects/ScrapyardUnitTests/Content/SchemaExamples` and `Content/Complete`,
 4. both copies of the XSD, in `mods/ScrapyardCore` and `mods/ScrapyardExample`.
 
 Checks that depend on inherited values stay in the resolver. The first of these commands writes both copies of the XSD.
@@ -300,14 +300,16 @@ dotnet run --project projects/ContentSchema -- --check
 
 Building and testing never write the copies. The unit tests compare them with the generator byte for byte.
 
-The examples in the XSD come from the fixtures (`SchemaExamples`), found by `ExampleKey`. Of an element the shortest
-clean one is taken. Examples of forbidden and ignored uses come from `SchemaExamples/Restricted.xml`. That file stays
-out of the sets of valid content, as it gives errors on purpose.
+The examples in the XSD come from the mods `MyMod` and `OtherMod` in `SchemaExamples`, found by `ExampleKey`. Authors
+read them in their editor, so names and values are those of the guide, and nothing else is tested with these files. The
+first of each element and attribute is taken, so a short and typical one has to stand first. What isn't there comes from
+`SchemaExamples/Restricted.xml`: uses that are ignored or forbidden. That file is no valid content and gives errors on
+purpose.
 
 ### Tests with valid content
 
 - `CompleteContentTests` loads two sets through the real loader, with made-up prefabs. *Complete* is a mod and its
-  add-on that write every element and attribute. *SchemaExamples* is the examples of the schema.
+  add-on that write every element and attribute. In *Workshop* values replace those of profiles and defaults.
 - The tests write out every public field of everything in the registry and compare it with `Expected.txt`. For
   *Complete* they also fail if a name of the schema is not used, or if a field of a definition never gets a value. So a
   new attribute or field has to go into the files and the expected text.

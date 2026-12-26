@@ -8,13 +8,14 @@ namespace Scrapyard.UnitTests.Content
 {
     /// <summary>
     /// The two sets of valid content the tests hold against recorded texts: Complete, a mod
-    /// and its add-on, and the schema's examples.
+    /// and its add-on, and Workshop, where values replace those of profiles.
     /// </summary>
     internal static class CompleteContent
     {
         private static readonly string Content = Path.Combine(RepositoryPaths.Root, "projects", "ScrapyardUnitTests", "Content");
         internal static readonly string Folder = Path.Combine(Content, "Complete");
-        internal static readonly string Examples = Path.Combine(Content, "SchemaExamples");
+        internal static readonly string Workshop = Path.Combine(Content, "Workshop");
+        private static readonly string Examples = Path.Combine(Content, "SchemaExamples");
         private static readonly string[] ModFolders = { "Complete", "CompleteAddOn" };
 
         internal static ContentRegistry Load()
@@ -25,13 +26,25 @@ namespace Scrapyard.UnitTests.Content
             return ContentLoader.Load(files, Prefabs());
         }
 
+        internal static ContentRegistry LoadWorkshop()
+        {
+            var files = new FolderContentFiles();
+            files.AddMod(Workshop);
+            return ContentLoader.Load(files, Named(Workshop));
+        }
+
         internal static ContentRegistry LoadSchemaExamples()
         {
             var files = new FolderContentFiles();
-            files.AddMod(Examples);
-            return ContentLoader.Load(files, FakeGameData.For(
-                File.ReadAllText(Path.Combine(Examples, ContentFileReader.ManifestPath)),
-                File.ReadAllText(Path.Combine(Examples, "Scrapyard", "More.xml"))));
+            foreach (string mod in new[] { "MyMod", "OtherMod" })
+                files.AddMod(Path.Combine(Examples, mod));
+            return ContentLoader.Load(files, Named(Examples));
+        }
+
+        // Every prefab, block and container that the files name.
+        private static FakeGameData Named(string folder)
+        {
+            return FakeGameData.For(Directory.GetFiles(folder, "*.xml", SearchOption.AllDirectories).Select(File.ReadAllText).ToArray());
         }
 
         // Three prefabs built by hand, so that every part of a measure has a value somewhere;

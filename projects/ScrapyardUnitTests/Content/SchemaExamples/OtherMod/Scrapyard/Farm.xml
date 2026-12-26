@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- See MyMod. -->
+<ScrapyardContent xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="Scrapyard.xsd">
+  <StructureProfile Id="Building" GroundOffset="-1.5" MaxSlope="8" MaxHeightVariation="2" Processing="Harmless" Loot="BasicLoot" />
+  <StructureProfile Id="MayTip" MaxSlope="12">
+    <Pose Roll="90" />
+    <Pose Weight="3" />
+    <Pose Pitch="90" Yaw="45" />
+  </StructureProfile>
+  <SlotProfile Id="NearAnchor" Count="1-2" Chance="0.7" Spacing="4" Required="true" Poses="false">
+    <Scatter Distance="5-10" />
+  </SlotProfile>
+  <SlotProfile Id="FacingAnchor"><Scatter Distance="5-10" Yaw="0 180" FaceParent="true" /></SlotProfile>
+  <SlotProfile Id="InGarage"><Pinned Yaw="0 180"><Offset x="0" y="1" z="5" /></Pinned></SlotProfile>
+  <SlotProfile Id="BesideAnchor"><Pinned OnGround="true" Yaw="90"><Offset x="-22" z="-3" /></Pinned></SlotProfile>
+  <SlotProfile Id="Fence"><Line Distance="25-60" Direction="90" /></SlotProfile>
+  <SlotProfile Id="Convoy"><Line Distance="25-60" Yaw="0" Gap="2-4" FaceParent="true" /></SlotProfile>
+
+  <Structure Prefab="My Silo" MaxSlope="8" MaxHeightVariation="2" />
+  <!-- With everything a structure can have -->
+  <Structure Prefab="My Hangar" Id="Dark hangar" Profile="Building" ForceStatic="true" Yaw="180" GroundOffset="-1.5"
+             Processing="Harmless, NoLights" Loot="BasicLoot">
+    <Slot Ref="Cars">
+      <Pinned Yaw="0 180"><Offset x="0" y="1" z="5" /></Pinned>
+    </Slot>
+    <Slot Ref="My Truck">
+      <Pinned><Offset x="0" y="3" z="5" /><Forward x="1" y="0" z="0" /><Up x="0" y="1" z="0" /></Pinned>
+    </Slot>
+    <Slot Ref="Sheds" Profile="NearAnchor" Count="1-2" Chance="0.7" Spacing="4" Required="true" Poses="false" />
+    <Pivot x="0" y="0" z="-1.25" />
+  </Structure>
+  <Structure Prefab="My Tower">
+    <Up x="0" y="0" z="1" />
+    <Forward x="0" y="1" z="0" />
+  </Structure>
+  <Structure Prefab="My Crane">
+    <Footprint><Min x="-20" y="0" z="-2.5" /><Max x="-15" y="40" z="2.5" /></Footprint>
+  </Structure>
+  <Structure Prefab="My Truck">
+    <Pose Roll="90" />
+    <Pose Pitch="90" Yaw="45" />
+    <Pose Weight="3" />
+  </Structure>
+
+  <Pool Id="Sheds">
+    <Entry Prefab="Shed Long" Weight="2" />
+    <Entry Prefab="Shed Short" />
+    <Entry Ref="My Silo" />
+  </Pool>
+  <Pool Id="Cars" Profile="MayTip" NothingWeight="2">
+    <Entry Prefab="Car" />
+  </Pool>
+  <Pool Id="Towers">
+    <Entry Ref="My Tower" />
+    <!-- With everything a structure in an entry can have -->
+    <Entry Prefab="Tall Tower" Id="Lookout" Profile="Building" ForceStatic="true" Yaw="180" GroundOffset="-1.5" MaxSlope="8"
+           MaxHeightVariation="2" Processing="Harmless" Loot="BasicLoot">
+      <Conditions><Planets Blocked="Pertam" /></Conditions>
+      <Footprint><Min x="-20" y="0" z="-2.5" /><Max x="-15" y="40" z="2.5" /></Footprint>
+      <Pivot x="0" y="0" z="-1.25" />
+      <Slot Ref="Sheds" Profile="NearAnchor" Count="1-2" Chance="0.7" Spacing="4" Required="true" Poses="false" />
+    </Entry>
+    <Entry Prefab="Fallen Tower">
+      <Up x="0" y="0" z="1" />
+      <Forward x="0" y="1" z="0" />
+    </Entry>
+    <Entry Prefab="Bus">
+      <Pose Roll="90" />
+      <Pose Pitch="90" Yaw="45" />
+      <Pose Weight="3" />
+    </Entry>
+  </Pool>
+  <Pool Id="Sheds" Mode="Extend">
+    <Entry Ref="My Crane" />
+  </Pool>
+
+  <Theme Id="Farm" Weight="2">
+    <Anchor Ref="My Silo" />
+    <Slot Ref="Sheds" Count="1-3"><Scatter Distance="15-30" /></Slot>
+  </Theme>
+  <Theme Id="Airfield" Owner="SCRAP" Loot="BasicLoot">
+    <Conditions>
+      <Atmosphere>Required</Atmosphere>
+      <Planets Allowed="EarthLike, Mars" />
+    </Conditions>
+    <Signal Enabled="true" Label="Old yard" Colour="#C98B4A" />
+    <Anchor>
+      <Entry Ref="Dark hangar" />
+      <Entry Prefab="Shed Wide" Id="Low shed" Weight="2" Profile="Building" ForceStatic="true" Yaw="180" GroundOffset="-1.5"
+             MaxSlope="8" MaxHeightVariation="2" Processing="Harmless" Loot="BasicLoot" />
+    </Anchor>
+    <Slot Profile="NearAnchor" Chance="0.7" Spacing="4" Required="true" Poses="false">
+      <Entry Ref="Cars" />
+      <Entry Prefab="Dumpster" Id="Full dumpster" Weight="2" Profile="Building" ForceStatic="false" Yaw="180" GroundOffset="0.5"
+             MaxSlope="15" MaxHeightVariation="2" Processing="Harmless" Loot="BasicLoot" />
+      <Conditions><Planets Blocked="Pertam" /></Conditions>
+      <Scatter Distance="5-10" Yaw="0 180" FaceParent="true" />
+    </Slot>
+    <Slot Ref="Sheds"><Pinned OnGround="true" Yaw="90"><Offset x="-22" z="-3" /></Pinned></Slot>
+    <Slot Ref="Sheds" Count="4-6"><Line Distance="25-60" Direction="90" FaceParent="true" /></Slot>
+    <Slot Ref="Sheds" Count="3-4"><Line Yaw="90" Direction="90" Gap="2-4"><Offset x="24" z="-12" /></Line></Slot>
+  </Theme>
+  <Theme Id="Railway">
+    <Anchor Ref="Sheds" Profile="Track" Count="10-20" Chance="1" Spacing="4" Poses="false">
+      <Conditions><Planets Allowed="EarthLike, Mars" /></Conditions>
+      <Line Direction="0" Gap="2-4" FaceParent="false" />
+    </Anchor>
+  </Theme>
+  <SlotProfile Id="Track"><Line Direction="0" /></SlotProfile>
+  <SlotProfile Id="FenceBeside"><Line Yaw="90" Direction="90"><Offset x="24" y="0" z="-12" /></Line></SlotProfile>
+  <!-- So that every profile and pool is in use -->
+  <Theme Id="Village">
+    <Anchor Ref="Towers" />
+    <Slot Ref="Cars" Profile="InGarage" />
+    <Slot Ref="Sheds" Profile="FacingAnchor" />
+    <Slot Ref="Sheds" Profile="BesideAnchor" />
+    <Slot Ref="Sheds" Profile="Fence" />
+    <Slot Ref="Sheds" Profile="Convoy" />
+    <Slot Ref="Sheds" Profile="FenceBeside" />
+  </Theme>
+  <Theme Id="Farm" Mode="Extend">
+    <Slot Ref="My Crane"><Scatter Distance="15-30" /></Slot>
+  </Theme>
+
+  <LootRules Id="BasicLoot">
+    <Rule Container="MyCargoLoot" Count="0-6">
+      <Block Type="CargoContainer" Subtype="LargeBlockSmallContainer" />
+      <Datapads From="SettlerStories" />
+    </Rule>
+  </LootRules>
+  <DatapadSet Id="SettlerStories">
+    <Datapad Title="Day 41">We have water for six days. After that we walk to the depot.</Datapad>
+  </DatapadSet>
+  <ProcessingRules Id="Harmless">
+    <RemoveBlocks Type="Warhead" />
+    <ClearInventories Type="CargoContainer" />
+  </ProcessingRules>
+  <ProcessingRules Id="NoLights">
+    <RemoveBlocks Type="InteriorLight" />
+  </ProcessingRules>
+</ScrapyardContent>

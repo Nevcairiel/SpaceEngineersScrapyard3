@@ -118,7 +118,7 @@ namespace Scrapyard.Authoring
             return Note(v.Purpose, input, v.Constraints, v.Units == null ? null : "Unit " + v.Units + ".",
                 limit, "Omission — " + v.Omission, "Invalid input — " + v.Invalid,
                 v.Use == Presence.Ineffective ? "Ignored example" : "Example",
-                (v.Name == null ? example : v.Name + "=\"" + example + "\"") + ".");
+                v.Name == null ? example.TrimEnd('.') + "." : v.Name + "=\"" + example + "\".");
         }
 
         private static XElement Restriction(SchemaValue v)

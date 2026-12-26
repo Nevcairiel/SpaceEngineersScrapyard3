@@ -178,6 +178,16 @@ namespace Scrapyard.UnitTests.Content
             }
         }
 
+        [Theory]
+        [InlineData("Complete")]
+        [InlineData("Workshop")]
+        public void TheValidContentOfTheOtherTestsIsAccepted(string folder)
+        {
+            var files = Directory.GetFiles(Path.Combine(Fixtures, folder), "*.xml", SearchOption.AllDirectories);
+            Assert.NotEmpty(files);
+            foreach (string file in files) Assert.Empty(Errors(XDocument.Load(file)));
+        }
+
         [Fact]
         public void ShippedContentAndArbitraryOrderAreAccepted()
         {
@@ -429,7 +439,7 @@ namespace Scrapyard.UnitTests.Content
             string sample = Examples[chance.ExampleKey];
             var log = new ContentLog();
             Assert.True(Fields.SlotChance.TryRead(sample, default, log, out float? value));
-            Assert.Equal(0.6f, value);
+            Assert.Equal(0.7f, value);
             Assert.Same(ContentRules.Probability, chance.Rule);
             Assert.Equal(ValueKind.Probability, chance.Kind);
             Assert.Equal(0f, chance.Minimum);

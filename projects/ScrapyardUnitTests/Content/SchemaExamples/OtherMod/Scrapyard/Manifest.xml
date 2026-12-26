@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- See MyMod. This mod has its definitions in a file of their own. -->
+<ScrapyardManifest SchemaVersion="1" Id="OtherMod">
+  <File>Scrapyard/Farm.xml</File>
+  <Defaults Owner="SCRAP" Loot="BasicLoot" Processing="Harmless" GroundOffset="-1" MaxSlope="15" MaxHeightVariation="2" Spacing="2">
+    <Conditions><Atmosphere>Required</Atmosphere></Conditions>
+    <Signal Enabled="true" Label="Old yard" Colour="#C98B4A" />
+  </Defaults>
+</ScrapyardManifest>

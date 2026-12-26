@@ -39,9 +39,9 @@ namespace Scrapyard.UnitTests.Content
         }
 
         [Fact]
-        public void TheRegistryHoldsWhatTheSchemaExamplesSay()
+        public void TheRegistryHoldsWhatTheWorkshopSays()
         {
-            Compare(CompleteContent.Examples, "Expected", new Dump().Of(CompleteContent.LoadSchemaExamples()));
+            Compare(CompleteContent.Workshop, "Expected", new Dump().Of(CompleteContent.LoadWorkshop()));
         }
 
         [Fact]
@@ -51,9 +51,9 @@ namespace Scrapyard.UnitTests.Content
         }
 
         [Fact]
-        public void SchemaExampleValuesKeepTheirSources()
+        public void WorkshopValuesKeepTheirSources()
         {
-            Compare(CompleteContent.Examples, "Origins", OriginsOf(CompleteContent.LoadSchemaExamples()));
+            Compare(CompleteContent.Workshop, "Origins", OriginsOf(CompleteContent.LoadWorkshop()));
         }
 
         private static void Compare(string folder, string name, string actual)
@@ -83,6 +83,16 @@ namespace Scrapyard.UnitTests.Content
 
             Assert.Empty(registry.Log.Messages);
             Assert.Equal(0, registry.Disabled);
+        }
+
+        [Fact]
+        public void TheExamplesInTheEditorLoadWithoutErrors()
+        {
+            ContentRegistry registry = CompleteContent.LoadSchemaExamples();
+
+            Assert.True(!registry.Log.Messages.Any(), string.Join("\n", registry.Log.Messages.Select(m => m.ToString())));
+            Assert.Equal(0, registry.Disabled);
+            Assert.Equal(new[] { "MyMod", "OtherMod" }, registry.Themes.Values.Select(t => t.Mod).Distinct().OrderBy(m => m, StringComparer.Ordinal));
         }
 
         [Fact]
@@ -119,9 +129,9 @@ namespace Scrapyard.UnitTests.Content
         }
 
         [Fact]
-        public void SchemaExamplesLoadWithHintsAndResolveTheDocumentedOverrides()
+        public void TheWorkshopLoadsWithHintsAndResolvesItsOverrides()
         {
-            var registry = CompleteContent.LoadSchemaExamples();
+            var registry = CompleteContent.LoadWorkshop();
             Assert.Empty(registry.Log.Messages.Select(m => m.ToString()));
             Assert.Equal(0, registry.Disabled);
             var yard = registry.Themes["Workshop/Yard"];
