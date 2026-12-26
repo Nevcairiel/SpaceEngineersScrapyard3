@@ -24,12 +24,12 @@ jobs:
     timeout-minutes: 5
     steps:
       # Always the newest pages, also when an old run is repeated.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7
         with:
           ref: master
           path: pages
           persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7
         with:
           repository: ${{ github.repository }}.wiki
           path: published

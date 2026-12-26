@@ -82,8 +82,8 @@ A page is a file in `wiki`, without subfolders. The file name is the title, with
 - **`.github/workflows/wiki.yml`** runs on a push to `master` that changes `wiki/`, the script or itself, and by hand.
   It checks out `master`, not the commit of the run, so that a repeated old run can't bring old pages back. It checks
   out the wiki, runs the script, and commits and pushes if something changed. One run at a time. Its token gets
-  `contents: write` and nothing else, so no secret is needed. The only foreign action is `actions/checkout`, pinned by
-  its hash.
+  `contents: write` and nothing else, so no secret is needed. The only foreign action is `actions/checkout`, by its
+  major version.
 
 ## Task 1: publishing
 
