@@ -488,8 +488,20 @@ These paths are tested with faults that the unit tests inject. No physical write
 
 ### Recovery at the start
 
-The table of what the server does with the three files is in the [admin guide](../Admin-Guide.md). Hendrik decided that
-only a partial write that is certain is restored.
+What an admin has to do is in the [admin guide](../Admin-Guide.md#repair-the-settings). Hendrik decided that only a
+partial write that is certain is restored. What the server does with the three files, where the first row that fits
+counts:
+
+| `ScrapyardSettings.xml` | `.pending` | What happens |
+| --- | --- | --- |
+| Any | Not there | A normal load. If there is no settings file, a new one is written. `.bak` alone is never restored |
+| Any | Can't be read, or it isn't clear whether it is there | Nothing is written or repaired. The settings file is used if it can be read, else the defaults. Changes in chat are blocked |
+| Complete, also one that the admin put there | Can be read | The settings file counts. `.pending` is removed, `.bak` stays. The log says `settings: cleared stale pending file` |
+| Missing or can't be read | There | Nothing is written or repaired. The defaults count, changes in chat are blocked |
+| Cut off, and exactly the beginning of `.pending` or `.bak`, both of which are whole and without mistakes | There | The settings from `.bak` are written back. The log says `settings: restored verified backup`. `.pending` is removed, and changes in chat work again |
+| Damaged in another way | There | Nothing is touched. The defaults count, changes in chat are blocked |
+
+If the server can't remove `.pending`, changes in chat stay blocked in the third and the fifth row too.
 
 Recovery and the check after a write use the same test for a complete file. A file is complete if it is within 64 KiB,
 is strict UTF-8, is well-formed and is one whole `ScrapyardSettings` document up to its last character. That comes

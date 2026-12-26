@@ -15,8 +15,8 @@ Some words come up again and again:
 - **Static** is a grid that is a station. A piece whose grids are all ships, such as a vehicle, is called **loose**
   here. The game and some messages call it *dynamic*.
 - **The director** is the part of Scrapyard that places clusters by itself while players travel.
-- **An admin** is a player whose rank in the game is Admin or Owner. The commands that start with `/sy` are for admins.
-  If you play alone or host the world, you are one.
+- **An admin** is a player whose rank in the game is Admin or Owner. If you play alone or host the world, you are one.
+  What starts with `/sy` in this guide is a command that an admin types into the game's chat.
 
 - [Start a content mod](#start-a-content-mod)
 - [Ids and other mods](#ids-and-other-mods)
@@ -95,6 +95,8 @@ To see it, load a world with Scrapyard and your mod, look for mistakes with `/sy
 - **Keep your Scrapyard files out of `Data`.** The game reads every `.sbc` file there as its own definitions and rejects
   elements it doesn't know. Files under `Data/Scripts` can't be read at all.
 - A path in `File` starts at the folder of your mod.
+- **The `Id` in the first element** has only letters without accents, digits, `_` and `-`, so no spaces. Write
+  `SchemaVersion="1"` as shown. A mistake in one of these two costs all content of your mod.
 - **Changes count from the next load of the world.**
 - **`<Settings>` in a manifest is an error.** The settings of a world belong to its admin. Set what you can on your
   themes and structures.
@@ -129,6 +131,7 @@ The grids of a cluster belong to the faction whose tag stands in `Owner`. Scrapy
 - `IsDefault` makes the game create the faction in every world that loads the mod, also in a world that exists already.
 - `Founder` is the name of the character that the game creates as its founder. The grids belong to this one.
 - `StaticReputation` with a `StartingReputation` of -1500 makes the faction hostile to every player, and it stays so.
+  Write `0` for one that is neutral, or `1500` for one that is friendly.
 - Write `Type` as `None`. With neither `Type` nor `StaticReputation` new players are neutral to the faction until the
   world is saved and loaded again.
 - `DefaultRelation` is only about other factions. It doesn't set how the faction stands to players.
@@ -139,15 +142,17 @@ The grids of a cluster belong to the faction whose tag stands in `Owner`. Scrapy
 ## Ids and other mods
 
 **Everything you define has an id** by which the rest of your content names it. A structure takes the name of its prefab
-if you write none. So most structures need no `Id`. An id can't have a `/` or a `,` in it, or spaces around it.
+if you write none. So most structures need no `Id`. It can have spaces in it, but no `/` or `,`, and no spaces around
+it.
 
-- A structure and a pool can't have the same id in one mod, as `Ref` can name either. Neither can two structures that
-  use the same prefab: give one of them an `Id` of its own.
-- **Choose the `Id` in your manifest for good.** Other mods name your content by it, and an admin sees it.
+- A structure and a pool can't have the same id in one mod, as `Ref` can name either. Neither can two structures: both
+  are lost then. So if you need the same prefab with other settings, give one of them an `Id` of its own.
+- **Choose the `Id` in your manifest for good.** Other mods name your content by it, and an admin sees it. If two mods
+  in a world have the same one, only the first is used, so take a name that nobody else will take.
 
 **A plain id means your own mod's.** To use something of another mod, put that mod's id and a `/` in front:
-`Ref="OtherMod/Sheds"`, `Loot="OtherMod/BasicLoot"`, `Profile="OtherMod/Building"`. If two mods have the same id,
-neither gets in the way of the other.
+`Ref="OtherMod/Sheds"`, `Loot="OtherMod/BasicLoot"`, `Profile="OtherMod/Building"`. Two mods can each have a pool called
+`Sheds`. Neither gets in the way of the other.
 
 - A name written in a profile or in `Defaults` belongs to the mod that wrote it, whoever takes the value.
 - To use another mod's structure with other settings, define a structure of your own for the same prefab.
@@ -185,8 +190,10 @@ Write a value once if many structures or slots share it.
 
 - **`Defaults` in the manifest** hold for your whole mod: `Owner`, `Loot`, `Processing`, `Conditions`, `Signal`,
   `GroundOffset`, `MaxSlope`, `MaxHeightVariation`, and `Spacing` for slots.
-- **A profile** is a named set of values. A `StructureProfile` is for structures, a `SlotProfile` for slots. An item
-  names one with `Profile`. A pool can name one for all its inline entries.
+- **A profile** is a named set of values. An item names one with `Profile`.
+  - A `StructureProfile` is for structures and takes `GroundOffset`, `MaxSlope`, `MaxHeightVariation`, `Processing`,
+    `Loot` and `Pose` elements. A pool can name one for all entries that are written in it with `Prefab`.
+  - A `SlotProfile` is for slots and takes a placement and `Count`, `Chance`, `Spacing`, `Required` and `Poses`.
 
 ```xml
 <StructureProfile Id="Building" MaxSlope="8" MaxHeightVariation="2" />
@@ -197,10 +204,10 @@ Write a value once if many structures or slots share it.
 can't take values from another profile.
 
 - **A list replaces, it doesn't add.** `Processing` on a structure takes the place of all of `Defaults`. Name every set
-  you still need, with a comma between them. An empty value such as `Loot=""` means none.
+  you still need, with a comma between them. `Loot=""` and `Processing=""` mean none. Don't leave any other value empty.
 - For `Loot` the theme comes before `Defaults`: see [which loot a piece gets](#which-loot-a-piece-gets).
 - **Both ends of a range can come up.** `Count="3-4"` gives 3 or 4. The smaller number stands first.
-- Write numbers with a point and without an exponent, such as `0.0000001`.
+- Write numbers with a point and in full: `0.0000001` and not `1E-7`, `2.5` and not `2,5`.
 
 ## Structures
 
@@ -218,15 +225,35 @@ Every piece has a front and an up. They come from the prefab:
    one before others. Else a seat or a bed, and else an AI flight block. So a passenger seat or a toilet doesn't count
    as long as there is a Remote Control, and neither does a cockpit that is too damaged to work. Processing may remove
    the block. It still counts.
-2. **Else from the axes of that grid,** as the game does with its own stations. Build upright, then you need nothing
-   more.
+2. **Else from the axes of that grid,** as the game does with its own stations. Build upright and with the front to the
+   grid's own front, then you need nothing more.
 
 If the front is wrong, correct it on the structure:
 
 - **`Yaw`** turns the front, in degrees, clockwise seen from above. `Yaw="180"` turns round a vehicle that faces
-  backwards. A fence panel that was built along its own forward gets `Yaw="90"` to stand across a line.
-- **`Up` and `Forward`** state both directions anew, in the block axes of the grid. Use them where the prefab lies on
-  its side or its controls disagree. Not together with `Yaw`.
+  backwards. A fence panel whose long side runs from its back to its front gets `Yaw="90"`. Its long side then runs from
+  left to right, and it looks across the fence. In a [line](#line-a-row-of-pieces) such panels stand with
+  `Direction="90"`, side by side.
+- **`Up` and `Forward`** state both directions anew. Use them where the prefab lies on its side or its controls
+  disagree. Always write both, and not together with `Yaw`. They count along the axes of the grid's blocks, which you
+  find like this: take a block in the prefab file whose upper side and front you know, and read its
+  `<BlockOrientation>`. If it has none, it is `Forward="Forward" Up="Up"`. Then write the two directions as numbers:
+
+  | In `<BlockOrientation>` | x | y | z |
+  | --- | --- | --- | --- |
+  | `Right`, `Left` | `1`, `-1` | `0` | `0` |
+  | `Up`, `Down` | `0` | `1`, `-1` | `0` |
+  | `Backward`, `Forward` | `0` | `0` | `1`, `-1` |
+
+  For example, a tower lies on its back in the prefab, and a lamp that should stand upright has
+  `<BlockOrientation Forward="Up" Up="Backward" />`:
+
+  ```xml
+  <Structure Prefab="My Tower">
+    <Up x="0" y="0" z="1" />
+    <Forward x="0" y="1" z="0" />
+  </Structure>
+  ```
 
 **`the prefab has several blocks that are equally good to take its orientation from, and they face different ways`:**
 the first in the file is used, and the message names it. Set `Up` and `Forward` on the structure to choose. In the game
@@ -268,9 +295,10 @@ so that no edge hangs in the air. The admin can change the 0.5 m for the whole w
   `MaxHeightVariation` plus 0.5 m, or as `GroundOffset` if that is more. A building whose floor is its lowest layer has
   that floor in the ground.
 - The bottom is counted in whole blocks. If the lowest blocks are slopes or half blocks, the piece can stand up to one
-  block high.
+  block high. A deeper `GroundOffset` corrects that for a building. Under a loose piece put full blocks at the lowest
+  points, or accept it.
 - A build with an uneven bottom, such as a bridge with one longer pillar, stands by its lowest point. Its shorter parts
-  can end in the air.
+  can end in the air. Build all of them down to the same level, or sink the piece with a `GroundOffset`.
 
 **A loose piece** lies on the slope with its bottom on the highest ground below it. A positive `GroundOffset` lifts it.
 It can't be sunk.
@@ -290,16 +318,16 @@ For a building the variation is what counts, for a vehicle the slope: on an even
 every static piece longer than 6.4 m. The anchor decides whether a place is good at all, so its limits decide how often
 your theme finds one.
 
-- **A wide building is the hard one.** With `MaxHeightVariation="2"` a building that reaches 27 m from its pivot finds a
-  place in about four of five attempts on the EarthLike planet. Smaller ones find one more often.
+- **The wider a building, the rarer a place for it.** With `MaxHeightVariation="2"` one that is about 50 m from corner
+  to corner finds a place in about four of five attempts on the EarthLike planet. Smaller ones find one more often.
 - **Raise `MaxHeightVariation` only as far as the building can take it:** the height of its floor over its bottom, less
   0.5 m. A floor 2.5 m over the bottom gives 2 m. With more, ground can come up through the floor.
 - **If a building is too rare,** give its theme more `Weight`, or give the prefab a deeper foundation and then a higher
   limit.
 - **Keep `MaxSlope` below 30°.** On steeper ground most planets add rocks and bumps that Scrapyard can't see, so a piece
-  can end up a few decimetres in the ground or over it. It begins at 40° on Pertam and at 8° on Triton. On the Moon and
-  Triton moderate slopes have such spots too.
-- A slope alone does a loose piece no harm. Trucks stood undamaged on 14.8°.
+  can end up a few decimetres in the ground or over it. On the Moon and Triton it can happen on moderate slopes too. For
+  a piece that must not do that, write `MaxSlope="10"`, or [keep it off these planets](#where-a-theme-may-appear).
+- A slope alone does a loose piece no harm. A truck stands safely on 15°.
 
 ### Static and loose grids
 
@@ -314,11 +342,12 @@ hinges, pistons or wheels stays loose. A vehicle has no static grid.
   the base grid a station in the prefab itself and leave `ForceStatic` out.
 - A small grid can't be static.
 - **Loose parts of a building must be above the ground.** The game pushes a loose grid out of the ground, which can
-  break it. As a building is sunk by 0.5 m at least, a small grid of it has to start 0.45 m or more above the bottom of
+  break it. As a building is sunk by 0.5 m at least, a small grid of it has to start 0.5 m or more above the bottom of
   the piece. Where uneven ground would reach it, the building isn't placed.
 - **`a small grid` or `a large loose grid of this static structure reaches … m below the ground on flat terrain`:**
   raise the part in the prefab. If a `GroundOffset` below `-0.5` sinks the structure, a smaller depth can help too. A
-  small grid is checked again at every place. A large loose one isn't.
+  small grid is checked again at every place. A large loose one isn't, so put it higher: 0.5 m plus `MaxHeightVariation`
+  above the bottom keeps it out of the ground everywhere.
 
 ## Pools
 
@@ -335,13 +364,15 @@ A pool gives one of its entries, by chance:
 
 - **`Weight`** says how often an entry comes, compared with the others. It is 1 if you leave it out. Here the barrel
   comes three times as often as the dumpster.
-- **`NothingWeight`** is the weight of nothing at all. You need no empty dummy grids.
+- **`NothingWeight`** is the weight of nothing at all: how often the pool gives no piece.
 - **`Entry Prefab`** defines a structure on the spot, with everything a `Structure` can have. You can name it elsewhere
-  by its id, like any other. **`Entry Ref`** names a structure or a pool that is defined elsewhere, and can't have
-  settings of a structure. Even `Loot=""` on it drops the entry.
+  by its id, like any other. **Write a prefab this way only once in your mod.** In a second pool name it with
+  `Entry Ref="Barrel"`, or both are lost. **`Entry Ref`** names a structure or a pool that is defined elsewhere, and
+  can't have settings of a structure. Even `Loot=""` on it drops the entry.
 - **An entry that names a pool and has no `Weight`** weighs as much as all entries of that pool together, with its
-  `NothingWeight`. Each piece then comes as often as if it stood in the outer pool: beside a shed of weight 1, a pool of
-  three cars weighs 3. Write `Weight="1"` on each of several sets that should be equally common, whatever their size.
+  `NothingWeight`. (In an anchor, where something must come, `NothingWeight` is left out of that sum.) Each piece then
+  comes as often as if it stood in the outer pool: beside a shed of weight 1, a pool of three cars weighs 3. Write
+  `Weight="1"` on each of several sets that should be equally common, whatever their size.
 - Entries whose [conditions](#where-a-theme-may-appear) don't hold on a planet are taken out there before the draw.
 - `Profile` on a pool holds for its inline entries that name none.
 
@@ -374,8 +405,8 @@ left out. For a slot of the theme or the anchor, the whole place is given up and
   failure.
 - Write required slots before optional ones, which can take their room.
 - **Don't nest them deep.** Each required `Scatter` has 8 tries, and each level multiplies them: two levels make 64.
-  Three levels on rough ground kept the search busy for more than three seconds. Pin what must be there, as a pin has
-  one place.
+  With three levels the search can take seconds on rough ground, and no other cluster comes in that time. Pin what must
+  be there, as a pin has one place.
 
 ### Scatter: somewhere around
 
@@ -429,12 +460,12 @@ This is 22 m to the left and 3 m ahead. The ground sets height and tilt, so `y` 
 aren't allowed. `Yaw` turns it from the way its owner faces.
 
 - **Use it for everything loose on the ground beside a building.** A plain pin takes its height from the building. On
-  uneven ground the piece then floats or is buried, and it isn't held in place until the ground is loaded. In a trial
-  three of 20 dumpsters pinned that way tipped over, and none of the scattered ones.
+  uneven ground the piece then floats or is buried. It can also fall over, as it appears before the server has loaded
+  the ground under it.
 - The slope and the variation of the ground there have to suit the piece. There is one spot and no second try.
-- **Keep it clear of the box of its owner.** It may stand inside it, as you asked for it there, and Scrapyard doesn't
-  see the blocks of the owner. Under a low roof the two overlap and the piece is broken. A building is also sunk into
-  the ground, so there is less room below its roof than in the prefab.
+- **Keep it clear of its owner's blocks yourself.** Scrapyard places the piece also inside the box of its owner, and
+  doesn't check whether a wall or a roof is there. Under a low roof the two get into each other and the piece breaks. A
+  building is also sunk into the ground, so there is less room below its roof than in the prefab.
 
 ### Line: a row of pieces
 
@@ -449,20 +480,23 @@ A fence, a road or a train. The first piece starts the line, and each further on
 - **Where it starts:** `Distance` puts the first piece somewhere around the owner, `Offset` at a fixed spot on the
   ground.
 - **`Direction`** is where it runs, in degrees clockwise from the front of the first piece: 0 is ahead, 90 to its right.
-  To copy a fence that stands in the game, measure its first panel on the ground for the `Offset` and `Yaw`, and choose
-  `Direction` and `Gap` yourself.
-- **`Gap`** is the open ground between two pieces, 0 if left out. So pieces of different length still join.
+  To copy a fence that stands in the game, measure its first panel with the [authoring
+  tool](#measure-an-original-build), with the placement Ground. That gives `Offset` and `Yaw`. Then look from the front
+  of this panel: if the next one stands to its right, `Direction` is 90, to its left 270, ahead of it 0. `Gap` is the
+  open space between the two, 0 if they touch.
+- **`Gap`** is the open ground between two pieces, 0 if left out, or a range such as `2-4`. As it counts from edge to
+  edge, pieces of different length still join.
 - **All pieces look the way the first one does.** `Yaw` and `FaceParent` turn the first. Without either it faces
   anywhere, and the line runs in any direction, also with an `Offset`. `Yaw="0"` makes it face as its owner does.
-- **`NothingWeight`** in the pool leaves holes on purpose, as long as the piece before. The first piece is never
-  nothing.
+- **`NothingWeight`** in the pool leaves holes on purpose. Each hole is as wide as the piece before it. The first piece
+  is never nothing.
 - The line is straight and follows the ground up and down. Every piece stands on the ground of its own spot. On uneven
   ground a loose piece can lean into the one before it and is then left out.
 
 **When a line finds no room.** Each piece has one place and one try there. One that finds no room, mostly because the
-ground is too uneven, leaves a hole, and the line goes on behind it. No place is moved or added to make up for it. The
-director compares up to four sites when pieces of a cluster find no room, and builds it where most of them stand. A
-piece that needs very even ground will still be missing often.
+ground is too uneven, leaves a hole, and the line goes on behind it. No place is moved or added to make up for it. If
+pieces are missing often, raise their `MaxHeightVariation` as far as they can take it, build them a deeper foundation,
+or use shorter pieces.
 
 - With an `Offset` that is so for the first piece too. A bridge can then have a hole beside it and its track further on.
 - With a `Distance` the first piece tries eight spots. Without it there is no line, as nothing else says where the
@@ -471,14 +505,17 @@ piece that needs very even ground will still be missing often.
 
 ### Keep pieces apart
 
-Two pieces may touch but never overlap. **`Spacing`** keeps more room. Between two pieces the larger of their two values
-counts, also between a piece and its owner.
+Two pieces may touch but never overlap. **`Spacing`** keeps more room. A piece has the `Spacing` of the slot it came
+from. Between two pieces the larger of their two values counts, also between a piece and its owner.
 
-- **If `Spacing` is larger than the largest `Distance`, the piece never finds room,** and nothing warns you at the load.
-  Make the distance larger.
-- Pinned pieces, and the first piece of a line with an `Offset`, stand where you put them. They only must not overlap
-  others. What is placed after them does keep its distance, but for the rest of such a line: it keeps no `Spacing` from
-  the owner. Write `Spacing="0"` on the pinned slot if it needn't.
+- **If one of these two values is larger than the largest `Distance`, the piece never finds room,** and nothing warns
+  you at the load. This can also be the `Spacing` of the owner, of the `Anchor` or in `Defaults`. Make the distance
+  larger.
+- **Pinned pieces, and the first piece of a line with an `Offset`,** stand where you put them. They only must not
+  overlap others.
+- Pieces that are placed after a pinned one keep their distance from it. If they may come close to it, write
+  `Spacing="0"` on the pinned slot, and they only keep their own `Spacing`.
+- The further pieces of a line with an `Offset` keep no `Spacing` from the owner of the line. From all others they do.
 - The pieces of one line keep no `Spacing` from each other.
 - **A scattered slot on a piece that is itself pinned inside a building** finds no room either, unless its `Distance`
   reaches outside the building. Pin it, or give the slot to the building.
@@ -496,7 +533,7 @@ takes one of them, all as likely. So a car in a hangar can stand nose in or nose
 </Slot>
 ```
 
-- A number written twice counts twice: `Yaw="0 0 180"` turns every third piece round.
+- A number written twice counts twice: `Yaw="0 0 180"` turns about one of three pieces round.
 - What a piece carries in slots of its own turns with it.
 - A `Line` takes one number, since its pieces share the heading of the first.
 - Choose a yaw when the piece stands as built and only looks another way, and [a pose](#let-a-piece-lie-in-several-ways)
@@ -541,8 +578,9 @@ A wrecked car can come up on its wheels at one time and on its side at another. 
 `Poses="false"` on a `Slot`, a `SlotProfile` or an `Anchor` takes its pieces as built. Use it where only the piece as
 built has room, such as a tight garage. Slots that these pieces have themselves aren't affected.
 
-A theme may pin a slot to an anchor that has poses. The pin then stays at its point beside the upright piece, and the
-blocks lie elsewhere in every pose. Put `Poses="false"` on the `Anchor` if the pin needs them where they were built.
+A theme is less strict: it may pin a slot to an anchor that has poses. The pin then stays at the same point whichever
+way the anchor lies. For example, a lamp pinned to the roof of a bus hangs in the air when the bus lies on its side. Put
+`Poses="false"` on the `Anchor` if the pin needs the anchor as built.
 
 ## Themes
 
@@ -576,8 +614,11 @@ blocks lie elsewhere in every pose. Put `Poses="false"` on the `Anchor` if the p
 ```
 
 - `Atmosphere` is `Required`, `Forbidden` or `Any`.
-- `Planets` takes `Allowed`, `Blocked` or both, with commas between the names. The name is that of the planet's
-  generator, as in the game's files, and not the one a player gave it. Blocked wins.
+- `Planets` takes `Allowed`, `Blocked` or both, with commas between the names. Blocked wins. The name is that of the
+  kind of planet and not the one a player gave it: `EarthLike`, `Mars`, `Alien`, `Pertam`, `Triton`, `Moon`, `Europa`
+  and `Titan` for those of the game. For a planet from a mod it is the `SubtypeId` of its `PlanetGeneratorDefinition`,
+  in an `.sbc` file in the `Data` folder of that mod. **Nothing warns you about a mistyped name.** It just matches no
+  planet.
 - Without conditions it may appear on every planet. Clusters only come on planets.
 - **`Conditions` in a theme take the place of all of `Defaults`.** If `Defaults` ask for an atmosphere and the theme
   only names planets, the atmosphere no longer counts, so write it again. `<Conditions />` allows every planet.
@@ -599,9 +640,11 @@ whether the clusters of a theme may have one, and how it looks:
 - All three are optional. What is missing comes from `Signal` in `Defaults`, then from the built-in values: `true`,
   `Salvage` and `#FFC341`.
 - How far away a marker shows and how often is the same for all themes. Only the admin can set it.
-- A structure that an admin places alone has no marker. To look at yours, signals must be on. Place the theme at least 3
-  km away from every player, with `at` and a place as the [guide for admins](Admin-Guide.md#place-a-cluster) shows. One
-  that comes nearer counts as visited at once.
+- A structure that an admin places alone has no marker.
+- **To look at yours,** turn signals on with `/sy settings Signals.Enabled true`. Make a GPS entry in the game where you
+  stand, copy it, and go at least 3 km away from it. Type `/sy theme Farm at` with a space behind it, paste the entry
+  and send the command. The marker shows for 3 seconds in every 15, as long as you are within 8 km. When somebody comes
+  within 2 km the cluster counts as visited, and the marker is gone for good.
 - **A beacon in the prefab** goes on sending after the visit. If it isn't meant to be found, remove the block with a
   processing rule or save the prefab with it switched off.
 
@@ -612,7 +655,42 @@ neither counts.
 ## Loot and datapads
 
 Loot fills containers after a cluster was placed. What can be in a container is a *container type*, a definition of the
-game in your `Data/ContainerTypes.sbc`. A loot rule says which blocks get which type:
+game in your `Data/ContainerTypes.sbc`:
+
+```xml
+<?xml version="1.0"?>
+<Definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <ContainerTypes>
+    <ContainerType CountMin="1" CountMax="4">
+      <Id>
+        <TypeId>ContainerTypeDefinition</TypeId>
+        <SubtypeId>MyCargoLoot</SubtypeId>
+      </Id>
+      <Items>
+        <Item AmountMin="2" AmountMax="15">
+          <Frequency>1.0</Frequency>
+          <Id>
+            <TypeId>Component</TypeId>
+            <SubtypeId>Motor</SubtypeId>
+          </Id>
+        </Item>
+        <Item AmountMin="100" AmountMax="400">
+          <Frequency>0.5</Frequency>
+          <Id>
+            <TypeId>Ore</TypeId>
+            <SubtypeId>Ice</SubtypeId>
+          </Id>
+        </Item>
+      </Items>
+    </ContainerType>
+  </ContainerTypes>
+</Definitions>
+```
+
+`Frequency` is how often an item is drawn, compared with the others. The game's own types are in its
+`Content/Data/ContainerTypes.sbc`, and you can use them too.
+
+A loot rule says which blocks get which type. `Container` is the `SubtypeId` of the type:
 
 ```xml
 <LootRules Id="BasicLoot">
@@ -627,9 +705,9 @@ game in your `Data/ContainerTypes.sbc`. A loot rule says which blocks get which 
 </LootRules>
 ```
 
-- **`Count` or `Fraction`** is how many of the matching blocks get filled, counted over one structure. `Count="0-6"`
-  fills any number from none to six, `Fraction="0.5"` half of them. A fraction is rounded to the nearest whole number,
-  and one above 0 fills at least one block.
+- **`Count` or `Fraction`** is how many of the matching blocks get filled in each piece. `Count="0-6"` fills any number
+  from none to six, `Fraction="0.5"` half of them. A fraction is rounded to the nearest whole number, and one above 0
+  fills at least one block.
 - **`Block`** names a type of block. Without `Subtype` it means all of that type. [The authoring
   tool](#copy-a-block-selector) copies this line for you.
 - **Rules apply in the order written,** and each block is filled once. A later rule only chooses among what is left.
@@ -640,8 +718,8 @@ The first of these that is written counts, and only that one:
 
 1. the `Loot` of the structure itself, or else of its profile;
 2. in a cluster of a theme, the `Loot` of the theme, or else of `Defaults` of the theme's mod;
-3. for a structure that an admin placed alone, the `Loot` in `Defaults` of the mod its anchor is from. That also holds
-   for a piece that a slot brings from another mod.
+3. for a structure that an admin placed alone, the `Loot` in `Defaults` of the mod that defines this structure. That
+   also holds for the pieces that its slots bring, even from another mod.
 
 `Loot=""` means none.
 
@@ -660,7 +738,8 @@ that gives 1200 at most.
   mod. With an empty one Scrapyard reports an error and leaves out the rules that use the type.
 
 **Which blocks can be filled.** Everything that has an inventory, also blocks that a player can't open in the terminal,
-such as `CubeBlock/Freight2`, `CubeBlock/Freight3` and the dead bodies `CubeBlock/DeadBody01` to `DeadBody06`.
+such as the freight blocks and the dead bodies: `<Block Type="CubeBlock" Subtype="Freight2" />`, with `Freight3` and
+`DeadBody01` to `DeadBody06` in the same way.
 
 - The old `DeadAstronaut` blocks have no inventory. A rule that names a block without one never does anything, and there
   is no warning. If a block stays empty, look in the game whether it has an inventory at all.
@@ -687,13 +766,18 @@ A datapad set has texts for the game's datapads. A rule puts them into the conta
 </DatapadSet>
 ```
 
-- In `<Datapads From="SettlerStories" Chance="0.2" Count="1" />`, `Chance` is per structure and `Count` is how many.
-  Each goes into another container that got loot. If too few got some, the rest are left out.
+- In `<Datapads From="SettlerStories" Chance="0.2" Count="1" />`, `Chance` is whether a piece gets any and `Count` is
+  how many it gets. Each goes into another container that got loot. If too few got some, the rest are left out.
 - Within one cluster no text comes twice. When all of a set are used, it gives no more there.
 - The indentation of the lines doesn't count. Blank lines between paragraphs stay.
 - **Write the text in one piece.** A comment in the middle makes the game drop all that stands before it. Scrapyard
   reports it as `split by a comment or a CDATA section` and leaves the datapad out. Put comments outside the element.
-- **Braces are reserved.** Write `{{` for a brace that a player should see. A word in single braces is an error.
+- **Double every brace.** `{{` gives `{` and `}}` gives `}`. A single one is an error. For example, `Door code {{4711}}`
+  shows as `Door code {4711}`.
+- **Words that the game translates:** the game has a name for each of its texts, such as `DisplayName_Item_Ice`. Write
+  it as `{{LOCG:DisplayName_Item_Ice}}`, and each player reads the word in their own language, here `Ice`. The names are
+  in the game's `Content/Data/Localization/MyTexts.resx`. The text gets longer or shorter by it, so stay well below the
+  limits.
 - If the prefab has a datapad with the same title and text in that container, the two show as one item with the amount 2.
 
 **How long a datapad may be.** One that breaks a limit is left out with an error, and the others of the set stay:
@@ -705,8 +789,7 @@ A datapad set has texts for the game's datapads. A rule puts them into the conta
 | Text: 999 characters, a line break counts as one | Shorten the text |
 | No emoji and no other rare character, such as old scripts | Leave them out |
 
-Words of the game's own translation, written as `{{LOCG:…}}`, are replaced on the player's screen. The text can get
-longer than the limit that way. Leave some room.
+
 
 ### Warnings about loot
 
@@ -736,19 +819,24 @@ A processing rule changes a prefab as it is placed, without a change to its file
   structure with `Processing` of its own doesn't get the rules of its profile or of `Defaults`, so list those it still
   needs as well.
 - **A mistake in a set costs the whole set and every structure that uses it,** as the pieces would otherwise keep blocks
-  they should lose.
+  they should lose. This is so for an unknown element or attribute, or a rule that names nothing.
+- **A mistyped block type or name costs nothing but the rule,** and the piece appears with the block. A type or subtype
+  that the game doesn't have gives a warning, so look at the warnings in `/sy errors` too. A wrong `Name` gives none.
 - A rule picks blocks by `Name`, `Type` and `Subtype`. All that you write must match exactly, with the same capitals.
+- **Type and subtype** stand in the prefab file, in the element of the block. `xsi:type="MyObjectBuilder_Warhead"` is
+  `Type="Warhead"`, without `MyObjectBuilder_`. The subtype is its `<SubtypeName>`, which can be empty. For a block with
+  an inventory the [authoring tool](#copy-a-block-selector) copies both.
 - **`Name` is the custom name that is saved in the prefab.** A block that was never renamed has none there. Use `Type`
   or `Subtype` for it.
-- `<ClearInventories />` without `Type` and `Subtype` empties every container of the piece, also turrets, reactors and
-  gas generators. What is loaded in a gun stays in it.
+- `<ClearInventories />` without any of the three empties every container of the piece, also turrets, reactors and gas
+  generators. What is loaded in a gun stays in it.
 
 **Parts that nothing holds.** If a removed block was all that held a part of the grid, the part comes loose as soon as
 the piece appears:
 
 - The largest part stays the piece. Every other part becomes a grid of its own and keeps its owner.
-- A part of a building stays static as long as it touches the ground, or almost. One that hangs in the air falls, and
-  takes damage as it falls.
+- A part of a building stays static as long as it touches the ground or ends within about 10 cm above it. One that hangs
+  in the air falls, and takes damage as it falls.
 - The box and the height are those of the whole piece, before anything comes loose.
 - To keep the piece whole, don't remove that block, or connect the part in the prefab with another one.
 
@@ -766,15 +854,17 @@ remove them with `<RemoveBlocks Type="Projector" />`.
 ## What happens when a piece appears
 
 **Trees** up to 2.5 m beside a piece are cleared. Under a building that happens only where the ground is loaded. A loose
-piece in the cluster usually loads it. A building without one near can keep a tree. Bushes, wild crops and boulders
-stay. An admin can turn this off (`Spawn.ClearTrees`). Trees of a modded planet are cleared only if their type is
-`Tree`. If the planet names them otherwise, nothing helps.
+piece in the cluster usually loads it. A building without one near can keep a tree inside. If yours should stand clear,
+scatter a small loose piece such as a barrel close to it. Bushes, wild crops and boulders stay. An admin can turn this
+off (`Spawn.ClearTrees`). Trees of a modded planet are cleared only if their type is `Tree`. If the planet names them
+otherwise, nothing helps but to [keep your theme off it](#where-a-theme-may-appear).
 
 **A loose piece moves a little** after it appears:
 
 - A plain container moves by a few centimetres.
-- A piece on legs tips onto them. A wheelbarrow ends up tilted by about 11°.
-- A vehicle on wheels sinks into its suspension. A harvester went down by 0.7 to 1.4 m and leaned by 6 to 10°.
+- A piece on legs tips onto them, as a wheelbarrow does.
+- A vehicle on wheels sinks into its suspension, a very large one by more than a metre, and can lean a little. So leave
+  room beside it and don't build anything close below it.
 - A piece pinned above a floor drops onto it. Pin it as low as it fits.
 - A small piece pinned on a loose one, such as a wheelbarrow on the roof of a truck, can fall over or fall off. Nothing
   prevents that. Pin it where it can't roll.
@@ -783,10 +873,19 @@ stay. An admin can turn this off (`Spawn.ClearTrees`). Trees of a modded planet 
 
 `Scrapyard.xsd` in the `Scrapyard` folder of the Scrapyard mod describes every element and attribute with its limits,
 its default and what a mistake costs. An XML editor that knows the file suggests names, shows these texts and marks
-mistakes.
+mistakes. Visual Studio Code does so with the extension "XML" by Red Hat, for example. Both are free.
 
-Copy the file into the `Scrapyard` folder of your mod and tell your editor to use it for your XML files. Or name it in
-the first element of each file:
+After you subscribed to Scrapyard and loaded a world with it, the file is in
+`<Steam>\steamapps\workshop\content\244850\<number>\Scrapyard`. `<Steam>` is the Steam library that has the game, and
+`<number>` stands at the end of the address of Scrapyard's Workshop page.
+
+Copy the file into the `Scrapyard` folder of your mod and name it in the first element of each of your files. In the
+manifest `SchemaVersion` and `Id` stay as they are:
+
+```xml
+<ScrapyardManifest SchemaVersion="1" Id="MyMod"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="Scrapyard.xsd">
+```
 
 ```xml
 <ScrapyardContent xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -796,14 +895,15 @@ the first element of each file:
 - Write `xsi` exactly so. With another prefix `/sy errors` lists the attribute as unknown. For a file in a subfolder
   write the way to the schema, such as `../Scrapyard.xsd`.
 - Never list the schema in a `File` element. Your content works without all this.
-- Give no element an `xmlns` of its own.
-- To inherit a value, leave the attribute out. Don't use `xsi:nil`.
+- If your editor adds anything else that begins with `xmlns` or `xsi:`, take it out. To inherit a value, leave the
+  attribute out.
 - Keep comments outside elements that hold text, such as `File`, `Atmosphere` and `Datapad`. A comment inside can cost
   the datapad, and in the other two the whole file.
 
 **The editor doesn't find everything.** Whether a prefab, another mod or a referenced id exists, and what a profile
-brings in, shows only when the world loads. A range such as `5-2` passes the editor, and `/sy errors` names it. The
-other way round, the editor can mark something that the game only warns about.
+brings in, shows only when the world loads. Neither does it know every limit: `Count="5-2"`, `MaxSlope="200"` and
+`Chance="5"` pass the editor, and `/sy errors` names them. The other way round, the editor can mark something that the
+game only warns about.
 
 ## Try your content
 
@@ -818,24 +918,37 @@ says `No errors or warnings.` in the chat.
 - **An unknown name costs the smallest part it is in,** such as the entry, the slot or the rule. Correct the name first
   and load again. What seemed to be missing in that part is not reported as well, because it may be there under the
   wrong name.
-- **Two mistakes cost much more.** One in a set of [processing rules](#processing-rules) costs the whole set and every
-  structure that uses it. One in `Defaults`, other than in `Signal`, costs all content of your mod.
+- **Three mistakes cost much more.** One in a set of [processing rules](#processing-rules) costs the whole set and every
+  structure that uses it. One in `Defaults`, other than in `Signal`, costs all content of your mod, and so does one in
+  the first element of the manifest.
 - **Something that needs what was left out is left out too,** each with its own message. So begin with the first error.
   Only missing loot or datapads cost nothing else: the structure stays and gets none.
-- Warnings leave nothing out but what they name.
+- Warnings leave nothing out but what they name. Read them too: most of them mean that something of yours never comes or
+  does nothing.
 
 `/sy content` counts what is in use, with what other mods added. A pool that is an entry counts as one, and so does a
 slot with a range.
 
 **`/sy show theme Farm`** shows a theme as it is used, with all its values and where each comes from. The same works
-with `structure`, `pool` and other words that `/sy help` lists. A line looks like this:
+with `structure` and `pool`, and for a single slot as below. Profiles, loot rules, processing rules and datapads have no
+such view: `/sy content` lists them with the number of their rules or texts, and the lines of a structure name those it
+uses. A line looks like this:
 
 ```text
 MaxHeightVariation  3 m  [Direct MyMod/Station]  replaces 2 m
 ```
 
 Here the structure itself says 3 m, and that takes the place of the 2 m from its profile. If you change the profile,
-this structure keeps its 3 m.
+this structure keeps its 3 m. The brackets say where a value comes from:
+
+| In the brackets | The value stands in |
+| --- | --- |
+| `Direct` | the item itself |
+| `Profile` | the profile that the item names |
+| `PoolProfile` | the profile that its pool names |
+| `ModDefaults` | `Defaults` of the manifest |
+| `Extension` | an addition of another mod, or of yours |
+| `built-in` | none of your files. It is the built-in value |
 
 - `/sy show slot theme Farm anchor` shows just the anchor, `/sy show slot structure "My Hangar" 1` its first slot. Slots
   are counted as they are in use, so one that was left out changes the numbers.
@@ -848,12 +961,16 @@ this structure keeps its 3 m.
 ### Place it
 
 `/sy theme Farm` places a whole cluster ahead of you, and `/sy structure "My Hangar"` a single structure with what
-belongs to it. More about both is in the [guide for admins](Admin-Guide.md#place-a-cluster).
+belongs to it. To place it elsewhere, write `at` and a place on a planet behind it, either three numbers `<x> <y> <z>`
+or a GPS entry that you copied in the game and paste there. More about both is in the [guide for
+admins](Admin-Guide.md#place-a-cluster).
 
 - **For `/sy structure` your mod needs an `Owner` in `Defaults`,** as a structure without a theme has no other source
   for its faction.
 - The answer has the seed, a number from which all choices by chance come. With `seed <number>` you get the same choices
   again, for example to look at a mistake once more.
+- **To try again,** remove what you placed: turn on the creative tools on the admin screen (Alt + F10), aim at each grid
+  and press Ctrl + X. Or go a few hundred metres further. A save from before is quicker when you test a lot.
 - **`not placed: …`** says why this place doesn't suit it:
 
 | The answer has | What to do |
@@ -865,6 +982,20 @@ belongs to it. More about both is in the [guide for admins](Admin-Guide.md#place
 
 Such an answer can also come from a `Required` slot of the anchor that found no room. The numbers in it name the limit
 that failed at the last try.
+
+### See it come by itself
+
+A command places a theme without asking how often it comes and whether it may appear on this planet by chance. To see
+that the director brings it:
+
+1. Go to a planet that suits your [conditions](#where-a-theme-may-appear), in a world that has only your content mod.
+2. The first cluster comes by itself within about a minute. `/sy clusters` lists it, with its theme, distance and
+   direction.
+3. For the next one travel 6 km. It comes with a chance of 60 %, and not within two minutes of the last. To speed that
+   up in your test world, type `/sy settings Director.SpawnChancePerTrigger 1` and
+   `/sy settings Director.TravelDistanceTrigger 1000`, and load the world again.
+4. `/sy diagnostics` shows how often each theme came and how often it was tried. If yours is tried and rarely comes, its
+   anchor [finds no even ground](#how-even-the-ground-must-be).
 
 ### When a changed prefab is ignored
 
@@ -900,8 +1031,8 @@ grids.
    G doesn't show the tool after you became an admin, close and open G again.
 2. Press the key for **Reload** in the game's controls until the title is **Measure**. It cycles through **Measure →
    [Loot](#check-loot-rules) → [Ground](#preview-a-groundoffset) → Measure**. In **Select Parent Grid**, aim at the
-   parent and left-click. If the strip says **Measure Child Grid**, right-click first. Check the pale blue **Parent**
-   label and the **[P] Parent** tag on the grid.
+   parent and left-click. If the line of controls at the upper right of the screen says **Measure Child Grid**,
+   right-click first. Check the pale blue **Parent** label and the **[P] Parent** tag on the grid.
 3. Aim at a separate child and left-click. Check the name beside the sand-coloured **Measured** label, then the
    placement and the offsets. Paste the `<Pinned>` XML into the slot and look at it before you measure again.
    `Sent to clipboard` only says that the copy was tried. The paste shows whether it worked.
@@ -929,7 +1060,7 @@ for about three. Amber text is a warning. **SY error · See chat** or **SY warni
 the remedy stand in the chat.
 
 **While you paste a grid** all three tools pause. After placing or cancelling, let go of the controls and wait for the
-action strip to return. They stay paused after a paste that failed, for example after Ctrl + C aimed at the sky, as
+line of controls to return. They stay paused after a paste that failed, for example after Ctrl + C aimed at the sky, as
 there is nothing that you could place. Press Esc or choose slot 0 on the toolbar.
 
 ### What one click takes
@@ -950,11 +1081,13 @@ A build in the world is measured as it stands. If a structure is defined for it 
 facing or box, and processing may remove some of its blocks. A pin measured without them then puts the piece beside its
 place or turned.
 
-- **A piece that Scrapyard has placed** is measured with its definition. You need nothing more.
-- **For another build** the tool looks at its name. If it matches a definition with another pivot or facing, a line ends
-  with **[Shift + LMB] Use** and a name. Check that it is the right one, aim at the same build and press **Shift +
-  left-click**. The measurement is repeated with the definition, and the corrected pin is copied. The pin copied before
-  ignores the definition.
+- **A piece that Scrapyard has placed** is measured with its definition. You need nothing more. The tool calls such a
+  piece *tracked*: Scrapyard still knows which structure it is, until a player takes it over or it breaks apart.
+- **For another build** the tool looks at the name of its grid, the one that the terminal shows under Info. If that is
+  exactly the id of a structure or the name of its prefab, and the structure has another pivot or facing, a line ends
+  with **[Shift + LMB] Use** and a name. LMB is the left mouse button and RMB the right one. Check that it is the right
+  one, aim at the same build and press **Shift + left-click**. The measurement is repeated with the definition, and the
+  corrected pin is copied. The pin copied before ignores the definition.
 - Shift + left-click keeps using the definition shown beside **As**, for example after you moved the child. A plain
   click measures the build as it stands again.
 - **[RMB] Correct the parent** (or **the child**) means that the advice is about the other one. Right-click first, then
@@ -974,7 +1107,7 @@ A copy of a piece that Scrapyard placed can lack the cockpit or Remote Control t
 took it out. With a definition it then takes the facing of the saved prefab, if the grid still matches that.
 
 A block that processing removes can still hold up the build you measure. **Check a tracked copy** means: place the
-structure with `/sy structure` and measure that copy.
+structure with `/sy structure` and measure that one.
 
 ### Read the outline
 
@@ -1048,7 +1181,7 @@ A prefab can hold a building and vehicles that aren't joined to it, such as a br
 
 | Message | What to do |
 | --- | --- |
-| **Build too large** | At most 64 grids, 8,192 blocks and one million cells, counted over the boxes of the grids. Select a smaller group |
+| **Build too large** | At most 64 grids and 8,192 blocks. The boxes around the grids may have room for one million blocks together, for example 100 × 100 × 100. Select a smaller group |
 | **Partly tracked build** | A part of a spawned piece is missing or something was added to it. Spawn it again and measure that one |
 | **Detached grid** | Aim at the original section, not at a part that came off |
 | **Restore the base to a station first** | The static grid of the prefab was converted to a ship. Convert it back, or spawn it again |
@@ -1083,8 +1216,8 @@ The tool rounds offsets to three decimal places and directions to four, and drop
 </Pinned>
 ```
 
-**Keep any extra digits.** If the shorter form would lose too much, the tool copies the long one without a word. The
-rounding moves a piece by 1 mm at most on each axis and turns it by 0.005° at most.
+**Paste the numbers as they are,** also when there are more digits. The tool then needs them to keep the piece in its
+place.
 
 If the parent is itself pinned at a tilt, check the whole assembly after spawning. A small change can turn a piece on
 the ground farther down the chain, especially when the piece points nearly straight up or down.
@@ -1105,17 +1238,18 @@ without aiming.
 ## Measure a wheeled vehicle
 
 Park the vehicle and let the suspension settle. Select the platform with `/sy measure parent`, then aim at the vehicle
-and run `/sy measure fixed`. Save the blueprint at the same stop. Either order works.
+and run `/sy measure fixed`. Save the vehicle for its prefab without moving it in between. It doesn't matter which of
+the two you do first.
 
 - **Small differences in the height of the suspension are normal.** The tool warns if the saved vehicle and the one you
-  measure differ by more than 20 mm.
+  measure differ by more than 20 mm. Then let it stand still for some seconds, save it again and measure again.
 - With a fixed pin, a wheel that has turned about its axle makes no difference, neither on the parent nor on the child.
   Steering, suspension travel, an off-centre axle or blocks attached to the spinning part do.
 - The outline can change as the wheels turn, as it shows the room of whole blocks.
 - **Leave room above it.** Even a correctly placed rover can bounce as the suspension settles. With large 3×3 wheels one
   rose by up to 0.5 m on a low floor.
 - **On the ground,** wheels that stand differently in the saved and the measured vehicle can shift it along a slope.
-  Save and measure at the same stop here too.
+  Save and measure without moving it here too.
 - **Modded wheels that aren't round:** the pivot goes by their shorter diameter. Check how such a vehicle stands.
 - If the structure has a `Footprint`, the pivot follows it. A `Min` with a positive `y` can put the tyres or the body
   inside the ground.
@@ -1125,8 +1259,8 @@ and run `/sy measure fixed`. Save the blueprint at the same stop. Either order w
 Equip the tool and press **Reload** until you reach **Ground**. Aim at the piece and left-click once. You can look away
 while adjusting [its `GroundOffset`](#how-high-it-stands).
 
-- Turn the wheel to change **Draft** by 0.25 m per notch. Hold Shift for 0.01 m. Shift + left-click raises it by 0.25 m
-  and Shift + right-click lowers it by the same amount.
+- Turn the mouse wheel to change **Draft** by 0.25 m per notch. Hold Shift for 0.01 m. Shift + left-click raises it by
+  0.25 m and Shift + right-click lowers it by the same amount.
 - Left-click to check the draft on the server. If the result changed, look at the new preview and click again. After
   **Sent to clipboard**, paste the attribute into the structure and compare the value.
 - Right-click to clear the trial. **Reload** goes on to Measure with its parent still selected.
@@ -1149,8 +1283,10 @@ lines connect matching corners.
   anyway.
 - Dots show where the terrain was sampled. **Low** and **High** are heights relative to the terrain at the pivot. A deck
   can lie well above the rectangle.
-- **Grid** and **Terrain** ticks point to what the wheels touch. **Gap at probes** is the smallest clearance found. A
-  tick can also be missing when the wheel does touch, for example on a moving deck.
+- For a vehicle, **Grid** and **Terrain** ticks point to what its wheels touch. **Gap at probes** is shown when its
+  wheels hang in the air: the least distance from a wheel to what is below it, looked at in a few places under each
+  wheel. The vehicle drops by about that much, so lower the draft if it is more than a few centimetres. A tick can also
+  be missing when the wheel does touch, for example on a moving deck.
 - **Other groups respawn** means that the prefab has groups that Ground doesn't show.
 
 | Message | What to do |
@@ -1196,15 +1332,16 @@ Switch to **Preview**. Aim at any block on the build, including armour.
   takes no block out by processing. So a rule with `Count` or `Fraction` can choose from more blocks than it has on a
   spawned copy.
 
-While a scan shows, click again to use its rules once more on the same build. To use them on another build, scroll **one
-notch** in either direction, then click. Further notches change the set. Going once through Inspect cancels the choice
-and brings the last scan back.
+While a scan shows, click again to use its rules once more on the same build. To use them on another build, scroll by
+**one notch** in either direction, then click. The first notch only brings back the set you had, and further ones change
+it. Going once through Inspect cancels the choice and brings the last scan back.
 
 In chat, use `/sy loot preview` or `/sy loot overlaps` for a piece that Scrapyard has placed. For another build name the
 set each time, for example `/sy loot preview MyMod/BasicLoot`. The short name is enough if only one mod has it.
 
-- **Selection unavailable.** means that Scrapyard couldn't start its tracking in this world. No scan works until an
-  admin has solved that. The reason is in the server's log.
+- **Selection unavailable.** means that a part of Scrapyard failed to start in this world. No scan works until that is
+  solved. Search for `Scrapyard: error:` in the game's log, which is the server's if you play on one. The newest
+  `SpaceEngineers_….log` in `%AppData%\SpaceEngineers` is that of your own game.
 - **Scrolling too fast. Try again.** Turn the wheel by one notch again.
 
 ### Read the result
@@ -1223,13 +1360,15 @@ Right-click from Preview to **Overlaps** to show just the diamonds. The totals s
 
 - **Eligible** counts blocks that could be filled. An earlier rule may skip a block and leave it for a later one. No
   view rolls loot, reads items or changes an inventory.
-- **Cluster loot pending at scan** means that the containers of the cluster weren't all filled at that moment.
+- **Cluster loot pending at scan** means that the containers of the cluster weren't all filled at that moment. That
+  takes a second at most. It changes nothing in the result.
 - At most eight rows of rules and 48 markers fit in a result. **Omitted** says how many are missing. Use the totals for
   large builds. If markers are missing on a server, move closer and scan again. A marker also stays away when it would
   lie behind a panel, at the edge of the screen or too close to another.
-- Inspect allows up to 8,192 blocks and 1,000,000 cells in the box of the grid. A scan shares those limits across up to
-  64 grids. There are limits for the rule set too, such as 256 rules. `Preview limit exceeded` names the one that was
-  hit. The game has none of these limits, so the set still works.
+- A build can be [too large](#builds-the-tool-refuses) for Inspect and for a scan. A set of rules can be too large for a
+  scan as well: it may have 256 rules, 4096 `Block` lines, and 65,536 when you multiply its `Block` lines by the types
+  of block in the build. `Preview limit exceeded` names the limit that was hit. Scan a smaller build with some of the
+  blocks then. The set itself still works, as only the scan has these limits.
 
 Adding or removing a block on the build ends the scan. Putting the tool away hides the controls and leaves the result.
 After about a minute hidden it clears by itself. `/sy loot clear` forgets the scan and leaves the other tools and the

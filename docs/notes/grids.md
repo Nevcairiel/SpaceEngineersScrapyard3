@@ -124,8 +124,10 @@ Read, most of it in `MyPrefabManager`:
     (`MyProjectorBase.InitializeClipboard`). No example prefab has a projector.
 - Only the console version, with global block limits, checks a loaded world for more than 50,000 PCU without a builder
   (read, `TestUncountedPCUs`, `IsIgnorePcuAllowed`).
-- "Remove owner" on the admin screen deletes an identity that has built no block. The founder of the owner faction can
-  be such an identity.
+- "Remove owner" on the admin screen deletes every grid in its list whose owner is that of the selected one, and then
+  the identity, if it has built no block (`MyGuiScreenAdminMenu.RemoveOwner_Implementation`). The founder of the owner
+  faction can be such an identity. The faction keeps it as a member and as its `FounderId`, also over a load. So
+  `OwnerCheck` sees a founder, and the blocks of later clusters get no owner (read, not seen in a world).
 
 ### What a mod sees of a new grid, and when
 
