@@ -134,6 +134,10 @@ puts it where it belongs. For an element it doesn't know yet, add its place to `
 **Nothing holds the rest of a written page to the code:** defaults such as "6 km", limits, quoted messages and XML in the
 middle of a line. After a change to one of these, search `wiki` for it.
 
+**A page of the wiki** starts with its title, which is also its file name with `-` for spaces, and stands in
+`_Sidebar.md`. Long titles wrap there. A page links to another with `[text](Structures.md#which-way-it-faces)` and to
+nothing else of this repository. The link check reports what the script can't publish.
+
 **The wiki is published by a GitHub Action,** `.github/workflows/wiki.yml`, after each push to `master` that changes
 `wiki`. It checks nothing, so run the link check and the unit tests before. What was edited in the browser is lost, as
 the wiki becomes what the folder is. To see the result before a push, clone the wiki and run:

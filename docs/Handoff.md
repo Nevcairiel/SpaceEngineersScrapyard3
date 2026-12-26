@@ -5,7 +5,6 @@ on purpose* of its topic. The rules are in [CLAUDE.md](../CLAUDE.md), how to run
 [Testing.md](Testing.md).
 
 - [Start here](#start-here)
-- [The wiki](#the-wiki)
 - [Later features](#later-features)
 - [Before a public release](#before-a-public-release)
 - [Work folders](#work-folders)
@@ -15,7 +14,8 @@ on purpose* of its topic. The rules are in [CLAUDE.md](../CLAUDE.md), how to run
 The engine is complete for a first release, and the old Scrapyard is converted to it in SY-Content. Run `git status -sb`
 and `git log -6 --oneline` on `master`, here and in SY-Content.
 
-**What comes next: [the wiki](#the-wiki)** for admins and authors, by its [plan](plans/Phase-13-Wiki.md).
+**What comes next is Hendrik's choice:** one of the [later features](#later-features), or what is needed [before a public
+release](#before-a-public-release). No plan is under way.
 
 **The builds on the Workshop are old.** The Unlisted test item of the core has `979c636`, and no later code was
 uploaded. Since then a player can notice that 96 places are tried for a cluster, that trees are cleared, that a line by
@@ -37,14 +37,6 @@ poses and yaws.
 **The older documents** (plans, reviews, the roadmap and the notes in the order they were written) are in git at the tag
 `docs-before-clean-up`, here and in SY-Content.
 
-## The wiki
-
-A wiki on GitHub for admins and authors, on when and where clusters appear, how long they stay, loot, signals, the
-commands, the settings, and how content is written. It is done when it is published, when every element and attribute of
-the schema and every command has an entry, and when its examples load without errors.
-
-Hendrik approved the [plan](plans/Phase-13-Wiki.md) and wants to refine the pages once they can be seen.
-
 ## Later features
 
 Hendrik has approved none of these yet. The design is made for the first four.
@@ -59,6 +51,8 @@ Hendrik has approved none of these yet. The design is made for the first four.
 
 ## Before a public release
 
+- **The wiki in public.** This repository is private and so is its wiki. Players can read it only when the repository is
+  public or the pages are published somewhere else.
 - **The schema on the web.** Whether `Scrapyard.xsd` is hosted somewhere, so that content mods need no copy, is decided
   with the publishing. Hendrik wants nothing done about it until then.
 - **The Workshop.** The release needs items of its own, separate from the test items, and Hendrik's approval for each
