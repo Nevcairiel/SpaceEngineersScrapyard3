@@ -79,7 +79,8 @@ Opus owns the documents under `docs/`. While work is under way, the
   - What an author of content writes and sees, and what an admin or a
     player does and sees: the pages of the [wiki](wiki/Home.md). They are
     only for their readers: nothing about this project, its code or its
-    history.
+    history. Errors and warnings that they explain stand in a table, as
+    nobody finds them in a list.
   - Why the engine works as it does and how it works inside:
     [Design.md](docs/Design.md).
   - What the game does, what was measured, traps, and what was left on
