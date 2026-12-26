@@ -85,7 +85,7 @@ and how to prove a save. The [checks](notes/testing.md#checks-with-a-player) are
 ## Workshop
 
 There are three test items: the core, the example and the signal probe. Their ids are in the [test item
-registry](../tools/WorkshopTestItems.json). They are separate from any release item. An item may keep an older build
+registry](../tools/Workshop/WorkshopTestItems.json). They are separate from any release item. An item may keep an older build
 that was tested, so don't expect the newest code in it.
 
 ### Rules
@@ -108,12 +108,15 @@ that was tested, so don't expect the newest code in it.
 
 ### An update, step by step
 
-The tool is `Publisher\PublishTest.exe` in the work folder `SY-Phase10-Work`. Its arguments and modes are in the
-[notes](notes/testing.md#the-upload-tool).
+    powershell -File tools/Workshop/Publish-TestItem.ps1 -Mode stage -Item ScrapyardCore -Staging <folder>
+    powershell -File tools/Workshop/Publish-TestItem.ps1 -Mode update -Item ScrapyardCore -Staging <folder> -Approved <SHA-256>
 
-1. Stage the package, write the manifest with the SHA-256 of each file, and run `inspect`. Show Hendrik the contents and
-   the target, and wait for the approval.
-2. Stop the player server. Run `verify`, then `update`. Its last line must be `Verified item … Unlisted`.
+The other modes are in the [notes](notes/testing.md#the-upload-tool).
+
+1. Commit, then run `stage`. It takes the package from the last commit, writes the manifest with the SHA-256 of each
+   file, checks both and lists the files. Show Hendrik the contents and the target, and wait for the approval.
+2. Stop the player server. Run `verify`, then `update`, both with the SHA-256 that `stage` printed for the manifest. The
+   last line of each must be `Verified item … Unlisted`.
 3. Let the player server and an unchanged client download the item. Compare the hashes of the files on both sides with
    the manifest, without the caches the game makes. **A stale copy makes the test invalid.** The client can still have
    an old copy, or load a mod of the same name from its local `Mods` folder. Look in its log which path it loaded.
@@ -133,9 +136,9 @@ The tool waits 90 seconds for each answer of Steam, then says
 - **Don't delete the empty file to get on.** Look through Hendrik's Workshop items first, also for one without a title.
   If the item is there, write its id into the id file and the registry and go on with `submit-empty`. Only when it is
   certain that there is none may the file go, and Hendrik decides that.
-- **After a timeout in `update`,** run `verify` and `TestItemDate` before anything else. `verify` passes with the old
-  content too. Only the date and the hashes of a fresh download show whether the new content arrived. If it did not,
-  `update` can be repeated for the same package.
+- **After a timeout in `update`,** run `verify` before anything else. It passes with the old content too. Only the date
+  it prints and the hashes of a fresh download show whether the new content arrived. If it did not, `update` can be
+  repeated for the same package.
 - **After a timeout in `submit-empty`,** run `verify`. If it passes, the submission arrived, and `submit-empty` would
   now refuse because the item has a title. Go on with `update`.
 - `Workshop agreement needed` means that the owner has to accept Steam's Workshop agreement. In `allocate` the id is
