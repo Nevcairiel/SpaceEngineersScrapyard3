@@ -164,8 +164,8 @@ namespace Scrapyard.UnitTests.Directing
         /// <summary>
         /// What the job's steps should give, worked out here from PlanJob stepped in one call
         /// with the rest of the budget, for a job without checks: per step, the work it
-        /// returns, as PlanJob counts it, and the candidates drawn by its end. Stops when the plan is made or the
-        /// candidates are used up.
+        /// returns, as PlanJob counts it, and the candidates drawn by its end. Stops when a plan is complete, when
+        /// as many plans are made as a job compares, or when the candidates are used up.
         /// </summary>
         private List<string> Reference(ThemeDef theme, int seed, int budget, ITerrain terrain)
         {
@@ -173,7 +173,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Same(theme, ThemePick.From(_content.Registry, PlanContent.EarthLike, random, new List<string>()));
             RolledCluster rolled = ClusterRoll.Roll(_content.Registry, theme, PlanContent.EarthLike, seed);
             var steps = new List<string>();
-            int candidates = 0;
+            int candidates = 0, plans = 0;
             PlanJob plan = null;
             while (true)
             {
@@ -205,7 +205,7 @@ namespace Scrapyard.UnitTests.Directing
                     spent += plan.Cost - before;
                     if (state == PlanState.Running)
                         break;
-                    if (state == PlanState.Planned)
+                    if (state == PlanState.Planned && (plan.Plan.Dropped.Count == 0 || ++plans >= _settings.PlansPerJob))
                     {
                         ended = true;
                         break;

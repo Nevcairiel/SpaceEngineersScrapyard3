@@ -1109,6 +1109,7 @@ world overrides on load (§9). A tick is 1/60 s at full simulation speed.
 | `MinGridClearance` | 300 m | From any grid to a cluster's circle, at least. |
 | `MaxCandidatesPerJob` | 96 | Candidate sites one job tries before it fails. |
 | `CandidatesPerTick` | 4 | Candidates a job may see refused in one tick without planning them. |
+| `PlansPerJob` | 4 | Sites with a plan that one job compares while pieces of the cluster find no room (§5.2). 1: the first site with a plan. |
 | `TravelSeen` | 50 m | How far a player moves level for the way they went to become their direction of travel. |
 | `HeadingLifeTicks` | 7200 (2 min) | How long a direction of travel is kept after it was last set. 0 or below: only in the evaluation that set it. |
 
@@ -1378,7 +1379,7 @@ work is spread over ticks.
    (§4.2 *Ground height*); up to 8 headings are tried before the site is rejected, since a
    long anchor may fit one way and not the other.
    - **A reservation** lasts from the moment a candidate passed the checks until its plan
-     is rejected or the job has ended, and counts toward the per-area limit (§5.1), so two
+     is rejected or kept for comparison (step 5), or the job has ended, and counts toward the per-area limit (§5.1), so two
      jobs in flight can't pick overlapping ground. It refuses overlap only, not the clearance: **two jobs at
      once could come to stand closer than `MinGridClearance`**, since each passes its
      checks before the other's cluster exists. With one slot that can't happen; it has to
@@ -1401,17 +1402,23 @@ work is spread over ticks.
      EarthLike by up to 0.12 m at 33° and by up to 4.9 m from 36° on, measured. Up to 30°
      the ground a grid meets there was within 2.3 cm of what the checks saw. The built-in
      `MaxSlope` of 25° keeps pieces off such ground on most planets.
-5. The first candidate that is planned becomes the site. If none is within
-   `MaxCandidatesPerJob` (96), the job ends with no spawn, and its line says how many
+5. **Take the best of several sites.** A candidate whose plan leaves no piece out becomes the
+   site at once. A plan with holes is kept, and the job goes on to further candidates until
+   `PlansPerJob` (4) of them had a plan. Then the plan with the most pieces is taken, of equals
+   the first. A piece left out can have pieces of its own that were never tried, so the
+   pieces that stand are counted, not those that were dropped. The kept site is not reserved
+   meanwhile, which no other job can use while `MaxSpawnsInFlight` is 1.
+   `MaxCandidatesPerJob` (96) holds for the whole job. When it is reached, the best plan so far
+   is taken. If there is none, the job ends with no spawn, and its line says how many
    candidates each check refused and how many the ground did. That's normal: on EarthLike
    10 of 100 jobs found no site, each time for the ground (§10). The player's travel
    point doesn't move, and they are tried again after the retry delay (§5.1). In one tick
    a job goes on to a further candidate only while fewer than `CandidatesPerTick` (4) were
    refused in it and the tick's budget is not spent.
-6. **The last check, at the hand-over.** With the plan made, the reservation is moved to
+6. **The last check, at the hand-over.** With the plan taken, the reservation is moved to
    the plan's own centre and reach (the farthest corner of any piece, at least the plan's
    radius), and every check is asked once more with them. A refusal fails the attempt
-   (§5.1). Otherwise the plan is handed to the spawn runner (§6). The first grid comes
+   (§5.1), also when a less complete plan was made before. Otherwise the plan is handed to the spawn runner (§6). The first grid comes
    some ticks later, usually 2 to 7 as measured, and nothing is checked again in between.
 
 **How distances to a cluster are measured.** A cluster is a circle: its centre and radius.
@@ -2158,7 +2165,7 @@ one. Hiding the HUD leaves the chat explanation available and the timer
 running. A normal success leaves the timer alone. A successful copy
 still gets the white paste reminder, even if the report lists errors.
 
-- **`/sy settings [group]`** copies all 33 world settings or just the
+- **`/sy settings [group]`** copies all 34 world settings or just the
   named group. For example, `/sy settings Director` includes the trigger,
   its units and when a change takes effect. Page numbers are invalid.
   Group names and full keys ignore case in chat. XML spelling remains exact.

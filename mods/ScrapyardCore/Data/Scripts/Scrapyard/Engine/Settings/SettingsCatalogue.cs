@@ -85,6 +85,9 @@ namespace Scrapyard.Engine.Settings
             fields.Add(Field<int>(defaults, "Director.CandidatesPerTick", "sites", SettingType.Integer,
                 "Maximum rejected candidates before a job yields for the tick.",
                 s => s.Director.CandidatesPerTick, (s, v) => s.Director.CandidatesPerTick = v, 1, int.MaxValue));
+            fields.Add(Field<int>(defaults, "Director.PlansPerJob", "sites", SettingType.Integer,
+                "Maximum sites compared when pieces find no room. One takes the first site.",
+                s => s.Director.PlansPerJob, (s, v) => s.Director.PlansPerJob = v, 1, int.MaxValue));
             fields.Add(Field<double>(defaults, "Director.TravelSeen", "metres", SettingType.Double,
                 "Horizontal movement needed to establish a travel heading.",
                 s => s.Director.TravelSeen, (s, v) => s.Director.TravelSeen = v, 0, MaxDistanceMetres));

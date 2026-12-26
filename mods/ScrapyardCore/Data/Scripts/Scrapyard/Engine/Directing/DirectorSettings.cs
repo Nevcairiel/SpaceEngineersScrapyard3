@@ -65,6 +65,13 @@ namespace Scrapyard.Engine.Directing
         public int CandidatesPerTick = 4;
 
         /// <summary>
+        /// Sites with a plan that a placement job compares at most, while pieces of the cluster
+        /// find no room. A site where all of them stand is taken at once. Below 1 is 1: the
+        /// first site with a plan.
+        /// </summary>
+        public int PlansPerJob = 4;
+
+        /// <summary>
         /// Metres a player moves level for the way they went to become their direction of
         /// travel. Slow travel adds up over several evaluations, as long as each note comes
         /// within <see cref="HeadingLifeTicks"/> of the one before.

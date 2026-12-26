@@ -47,6 +47,11 @@ namespace Scrapyard.Engine.Directing
     /// One attempt to place a cluster for a player: the theme, the candidate sites, the plan,
     /// the check of the plan, and the spawn, over as many steps as it takes.
     /// <para>
+    /// The first site where every piece of the cluster stands is taken. Where some find no
+    /// room, the plan is kept and the job goes on, until it has compared as many plans as the
+    /// settings allow or has no candidate left. It takes the one with the most pieces then.
+    /// </para>
+    /// <para>
     /// The theme and every candidate are drawn from one generator of the job's own, started
     /// from the seed, in a fixed order; the content is rolled from the seed itself. Nothing is
     /// decided from the budget, so the same seed, planet, start, heading, content and answers
@@ -86,6 +91,11 @@ namespace Scrapyard.Engine.Directing
 
         // The candidate being planned, its plan job dropped, never disposed, when it ends.
         private PlanJob _planJob;
+
+        // The plan with the most pieces of all sites that had one, and how many had. Its site
+        // is not reserved while the job looks at others.
+        private ClusterPlan _best;
+        private int _plans;
 
         // The candidates refused by each check, in the order of the checks, and by the ground.
         private int[] _refused = new int[0];
@@ -336,7 +346,10 @@ namespace Scrapyard.Engine.Directing
                 {
                     if (Candidates >= settings.MaxCandidatesPerJob)
                     {
-                        End(PlacementState.Failed, NoSite());
+                        if (_best != null)
+                            Planned(_best);
+                        else
+                            End(PlacementState.Failed, NoSite());
                         return;
                     }
 
@@ -386,9 +399,26 @@ namespace Scrapyard.Engine.Directing
 
                 ClusterPlan plan = planJob.Plan;
                 _planJob = null;
-                Planned(plan);
+                Compare(plan);
+                if (plan.Dropped.Count > 0 && _plans < settings.PlansPerJob)
+                {
+                    _parts.Reservations.Release(Id);
+                    continue;
+                }
+
+                Planned(_best);
                 return;
             }
+        }
+
+        // The content is rolled once, so all plans of a job want the same pieces. They are
+        // compared by those that stand: what a dropped piece would have had around it was never
+        // tried and is not among the dropped. Of equals the first stays.
+        private void Compare(ClusterPlan plan)
+        {
+            _plans++;
+            if (_best == null || plan.Pieces.Count > _best.Pieces.Count)
+                _best = plan;
         }
 
         // Draws a candidate, takes it to the ground and asks the checks. One that passes is
@@ -464,7 +494,7 @@ namespace Scrapyard.Engine.Directing
             return null;
         }
 
-        // A finished plan: the reservation is moved to it, the checks are asked again, and it
+        // The plan that is taken: the reservation is moved to it, the checks are asked again, and it
         // is spawned.
         private void Planned(ClusterPlan plan)
         {
@@ -543,7 +573,10 @@ namespace Scrapyard.Engine.Directing
             IList<ISiteCheck> checks = _parts.Checks;
             for (int i = 0; i < checks.Count; i++)
                 text.Append(checks[i].Name).Append(' ').Append((i < _refused.Length ? _refused[i] : 0).ToString(invariant)).Append(", ");
-            return text.Append("the ground ").Append(_ground.ToString(invariant)).ToString();
+            text.Append("the ground ").Append(_ground.ToString(invariant));
+            if (_plans > 1)
+                text.Append(", less complete ").Append((_plans - 1).ToString(invariant));
+            return text.ToString();
         }
 
         // Whatever threw fails a running job, with one error line. After the end it is one
@@ -602,6 +635,7 @@ namespace Scrapyard.Engine.Directing
             Failure = state == PlacementState.Failed ? Wording.OneLine(failure) : null;
             _stage = Stage.Ended;
             _planJob = null;
+            _best = null;
 
             try
             {

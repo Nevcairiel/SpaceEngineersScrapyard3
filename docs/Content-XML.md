@@ -183,6 +183,9 @@ likely. So a car in a hangar can stand nose in or nose out:
 Each piece of a `Line` has one place and one try there. One that finds
 no room, mostly because the ground is too uneven, leaves a hole and the
 line goes on behind it. No place is moved or added to make up for it.
+The director compares up to four sites when pieces of a cluster find no
+room, and builds it where most of them stand. A piece that needs very
+even ground will still be missing often.
 
 - With an `Offset` that is so for the first piece too. A bridge can then
   have a hole beside it and its track further on.

@@ -4248,7 +4248,7 @@ Workshop changes, player sessions or personal saves were involved.
 ### Phase 11 Task 2 settings and value sources
 
 The [Task 2 plan](plans/2026-12-14-phase-11-task-2-settings.md) is in
-`215ca4f`. All world settings, 33 today, belong to admins. The pure
+`215ca4f`. All world settings, 34 today, belong to admins. The pure
 [settings code](../mods/ScrapyardCore/Data/Scripts/Scrapyard/Engine/Settings)
 works on supplied text. Task 3 will read and create the world file and
 pass the resolved settings to consumers. Task 4 adds verified chat edits.
@@ -9379,6 +9379,23 @@ Until then it weighed 1, and the conversion had three sums worked out by hand.
 | Content check of the conversion (`d9f5052`) | Passed | `2026-12-24T08:47:14.8720330Z` |
 
 Opus and then Fable reviewed the whole plan. Neither had a finding.
+
+### The best of several sites
+
+The site was chosen by the anchor alone, so much of a cluster could find no room there. A placement job now
+compares up to four sites that have a plan (design §5.2, step 5). With the converted content, 1000 jobs of each
+theme, this is the share of the pieces of lines that found no room, by the number of sites compared:
+
+| Sites compared | 1 | 2 | 4 | 8 | 8 tries at the same site |
+| --- | --- | --- | --- | --- | --- |
+| No room | 28 % | 13 % | 7 % | 4 % | 12 % |
+| Terrain samples of a job, average | 667 | 859 | 1031 | 1132 | 1068 |
+
+- **Measured with a probe** (run `2026-12-25T23:45:12`) that gave the further sites 96 candidates of their own. The
+  engine shares the 96, which costs about half a point.
+- **Turning the cluster at the same site** gains less for the same samples, so it isn't done.
+- **The log** counts the sites that had a plan and were not taken: `earlier rejections: players 0, …, the ground 5,
+  less complete 2`.
 
 ### Planning time and sites with the converted content (25 December 2026)
 

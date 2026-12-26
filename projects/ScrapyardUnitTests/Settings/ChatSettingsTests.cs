@@ -82,7 +82,7 @@ namespace Scrapyard.UnitTests.Settings
                 Assert.Equal(SettingsTemplate.Render(), disk.Text);
                 Assert.False(disk.Files.ContainsKey(Pending));
             }
-            Assert.Equal(new[] { 26, 4, 3 }, new[] { delayed, scan, immediate });
+            Assert.Equal(new[] { 27, 4, 3 }, new[] { delayed, scan, immediate });
         }
 
         [Fact]
