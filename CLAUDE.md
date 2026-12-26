@@ -23,6 +23,9 @@ not their paths.
   your own.
 - **Hendrik approves plans.** Commit the reviewed and approved plan before
   implementation, in one commit with the handoff's change of what is next.
+  A small plan, such as one for a single command, is reviewed and approved
+  too but not committed: keep it outside the repository and leave the
+  handoff alone.
 - **Opus commits as it sees fit.** Prefer small, frequent commits on
   `master`, each one complete and with its unit tests passing. They need
   no separate approval. Use no attribution lines. Push only when Hendrik
