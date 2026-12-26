@@ -7,22 +7,23 @@ Phases 11 and 11a are closed, see their [handoff](plans/2026-12-15-phase-11-hand
 
 ## Start here
 
-**State on 25 December 2026.** Phase 12 is under way. Its parts 1 and 2 are done: all 206 prefabs of
+**State on 26 December 2026.** Phase 12 is under way. Its parts 1 and 2 are done: all 206 prefabs of
 the old mod stand as structures, and 17 themes put them together as places. Hendrik has flown past
 both. Run `git status -sb` and `git log -6 --oneline` on `master`, here and in SY-Content.
 
 - **Builds.** The Unlisted test item has core `979c636`, the
   [closing build](Scrapyard-Implementation-Notes.md#phase-11-closing) of
   Phase 11. Later code is not uploaded. Since `979c636` a player
-  can notice three changes: the new default of 96 candidates, that trees are
-  cleared, and that a line by `Offset` goes on without its first piece. For an author, `Yaw` on a structure and the weight of a pool in a pool have changed, and
-  `<Pose>`, `Poses` and several numbers in `Yaw` are new.
+  can notice four changes: the new default of 96 candidates, that trees are
+  cleared, that a line by `Offset` goes on without its first piece, and that a
+  cluster is built at the best of four sites (`Director.PlansPerJob`). For an author, `Yaw` on a
+  structure and the weight of a pool in a pool have changed. `<Pose>`, `Poses`, several numbers in
+  `Yaw` and the warning about a large loose grid in the ground are new.
 
 **What comes next, in this order:**
 
-1. **[The questions of part 3](#phase-12-part-3).** The [best of several sites](plans/2026-12-26-best-site.md)
-   is approved and comes next. After it Hendrik decides whether touching pieces of a line line up in height: each
-   may sink some way deeper to meet its neighbour. The steps between them are measured (`Steps1` and `steps.py` in
+1. **[The questions of part 3](#phase-12-part-3).** Hendrik decides whether touching pieces
+   of a line line up in height: each may sink some way deeper to meet its neighbour. The steps between them are measured (`Steps1` and `steps.py` in
    `SY-Phase12-Part3-Work`): 54 % of those in pipelines are over 0.5 m, and 36 % if a piece may sink 1 m deeper.
 2. The clean-up of doubled documentation, once Phase 12 closes.
 
@@ -57,8 +58,8 @@ ids without the mod's prefix it takes one for a few pieces. The content is loose
 wrecks, so a run can show a new one that rolls or tips. Find the cause before accepting it. If
 only `accepted.txt` has changed, judge the results of the last run again instead of repeating it.
 
-- The last results are in the work folder `SY-Phase12-Part3-Work`: `Line1` of the content check
-  (`Whole3` has the measures too) and `Suite2` of the suite. Compare the next run with them.
+- The last results are in the work folder `SY-Phase12-Part3-Work`: `Best1` of the content check and
+  `Suite4` of the suite, with `Suite4-FarPlanet`. Compare the next run with them.
 - `tools/compare_measures.py` and `tools/compare_themes.py` hold a run against the scripts' own figures.
 
 **In Hendrik's game folder** is the junction `Mods\Scrapyard` to `Content` in SY-Content. Of the

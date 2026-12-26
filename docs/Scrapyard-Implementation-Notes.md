@@ -3857,7 +3857,7 @@ file. Reads need no I/O. Candidate XML goes through the same reader as
 startup. Any error or invalid pair blocks even unrelated writes and
 resets. A warning alone allows edits.
 
-Of 33 keys, 26 apply at the next world load. The four signal ranges
+Of 34 keys, 27 apply at the next world load. The four signal ranges
 and durations update together after verification and are read on the
 next scheduled scan. Increasing discovery range can mark sites
 permanently visited even with both switches off. A saved write or reset
