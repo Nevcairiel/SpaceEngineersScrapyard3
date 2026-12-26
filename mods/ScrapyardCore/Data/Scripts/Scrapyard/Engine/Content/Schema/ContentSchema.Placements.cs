@@ -58,7 +58,7 @@ namespace Scrapyard.Engine.Content.Schema
             foreach (string parent in new[] { "Slot", "SlotProfile", "Anchor" })
             {
                 bool central = parent == "Anchor";
-                string loss = central ? AnchorLost : parent == "Slot" ? SlotLost : ProfileLost;
+                string loss = central ? AnchorLost : parent == "Slot" ? SlotLost : SlotProfileLost;
                 string missing = parent == "Slot" ? "another placement, or that of its SlotProfile."
                     : central ? "a single grid, or the Line of its SlotProfile." : "the profile has no such placement.";
                 string onlyOne = central ? OverProfile : "Only one of Scatter, Pinned and Line." + (parent == "Slot" ? " " + OverProfile : "");

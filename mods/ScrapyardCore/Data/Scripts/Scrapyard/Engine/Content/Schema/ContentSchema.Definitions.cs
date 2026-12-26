@@ -7,7 +7,8 @@ namespace Scrapyard.Engine.Content.Schema
     {
         private const string ModLost = "a mistake in SchemaVersion, Id or Defaults costs all content of the mod.";
         private const string PieceLost = "the structure is left out, with the entries that need it.";
-        private const string ProfileLost = "the profile can't be used, and gives no values to what names it.";
+        private const string ProfileLost = "the profile is lost, with every structure that uses it.";
+        private const string SlotProfileLost = "the profile is lost, with every slot that uses it. Such a slot counts as required unless it writes Required itself, and then costs its parent too.";
         private const string IdRule = "If two of a kind have the same Id in this mod, both are lost.";
         private const string SharedId = " A structure and a pool can't have the same Id either.";
         private const string OwnerRule = "Without spaces around it.";
@@ -66,7 +67,7 @@ namespace Scrapyard.Engine.Content.Schema
             Id(profile);
             Surface(profile, false);
             var slotProfile = Element(root, "SlotProfile", "A named set of values that several slots share, with one placement at most.",
-                "slots have their own values.", ProfileLost, repeatable: true, exclusiveChildren: true);
+                "slots have their own values.", SlotProfileLost, repeatable: true, exclusiveChildren: true);
             Id(slotProfile);
             SlotValues(slotProfile);
 
@@ -117,7 +118,7 @@ namespace Scrapyard.Engine.Content.Schema
                 from + NumberText(ContentDefaults.MaxHeightVariation) + ".", constraints: "For a dynamic grid it counts from the slope it lies on.", units: "metres");
             PieceField(e, Fields.Processing, "The ProcessingRules that change the prefab, with commas between them.",
                 from + "none.", constraints: (defaults ? "A profile or structure with a Processing of its own doesn't get these. "
-                    : "They take the place of those from the Profile and Defaults, they aren't added. ")
+                    : "They take the place of those from " + (e.Name == "StructureProfile" ? "" : "the Profile and ") + "Defaults, they aren't added. ")
                     + "Processing=\"\" means none. If a set doesn't exist, the structure is left out.");
             string loot = defaults ? "none." : (e.Name == "StructureProfile" ? "" : "from its Profile, else ")
                 + "from the theme. If placed alone, from Defaults.";
