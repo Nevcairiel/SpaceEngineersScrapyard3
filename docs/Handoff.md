@@ -82,6 +82,8 @@ are the main list. Besides them:
   refuses a datapad that would have worked.
 - **A datapad at the size limit,** 900 bytes, in a container that a client sees on a dedicated server while other things
   change in it too. It has to arrive, and the later changes as well. Only the arithmetic says that it fits.
+- **Pins of the example mod.** The truck and the wheelbarrow in the hangar stand 0.5 m over its floor and drop when they
+  come. The wheelbarrow on the Farm's truck falls over. Hendrik decides whether they should stand lower.
 
 ## Work folders
 

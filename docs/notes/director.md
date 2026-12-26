@@ -215,7 +215,7 @@ first version.
   - The record the storage itself keeps of a changed range can't be reached (read).
 - *Trees and boulders* exist only in environment sectors. There are none 2.5 km from every player, unless something
   dynamic is there, so a check would find nothing (read). Trees are cleared at the spawn instead, see the notes on
-  [grids](../Scrapyard-Implementation-Notes.md).
+  [grids](grids.md).
 - *Water:* the water mod answers on mod message 50271 (`WaterAPI` in the MES source).
 
 ## The search for a site

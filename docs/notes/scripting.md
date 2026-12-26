@@ -38,7 +38,7 @@ These are not allowed:
   mod can't count the runs of the garbage collector.
 - `MyPlanetSurfacePlacement` (read in the whitelist's code, not built).
 - `VRage.MyEntityIdentifier`. So a mod can't make an entity synchronously on a worker of its own. What may be used for
-  making grids is in the notes on [grids](../Scrapyard-Implementation-Notes.md).
+  making grids is in the notes on [grids](grids.md).
 - `XmlSerializer`, `XmlReader` and `XDocument`, see [File and XML calls](#file-and-xml-calls).
 
 ## The language version
@@ -115,7 +115,7 @@ iterator can upset its counters.
   told. `PieceHandle` catches in its action and leaves the reason for its completion.
 - **A completion has to catch for itself too.** An exception out of a completion of `Parallel.Start`, or out of the
   callback of `SpawnPrefab`, ends the server, as `Parallel.RunCallbacks` has no handler around it. See the notes on
-  [grids](../Scrapyard-Implementation-Notes.md).
+  [grids](grids.md).
 - **At the end of a session** the game waits for tasks of `Start` and runs their completions before the mods'
   `UnloadData`. It doesn't wait for work of `StartBackground`, which can outlive the session.
 

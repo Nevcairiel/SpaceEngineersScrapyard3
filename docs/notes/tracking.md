@@ -138,7 +138,7 @@ file (01_211_019). For all else here it wasn't.
 - `IMyCubeGrid.OnGridSplit(original, new)` is raised once for each new grid. The disconnect path (`CreateSplits`, also
   behind `DetectDisconnectsAfterFrame`) raises it too (read).
 - `MyCubeGrid.CreateSplit` builds the new grid without the component container of the original, so the part has no mod
-  storage (read). What else a part takes over is in [the notes on grids](../Scrapyard-Implementation-Notes.md).
+  storage (read). What else a part takes over is in [the notes on grids](grids.md).
 - The largest part with a physics block keeps the entity. Nothing shows that a disconnect check ran and found nothing
   (read).
 - Razing a block that held two parts (`IMyCubeGrid.RazeBlock`) split the grid in the same frame. There was one
@@ -432,7 +432,7 @@ the [admin guide](../Admin-Guide.md).
   - The test world has trash removal on. Every run logs the warning, and the cases pass with it.
 - **"Unsupported stations" (`MyObjectBuilder_SessionSettings.StationVoxelSupport`, default false).** When blocks are
   destroyed, the disconnect path asks `ShouldBeStatic` only when it is false. With it on, cut-off pieces of a static
-  grid stay static. A split asked for by code (`CreateSplit`) asks it either way. See [the notes on grids](../Scrapyard-Implementation-Notes.md).
+  grid stay static. A split asked for by code (`CreateSplit`) asks it either way. See [the notes on grids](grids.md).
 - **`ResetOwnership`** works for one load only. Blocks lose their owner while the save is read, and
   `MySession.LoadWorld` then switches the setting off (read). What is spawned afterwards is not touched, what was
   spawned before that load is.

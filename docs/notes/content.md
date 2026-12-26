@@ -52,7 +52,7 @@ ran on 1.211.019. What is called *tested* on this page is tested in the game by 
   `MyDefinitionManager.LoadDefinitions`). Seen in the server's log.
 - `MyAPIGateway.Session` with its `Mods` and `IsServer`, and `MyAPIGateway.Utilities`, can be used in the `LoadData` of
   a session component on the dedicated server (tested). So the content is loaded there, on the server only
-  (`ScrapyardSession.LoadData`). How long the prefabs take stands in the [notes on grids](../Scrapyard-Implementation-Notes.md).
+  (`ScrapyardSession.LoadData`). How long the prefabs take stands in the [notes on grids](grids.md).
 - The game itself only spawns spawn groups that are flagged `IsCargoShip`, `IsEncounter` or `IsPlanetaryEncounter`. All
   three are false by default. So files with old spawn groups can be deleted safely.
 
