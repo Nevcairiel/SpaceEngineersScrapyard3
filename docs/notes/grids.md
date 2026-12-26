@@ -993,6 +993,12 @@ says otherwise:
 
 ## Left on purpose
 
+- **A founder whose identity is gone isn't noticed.** After "Remove owner" on the admin screen a faction can keep the id
+  of its deleted founder, see [the admin screen](#owner-builder-and-block-limits). `OwnerCheck` then sees a founder, and
+  later clusters belong to nobody without an error. Hendrik decided to leave it. The admin guide says never to use the
+  button on a cluster's grid.
+- **Two pins of the example's hangar stand 0.5 m over its floor,** and the wheelbarrow on the Farm's truck falls over.
+  Hendrik left them, as no block is lost. Where they come to rest was [measured](#how-spawned-pieces-stand).
 - **No spawn protection.** Decided by Hendrik on 25 December 2026. In four whole checks of the converted content 7735
   pieces were spawned and watched for 15 s, and 253 lost blocks. 221 lost one panel that only a marker block held. 24
   (Warehouse #03a to #03c) lost one block, as their loose shelves are built into the floor. Both happen every time, and

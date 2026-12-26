@@ -58,28 +58,11 @@ the schema and every command has an entry, and when its examples load without er
 
 ## For Hendrik to decide
 
-Found while the documents were sorted. None of it is urgent.
-
-- **Later clusters can belong to nobody without an error.** "Remove owner" on the admin screen deletes the founder of
-  the faction, but the faction keeps the id. `OwnerCheck` looks only whether there is an id. A look whether the identity
-  exists would find it.
-- **A `/` hides a value in reports.** `ReportText.UnsafeSlash` takes a slash after a space or an accented letter for a
-  path, so a label such as `Fuel / Water` shows as `[path withheld]`.
-- **Wrong text about CDATA.** The loader says that only the last piece of a text split by a CDATA section would be read.
-  The game's serializer joins both. Only a comment drops what is before it. The error refuses a datapad that would have
-  worked.
-- **An unknown planet in `Conditions` gives no warning.**
-- **Pins of the example mod.** The truck and the wheelbarrow in the hangar stand 0.5 m over its floor and drop when they
-  come. The wheelbarrow on the Farm's truck falls over. Should they stand lower?
-- **The test world has trash removal on,** against the engine's own advice, and the suite ignores the warning.
-- **Texts of the schema, the settings file and `/sy help`** use other words than the guides (dynamic for loose,
-  footprint for box), and leave some things out: that a tick is 1/60 s, that the world has to be stopped before the
-  settings file is changed, where the ids come from, what `here` means, which commands are for authors only. `placing`
-  means one thing in `/sy director` and another in `/sy clusters`. The list is `findings-code.md` in `SY-Docs-Work`. It
-  fits well with the wiki.
-- **Comments in the code that are out of date:** `ClusterTracker.HasOwner` on `ResetOwnership`, `TableText` on what
-  isn't saved, and `GridsCheck` on the box of a grid, which lies along the axes of the world and isn't turned with the
-  grid.
+- **The texts of the schema, the settings file and `/sy help`** are to be reworded before the wiki, as Hendrik decided.
+  They use other words than the guides (dynamic for loose, footprint for box), and leave some things out: that a tick is
+  1/60 s, that the world has to be stopped before the settings file is changed, where the ids come from, what `here`
+  means, which commands are for authors only. `placing` means one thing in `/sy director` and another in `/sy clusters`.
+  Hendrik reviews the new wording before it goes in. The first list is `findings-code.md` in `SY-Docs-Work`.
 
 ## Open player checks
 

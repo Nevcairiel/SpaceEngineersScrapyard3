@@ -494,6 +494,8 @@ LiteNPCSpawner (`SpawnManager.cs`, `Profiles/SpawnGroup.cs`, `Manipulations.cs`,
 
 ## Left on purpose
 
+- **An unknown planet in `Conditions` gives no warning,** as Hendrik decided. A mistyped name can't be told from a
+  planet mod that isn't loaded. Content that names several such mods would warn in every world without them.
 - **Four warnings at load that were proposed are not built,** as Hendrik decided on 26 December 2026. They are for
   things that load well and then never work or work badly:
   - a `MaxSlope` of 30° or more, where planets add surface detail that the planner doesn't see,
