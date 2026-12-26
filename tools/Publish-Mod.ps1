@@ -33,6 +33,10 @@
 .PARAMETER Description
     The item's description. Needed for submit-empty. Without it an update leaves it as it is.
 
+.PARAMETER Preview
+    For update and submit-empty: the item's preview image, a JPG, PNG or GIF under 1 MB. Without
+    it the item keeps the one it has.
+
 .EXAMPLE
     powershell -File tools\Publish-Mod.ps1 -Mode stage -Mod mods\ScrapyardCore -Package C:\Temp\Core
 .EXAMPLE
@@ -46,7 +50,8 @@ param(
     [string] $Approved,
     [string] $Id,
     [string] $Title,
-    [string] $Description
+    [string] $Description,
+    [string] $Preview
 )
 
 $ErrorActionPreference = 'Stop'
@@ -111,8 +116,9 @@ if (-not $Approved) { Exit-Refused 'the SHA-256 of the approved manifest is miss
 if ($Mode -in 'update', 'submit-empty' -and (Get-Process -Name 'Torch.Server' -ErrorAction SilentlyContinue)) {
     Exit-Refused 'a Torch server runs'
 }
+if ($Preview) { $Preview = Get-FullPath $Preview }
 $options = @('--package', $Package, '--manifest', $Approved)
-foreach ($option in @('--id', $Id), @('--title', $Title), @('--description', $Description)) {
+foreach ($option in @('--id', $Id), @('--title', $Title), @('--description', $Description), @('--preview', $Preview)) {
     # PowerShell 5 would pass both on wrongly.
     if ($option[1].Contains('"') -or $option[1].EndsWith('\')) { Exit-Refused "no quotes and no \ at the end in $($option[0])" }
     if ($option[1]) { $options += $option }

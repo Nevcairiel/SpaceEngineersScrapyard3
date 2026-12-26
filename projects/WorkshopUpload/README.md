@@ -37,6 +37,8 @@ as `C:\Temp\Core`.
 4. Upload it with the same command and `-Mode update`. The last line must be `Verified item <id> Unlisted`.
 
 With `-Description "<text>"` an update also replaces the description. Without it the item keeps its own.
+`-Preview <image>` does the same for the preview image: a JPG, PNG or GIF
+[under 1 MB](https://partner.steamgames.com/doc/api/ISteamUGC#SetItemPreview).
 
 ## Make a new item
 
@@ -47,7 +49,8 @@ With `-Description "<text>"` an update also replaces the description. Without it
        powershell -File tools\Publish-Mod.ps1 -Mode allocate -Package <package> -Approved <SHA-256> -Title "<title>"
 
 3. **Write the id down where it is kept,** before anything else.
-4. Fill the item. This sets its title, description, tag and visibility too.
+4. Fill the item. This sets its title, description, tag and visibility too, and the preview image with
+   `-Preview <image>`.
 
        powershell -File tools\Publish-Mod.ps1 -Mode submit-empty -Package <package> -Approved <SHA-256> -Id <id> -Title "<title>" -Description "<text>"
 
@@ -58,7 +61,7 @@ With `-Description "<text>"` an update also replaces the description. Without it
 | `stage` | Makes the package and its manifest, then `inspect` | `-Mod` |
 | `inspect` | Compares the package with its manifest. Every mode does this first | `-Approved` |
 | `verify` | Reads the item: id, game, owner, title, tag `mod`, Unlisted. Prints when it was last updated. It says nothing about the content | `-Approved -Id -Title` |
-| `update` | `verify`, then submits visibility, tag, title, description if given, and content, then `verify` again | `-Approved -Id -Title` |
+| `update` | `verify`, then submits visibility, tag, title, description and preview image if given, and content, then `verify` again | `-Approved -Id -Title` |
 | `preflight` | For a new item: none of the owner's items has the title, and none is without one | `-Approved -Title` |
 | `allocate` | `preflight`, then makes an empty item. Uploads nothing | `-Approved -Title` |
 | `submit-empty` | The first submission, only for an own item without title and content | `-Approved -Id -Title -Description` |

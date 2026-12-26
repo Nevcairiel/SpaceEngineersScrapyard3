@@ -16,7 +16,7 @@ namespace Scrapyard.Workshop
     /// </summary>
     internal static class Program
     {
-        private const string Usage = "WorkshopUpload <mode> --package <folder> --manifest <SHA-256> [--title <title>] [--id <item>] [--description <text>]";
+        private const string Usage = "WorkshopUpload <mode> --package <folder> --manifest <SHA-256> [--title <title>] [--id <item>] [--description <text>] [--preview <image>]";
         private const ERemoteStoragePublishedFileVisibility Unlisted =
             ERemoteStoragePublishedFileVisibility.k_ERemoteStoragePublishedFileVisibilityUnlisted;
         private const string AgreementNeeded = "Workshop agreement needed";
@@ -30,6 +30,8 @@ namespace Scrapyard.Workshop
         private static string _title;
         /// <summary>Null leaves the item's description as it is.</summary>
         private static string _description;
+        /// <summary>Null leaves the item's preview image as it is.</summary>
+        private static string _preview;
 
         private static int Main(string[] args)
         {
@@ -53,7 +55,7 @@ namespace Scrapyard.Workshop
             var options = new Dictionary<string, string>();
             for (int i = 1; i < args.Length; i += 2)
             {
-                Check(new[] { "--package", "--manifest", "--title", "--id", "--description" }.Contains(args[i]) && !options.ContainsKey(args[i]), Usage);
+                Check(new[] { "--package", "--manifest", "--title", "--id", "--description", "--preview" }.Contains(args[i]) && !options.ContainsKey(args[i]), Usage);
                 options[args[i]] = args[i + 1];
             }
             string Option(string name) => options.TryGetValue(name, out var value) && !string.IsNullOrWhiteSpace(value) ? value : null;
@@ -66,6 +68,14 @@ namespace Scrapyard.Workshop
 
             _title = Needed("--title");
             _description = mode == "submit-empty" ? Needed("--description") : Option("--description");
+            _preview = Option("--preview");
+            if (_preview != null)
+            {
+                Check(mode == "update" || mode == "submit-empty", mode + " takes no --preview");
+                _preview = Path.GetFullPath(_preview);
+                Check(File.Exists(_preview), "No such image: " + _preview);
+                Check(new FileInfo(_preview).Length < 1024 * 1024, "The image is not under 1 MB, Steam's limit");
+            }
             bool creates = mode == "preflight" || mode == "allocate";
             var id = PublishedFileId_t.Invalid;
             if (creates) Check(Option("--id") == null, mode + " is for a new item and takes no --id");
@@ -228,6 +238,7 @@ namespace Scrapyard.Workshop
             Check(SteamUGC.SetItemTags(edit, new[] { "mod" }), "Mod tag refused");
             Check(SteamUGC.SetItemTitle(edit, _title), "Title refused");
             if (_description != null) Check(SteamUGC.SetItemDescription(edit, _description), "Description refused");
+            if (_preview != null) Check(SteamUGC.SetItemPreview(edit, _preview), "Preview image refused");
             InspectPackage();
             Check(SteamUGC.SetItemContent(edit, _package), "Content refused");
             var sent = Await<SubmitItemUpdateResult_t>(SteamUGC.SubmitItemUpdate(edit, null));
