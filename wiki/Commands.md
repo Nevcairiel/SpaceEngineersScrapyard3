@@ -65,7 +65,9 @@ handy for a test and to fill a new world. If you are alone, it always comes arou
 
 - Nobody has to have travelled, the chance doesn't matter, and there is no pause to wait for. It also works while the
   director is off.
-- **You get no answer when it works.** `/sy clusters` shows what came. Type it again as soon as the cluster stands.
+- **You get no answer when it works.** `/sy clusters` shows what came near you. With several players it can stand around
+  another one: `/sy clusters within 200000` looks further, and `/sy diagnostics` has the last cluster of each player.
+- Type it again as soon as the cluster stands.
 - The limit of clusters in an area counts here too. To fill a planet, travel on in between.
 - For the player it comes to, it counts as if it had come by itself: they have to travel again for the next one.
 
@@ -73,7 +75,7 @@ handy for a test and to fill a new world. If you are alone, it always comes arou
 | --- | --- |
 | `a cluster is still being placed. Try again when it stands` | Only one is placed at a time, also when the director has begun it. Wait some seconds |
 | `no player is alive on a planet and outside a safe zone` | Only such a player can get a cluster |
-| `the area is full: 10 clusters within 15000 m are the limit. Travel on to place more` | There are enough clusters around the player. With several players the answer comes only if it is so for each of them. The limit is `Director.MaxClustersPerArea` |
+| `the area is full: 10 clusters within 15000 m are the limit. Travel on to place more`, or `the area around every player is full: …` | There are enough clusters around the player. The second answer comes with several players, if it is so for each of them. The limit is `Director.MaxClustersPerArea` |
 | `not placed: …` | No place was found, or the cluster couldn't be built, for [the reason given](Logs-and-messages.md#messages-about-the-search-for-a-place). Try again: the next one looks at other places, mostly with another theme |
 
 ## Place a cluster
