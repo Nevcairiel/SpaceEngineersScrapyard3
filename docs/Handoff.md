@@ -72,6 +72,15 @@ are the main list. Besides them:
 - **Hosting.** Privacy, independent online host and guest selections, discovery and respawn.
   Live EOS and multi-user load.
 
+## Open points from the notes
+
+- **The schema in an editor.** `Scrapyard.xsd` was checked with two validators, never in the window of an XML editor. Look
+  whether suggestions, descriptions and examples show, with the file beside the content and with the hint in the first
+  element.
+- **A message that is wrong.** The loader says that only the last piece of a text split by a CDATA section would be
+  read. The serializer joins both and loses nothing. Only a comment drops what is before it. Harmless today: it
+  refuses a datapad that would have worked.
+
 ## Work folders
 
 The folders in `Work` hold evidence, patches and logs that no commit has. **Ask Hendrik before

@@ -2246,7 +2246,7 @@ still gets the white paste reminder, even if the report lists errors.
   cluster comes into the old: that is what was asked for. The plan is the same again; the
   loot is rolled anew and may differ (§5.2). For an unknown or ended
   ID, the reply points to `/sy clusters` for live IDs. To
-  [recreate an ended cluster](Scrapyard-Implementation-Notes.md#recreating-an-ended-cluster),
+  [recreate an ended cluster](Admin-Guide.md),
   use `/sy theme` or `/sy structure` with the original theme or structure
   key, `seed <n>` and `at <x> <y> <z>`. If debug logging was
   on at spawn, check the retained world logs for those inputs.
