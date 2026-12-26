@@ -57,8 +57,8 @@ namespace Scrapyard.Engine.Settings
                     + "they have to go as far again.",
                 s => s.Director.SpawnChancePerTrigger, (s, v) => s.Director.SpawnChancePerTrigger = v, 0, 1));
             fields.Add(Field<int>(defaults, "Director.RetryDelayTicks", "ticks", SettingType.Integer,
-                "How long a player waits after an attempt that found no place. With 0 it is tried again the next "
-                    + "time the director looks at them.",
+                "How long a player waits after an attempt that failed, for example because no place was found or "
+                    + "the area is full. With 0 it is tried again the next time the director looks at them.",
                 s => s.Director.RetryDelayTicks, (s, v) => s.Director.RetryDelayTicks = v, 0, int.MaxValue));
             fields.Add(Field<int>(defaults, "Director.SpawnCooldownTicks", "ticks", SettingType.Integer,
                 "How long no new cluster comes for a player after one came. 0 means no pause.",

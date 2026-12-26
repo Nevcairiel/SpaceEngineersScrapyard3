@@ -15,6 +15,14 @@ namespace Scrapyard.UnitTests.Settings
         private const string Root = "<ScrapyardSettings Version='1'>";
         private const string End = "</ScrapyardSettings>";
 
+        [Fact]
+        public void RefusalNamesTheTechnicalEnd()
+        {
+            var field = SettingsCatalogue.All.Single(f => f.Key == "Director.PlayersPerRun");
+            Assert.NotEqual(field.Allowed, field.Limits);
+            Assert.Contains("requires " + field.Limits + ".", new SettingsDisk().Run(field.Key + " 3000000000"));
+        }
+
         [Theory]
         [InlineData("get Director.Enabled")]
         [InlineData("set Director.Enabled true")]
