@@ -9,7 +9,7 @@
       <SearchBlocks>false</SearchBlocks>
       <IsToolCategory>true</IsToolCategory>
       <ItemIds>
-        <string>PhysicalGunObject/myobjectbuilder_welder</string>
+        <string>PhysicalGunObject/SYAuthoringTool</string>
       </ItemIds>
     </Category>
     <Category xsi:type="MyObjectBuilder_GuiBlockCategoryDefinition">
@@ -19,14 +19,14 @@
       <SearchBlocks>false</SearchBlocks>
       <IsToolCategory>true</IsToolCategory>
       <ItemIds>
-        <string>PhysicalGunObject/myobjectbuilder_welder</string>
+        <string>PhysicalGunObject/SYAuthoringTool</string>
       </ItemIds>
     </Category>
   </CategoryClasses>
   <!-- Survey meter. The generic tool has no built-in actions or crafting recipe. -->
   <PhysicalItems>
     <PhysicalItem xsi:type="MyObjectBuilder_ToolItemDefinition">
-      <Id Type="MyObjectBuilder_PhysicalGunObject" Subtype="myobjectbuilder_welder" />
+      <Id Type="MyObjectBuilder_PhysicalGunObject" Subtype="SYAuthoringTool" />
       <DisplayName>SY Authoring Tool</DisplayName>
       <!-- The game rejects non-public toolbar slots during load and server replication.
            Each client hides this entry from non-admins after loading. -->
@@ -41,12 +41,10 @@
   </PhysicalItems>
   <HandItems>
     <HandItem xsi:type="MyObjectBuilder_HandItemDefinition">
-      <Id Type="MyObjectBuilder_HandToolBase" Subtype="myobjectbuilder_welder" />
-      <PhysicalItemId Type="MyObjectBuilder_PhysicalGunObject" Subtype="myobjectbuilder_welder" />
+      <Id Type="MyObjectBuilder_HandToolBase" Subtype="SYAuthoringTool" />
+      <PhysicalItemId Type="MyObjectBuilder_PhysicalGunObject" Subtype="SYAuthoringTool" />
       <!-- MyCharacter sets the lower-case subtype as an animation variable.
-           This selects the one-handed motion clips without equipping a welder.
-           Keep the subtype lowercase. The toolbar removes every occurrence of
-           the case-sensitive builder prefix when looking up a category. -->
+           SYAuthoringToolAnimation.sbc waits for it to hold the tool in one hand. -->
       <RightHandOrientation><X>-0.3654883</X><Y>-0.4869063</Y><Z>-0.5507982</Z><W>0.5709306</W></RightHandOrientation>
       <RightHandPosition><X>0.021915</X><Y>-0.062458</Y><Z>0.120535</Z></RightHandPosition>
       <SimulateLeftHand>false</SimulateLeftHand>

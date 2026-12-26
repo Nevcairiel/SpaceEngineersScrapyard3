@@ -78,9 +78,9 @@ out, and the reasons.
   could be lost.
 - **Every later session is stopped, not killed.** After the last line of the report the script writes a request file
   into the instance folder. The plugin `ScrapyardTestHost` looks for it every 30 updates, deletes it and calls
-  `Torch.Stop()` from another thread, as `Stop()` waits for the game's thread. It then logs
-  `ScrapyardTestHost: stopped: clean`, or what was left. Torch itself doesn't exit when its session stops, so the script
-  then ends the process.
+  `Torch.Stop()` from another thread, as `Stop()` waits for the game's thread. It then logs `ScrapyardTestHost: stopped:
+  clean`, or what was left, or what is wrong with the tool's [animation layers](authoring.md#definitions-of-the-item).
+  Torch itself doesn't exit when its session stops, so the script then ends the process.
 - **What must be so after the stop:** the static references of `ScrapyardSession` are null, no variable of the world
   starts with `Scrapyard.` any more, no error line came, and the save at the stop is newer than the request. Its
   `Scrapyard.Table` must have a later clock than the one the session loaded, as the game keeps the loaded one until the

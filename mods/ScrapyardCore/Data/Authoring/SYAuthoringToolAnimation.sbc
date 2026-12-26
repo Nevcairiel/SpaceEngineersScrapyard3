@@ -1,0 +1,323 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <!-- How the character holds the survey meter in first person: the game's clips for one hand.
+       The game adds these layers to its own controllers, by name. A name that the game or
+       another mod has would replace theirs, so keep the prefix.
+       MyCharacter sets a variable with the lower-case subtype of the hand item: 1 with the
+       tool in the hand, 0 without. The head isn't in the masks: these layers come last and
+       would undo the game's lower camera of a crouching character. -->
+  <Definition xsi:type="AnimationControllerDefinition">
+    <Id Type="MyObjectBuilder_AnimationControllerDefinition" Subtype="Default_Astronaut" />
+    <Layers>
+      <Layer>
+        <Name>SYAuthoringTool_Arm</Name>
+        <Mode>Replace</Mode>
+        <StateMachine>SYAuthoringTool_Arm</StateMachine>
+        <InitialSMNode>Nothing</InitialSMNode>
+        <BoneMask>SE_RigR_Weapon_pin SE_RigRCollarbone SE_RigRForearm1 SE_RigRForearm2 SE_RigRForearm3 SE_RigRPalm SE_RigRUpperarm SE_RigRUpVectorNode</BoneMask>
+      </Layer>
+      <Layer>
+        <Name>SYAuthoringTool_Fingers</Name>
+        <Mode>Replace</Mode>
+        <StateMachine>SYAuthoringTool_Fingers</StateMachine>
+        <InitialSMNode>Nothing</InitialSMNode>
+        <BoneMask>SE_RigR_Index_1 SE_RigR_Index_2 SE_RigR_Index_3 SE_RigR_Little_1 SE_RigR_Little_2 SE_RigR_Little_3 SE_RigR_Middle_1 SE_RigR_Middle_2 SE_RigR_Middle_3 SE_RigR_Ring_1 SE_RigR_Ring_2 SE_RigR_Ring_3 SE_RigR_Thumb_1 SE_RigR_Thumb_2 SE_RigR_Thumb_3 SE_RigRPalm</BoneMask>
+      </Layer>
+    </Layers>
+    <StateMachines>
+      <StateMachine>
+        <Name>SYAuthoringTool_Arm</Name>
+        <Nodes>
+          <Node>
+            <Name>Nothing</Name>
+            <AnimationTree>
+              <!-- No clip: the pose of the layers below. -->
+              <Child xsi:type="MyObjectBuilder_AnimationTreeNodeTrack" />
+            </AnimationTree>
+          </Node>
+          <Node>
+            <Name>Hold</Name>
+            <AnimationTree>
+              <Child xsi:type="MyObjectBuilder_AnimationTreeNodeMix1D">
+                <ParameterName>crouch</ParameterName>
+                <Child>
+                  <Param>0</Param>
+                  <Node xsi:type="MyObjectBuilder_AnimationTreeNodeMix1D">
+                    <ParameterName>lean</ParameterName>
+                    <Sensitivity>0.2</Sensitivity>
+                    <Child>
+                      <Param>-36</Param>
+                      <Node xsi:type="MyObjectBuilder_AnimationTreeNodeTrack">
+                        <PathToModel>Models\Characters\Animations\welder_first_aim_down.mwm</PathToModel>
+                      </Node>
+                    </Child>
+                    <Child>
+                      <Param>0</Param>
+                      <Node xsi:type="MyObjectBuilder_AnimationTreeNodeTrack">
+                        <PathToModel>Models\Characters\Animations\welder_first_aim_straight.mwm</PathToModel>
+                      </Node>
+                    </Child>
+                    <Child>
+                      <Param>35</Param>
+                      <Node xsi:type="MyObjectBuilder_AnimationTreeNodeTrack">
+                        <PathToModel>Models\Characters\Animations\welder_first_aim_up.mwm</PathToModel>
+                      </Node>
+                    </Child>
+                  </Node>
+                </Child>
+                <Child>
+                  <Param>1</Param>
+                  <Node xsi:type="MyObjectBuilder_AnimationTreeNodeMix1D">
+                    <ParameterName>lean</ParameterName>
+                    <Sensitivity>0.2</Sensitivity>
+                    <Child>
+                      <Param>-36</Param>
+                      <Node xsi:type="MyObjectBuilder_AnimationTreeNodeTrack">
+                        <PathToModel>Models\Characters\Animations\welder_first_crouch_aim_down.mwm</PathToModel>
+                      </Node>
+                    </Child>
+                    <Child>
+                      <Param>0</Param>
+                      <Node xsi:type="MyObjectBuilder_AnimationTreeNodeTrack">
+                        <PathToModel>Models\Characters\Animations\welder_first_crouch_aim_straight.mwm</PathToModel>
+                      </Node>
+                    </Child>
+                    <Child>
+                      <Param>18</Param>
+                      <Node xsi:type="MyObjectBuilder_AnimationTreeNodeTrack">
+                        <PathToModel>Models\Characters\Animations\welder_first_crouch_aim_upless.mwm</PathToModel>
+                      </Node>
+                    </Child>
+                    <Child>
+                      <Param>35</Param>
+                      <Node xsi:type="MyObjectBuilder_AnimationTreeNodeTrack">
+                        <PathToModel>Models\Characters\Animations\welder_first_crouch_aim_up.mwm</PathToModel>
+                      </Node>
+                    </Child>
+                  </Node>
+                </Child>
+              </Child>
+            </AnimationTree>
+          </Node>
+        </Nodes>
+        <Transitions>
+          <Transition From="Nothing" To="Hold" TimeInSec="0.2" Sync="Restart" Curve="Smooth">
+            <Conditions>
+              <Conjunction>
+                <Condition Lhs="syauthoringtool" Op="Equal" Rhs="1" />
+                <Condition Lhs="firstperson" Op="Equal" Rhs="1" />
+              </Conjunction>
+            </Conditions>
+          </Transition>
+          <Transition From="Hold" To="Nothing" TimeInSec="0.2" Sync="Restart" Curve="Smooth">
+            <Conditions>
+              <Conjunction>
+                <Condition Lhs="syauthoringtool" Op="Equal" Rhs="0" />
+              </Conjunction>
+              <Conjunction>
+                <Condition Lhs="firstperson" Op="Equal" Rhs="0" />
+              </Conjunction>
+            </Conditions>
+          </Transition>
+        </Transitions>
+      </StateMachine>
+      <StateMachine>
+        <Name>SYAuthoringTool_Fingers</Name>
+        <Nodes>
+          <Node>
+            <Name>Nothing</Name>
+            <AnimationTree>
+              <!-- No clip: the pose of the layers below. -->
+              <Child xsi:type="MyObjectBuilder_AnimationTreeNodeTrack" />
+            </AnimationTree>
+          </Node>
+          <Node>
+            <Name>Hold</Name>
+            <AnimationTree>
+              <Child xsi:type="MyObjectBuilder_AnimationTreeNodeTrack">
+                <PathToModel>Models\Characters\Animations\welder_first_right_hand.mwm</PathToModel>
+              </Child>
+            </AnimationTree>
+          </Node>
+        </Nodes>
+        <Transitions>
+          <Transition From="Nothing" To="Hold" TimeInSec="0.2" Sync="Restart" Curve="Smooth">
+            <Conditions>
+              <Conjunction>
+                <Condition Lhs="syauthoringtool" Op="Equal" Rhs="1" />
+                <Condition Lhs="firstperson" Op="Equal" Rhs="1" />
+              </Conjunction>
+            </Conditions>
+          </Transition>
+          <Transition From="Hold" To="Nothing" TimeInSec="0.2" Sync="Restart" Curve="Smooth">
+            <Conditions>
+              <Conjunction>
+                <Condition Lhs="syauthoringtool" Op="Equal" Rhs="0" />
+              </Conjunction>
+              <Conjunction>
+                <Condition Lhs="firstperson" Op="Equal" Rhs="0" />
+              </Conjunction>
+            </Conditions>
+          </Transition>
+        </Transitions>
+      </StateMachine>
+    </StateMachines>
+  </Definition>
+  <Definition xsi:type="AnimationControllerDefinition">
+    <Id Type="MyObjectBuilder_AnimationControllerDefinition" Subtype="Default_Astronaut_Female" />
+    <Layers>
+      <Layer>
+        <Name>SYAuthoringTool_Arm</Name>
+        <Mode>Replace</Mode>
+        <StateMachine>SYAuthoringTool_Arm</StateMachine>
+        <InitialSMNode>Nothing</InitialSMNode>
+        <BoneMask>SE_RigR_Weapon_pin SE_RigRCollarbone SE_RigRForearm1 SE_RigRForearm2 SE_RigRForearm3 SE_RigRPalm SE_RigRUpperarm SE_RigRUpVectorNode</BoneMask>
+      </Layer>
+      <Layer>
+        <Name>SYAuthoringTool_Fingers</Name>
+        <Mode>Replace</Mode>
+        <StateMachine>SYAuthoringTool_Fingers</StateMachine>
+        <InitialSMNode>Nothing</InitialSMNode>
+        <BoneMask>SE_RigR_Index_1 SE_RigR_Index_2 SE_RigR_Index_3 SE_RigR_Little_1 SE_RigR_Little_2 SE_RigR_Little_3 SE_RigR_Middle_1 SE_RigR_Middle_2 SE_RigR_Middle_3 SE_RigR_Ring_1 SE_RigR_Ring_2 SE_RigR_Ring_3 SE_RigR_Thumb_1 SE_RigR_Thumb_2 SE_RigR_Thumb_3 SE_RigRPalm</BoneMask>
+      </Layer>
+    </Layers>
+    <StateMachines>
+      <StateMachine>
+        <Name>SYAuthoringTool_Arm</Name>
+        <Nodes>
+          <Node>
+            <Name>Nothing</Name>
+            <AnimationTree>
+              <!-- No clip: the pose of the layers below. -->
+              <Child xsi:type="MyObjectBuilder_AnimationTreeNodeTrack" />
+            </AnimationTree>
+          </Node>
+          <Node>
+            <Name>Hold</Name>
+            <AnimationTree>
+              <Child xsi:type="MyObjectBuilder_AnimationTreeNodeMix1D">
+                <ParameterName>crouch</ParameterName>
+                <Child>
+                  <Param>0</Param>
+                  <Node xsi:type="MyObjectBuilder_AnimationTreeNodeMix1D">
+                    <ParameterName>lean</ParameterName>
+                    <Sensitivity>0.2</Sensitivity>
+                    <Child>
+                      <Param>-36</Param>
+                      <Node xsi:type="MyObjectBuilder_AnimationTreeNodeTrack">
+                        <PathToModel>Models\Characters\Animations\Female\welder_first_aim_down.mwm</PathToModel>
+                      </Node>
+                    </Child>
+                    <Child>
+                      <Param>0</Param>
+                      <Node xsi:type="MyObjectBuilder_AnimationTreeNodeTrack">
+                        <PathToModel>Models\Characters\Animations\Female\welder_first_aim_straight.mwm</PathToModel>
+                      </Node>
+                    </Child>
+                    <Child>
+                      <Param>35</Param>
+                      <Node xsi:type="MyObjectBuilder_AnimationTreeNodeTrack">
+                        <PathToModel>Models\Characters\Animations\Female\welder_first_aim_up.mwm</PathToModel>
+                      </Node>
+                    </Child>
+                  </Node>
+                </Child>
+                <Child>
+                  <Param>1</Param>
+                  <Node xsi:type="MyObjectBuilder_AnimationTreeNodeMix1D">
+                    <ParameterName>lean</ParameterName>
+                    <Sensitivity>0.2</Sensitivity>
+                    <Child>
+                      <Param>-36</Param>
+                      <Node xsi:type="MyObjectBuilder_AnimationTreeNodeTrack">
+                        <PathToModel>Models\Characters\Animations\Female\welder_first_crouch_aim_down.mwm</PathToModel>
+                      </Node>
+                    </Child>
+                    <Child>
+                      <Param>0</Param>
+                      <Node xsi:type="MyObjectBuilder_AnimationTreeNodeTrack">
+                        <PathToModel>Models\Characters\Animations\Female\welder_first_crouch_aim_straight.mwm</PathToModel>
+                      </Node>
+                    </Child>
+                    <Child>
+                      <Param>18</Param>
+                      <Node xsi:type="MyObjectBuilder_AnimationTreeNodeTrack">
+                        <PathToModel>Models\Characters\Animations\Female\welder_first_crouch_aim_upless.mwm</PathToModel>
+                      </Node>
+                    </Child>
+                    <Child>
+                      <Param>35</Param>
+                      <Node xsi:type="MyObjectBuilder_AnimationTreeNodeTrack">
+                        <PathToModel>Models\Characters\Animations\Female\welder_first_crouch_aim_up.mwm</PathToModel>
+                      </Node>
+                    </Child>
+                  </Node>
+                </Child>
+              </Child>
+            </AnimationTree>
+          </Node>
+        </Nodes>
+        <Transitions>
+          <Transition From="Nothing" To="Hold" TimeInSec="0.2" Sync="Restart" Curve="Smooth">
+            <Conditions>
+              <Conjunction>
+                <Condition Lhs="syauthoringtool" Op="Equal" Rhs="1" />
+                <Condition Lhs="firstperson" Op="Equal" Rhs="1" />
+              </Conjunction>
+            </Conditions>
+          </Transition>
+          <Transition From="Hold" To="Nothing" TimeInSec="0.2" Sync="Restart" Curve="Smooth">
+            <Conditions>
+              <Conjunction>
+                <Condition Lhs="syauthoringtool" Op="Equal" Rhs="0" />
+              </Conjunction>
+              <Conjunction>
+                <Condition Lhs="firstperson" Op="Equal" Rhs="0" />
+              </Conjunction>
+            </Conditions>
+          </Transition>
+        </Transitions>
+      </StateMachine>
+      <StateMachine>
+        <Name>SYAuthoringTool_Fingers</Name>
+        <Nodes>
+          <Node>
+            <Name>Nothing</Name>
+            <AnimationTree>
+              <!-- No clip: the pose of the layers below. -->
+              <Child xsi:type="MyObjectBuilder_AnimationTreeNodeTrack" />
+            </AnimationTree>
+          </Node>
+          <Node>
+            <Name>Hold</Name>
+            <AnimationTree>
+              <Child xsi:type="MyObjectBuilder_AnimationTreeNodeTrack">
+                <PathToModel>Models\Characters\Animations\Female\welder_first_right_hand.mwm</PathToModel>
+              </Child>
+            </AnimationTree>
+          </Node>
+        </Nodes>
+        <Transitions>
+          <Transition From="Nothing" To="Hold" TimeInSec="0.2" Sync="Restart" Curve="Smooth">
+            <Conditions>
+              <Conjunction>
+                <Condition Lhs="syauthoringtool" Op="Equal" Rhs="1" />
+                <Condition Lhs="firstperson" Op="Equal" Rhs="1" />
+              </Conjunction>
+            </Conditions>
+          </Transition>
+          <Transition From="Hold" To="Nothing" TimeInSec="0.2" Sync="Restart" Curve="Smooth">
+            <Conditions>
+              <Conjunction>
+                <Condition Lhs="syauthoringtool" Op="Equal" Rhs="0" />
+              </Conjunction>
+              <Conjunction>
+                <Condition Lhs="firstperson" Op="Equal" Rhs="0" />
+              </Conjunction>
+            </Conditions>
+          </Transition>
+        </Transitions>
+      </StateMachine>
+    </StateMachines>
+  </Definition>
+</Definitions>

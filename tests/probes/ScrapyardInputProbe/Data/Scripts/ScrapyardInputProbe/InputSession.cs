@@ -187,7 +187,7 @@ namespace Scrapyard.InputProbe
                 {
                     _held = held;
                     var item = held?.GetObjectBuilder() as MyObjectBuilder_HandToolBase;
-                    _meter = item != null && item.SubtypeName == "myobjectbuilder_welder";
+                    _meter = item != null && item.SubtypeName == "SYAuthoringTool";
                 }
                 var pos = input.GetMousePosition();
                 Row("input", string.Join("\t", new[] {

@@ -48,19 +48,29 @@ version wasn't noted.
 
 The definitions are in `Data/Authoring/SYAuthoringTool.sbc`.
 
-- **The subtype is `myobjectbuilder_welder`, in lower case,** for the physical item (`PhysicalGunObject`) and for the
-  tool in the hand (`HandToolBase`). `MyCharacter` sets the subtype of the hand item, in lower case, as a variable of
-  the character's animation. This name selects the movements with one hand. Another subtype loses them. Read in the
-  game's code, the poses were seen by a player.
-- **It must stay in lower case.** The toolbar removes the prefix `MyObjectBuilder_` wherever it finds it, also inside a
-  subtype, and tells case apart. Both subtypes must be the same.
-- **Two other ways were tried.** With a pose from the data alone the fingers hung loose while walking. With the
+- **The subtype is `SYAuthoringTool`** for the physical item (`PhysicalGunObject`) and for the tool in the hand
+  (`HandToolBase`). Both must be the same.
+- **The grip in first person comes from two animation layers of our own,** in `SYAuthoringToolAnimation.sbc` beside it:
+  the right arm with the game's clips for one hand, by look and crouch, and the fingers. In third person the game's own
+  movement is left as it is. The game puts them on its controllers `Default_Astronaut` and `Default_Astronaut_Female`.
+  A character of a mod with another controller holds the tool without them. The grip of the male body was seen by a
+  player. The clips of the female one were compared with the game's controller.
+  - *How they are merged* (read, `MyAnimationControllerDefinitionPostprocess`): by the names of the layers and state
+    machines. A new name is added at the end, a known one replaces the other. So ours start with `SYAuthoringTool`. The
+    paint gun of the Workshop does the same, and its layers and ours don't touch each other.
+  - *When they act:* `MyCharacter` sets an animation variable with the subtype of the hand item, in lower case, to 1
+    with the tool in the hand and to 0 without. The layers wait for `syauthoringtool` and `firstperson`.
+  - *A state without a clip* lets the layers below through.
+  - *The head isn't in the masks.* The layer `CrouchCamera` of the game lowers `HeadDummy`, and a layer that comes after
+    it would undo that.
+  - A mod may not read a controller. So the test host looks at the stop of the suite whether both have the layers.
+- **Two simpler ways were tried.** With a pose from the data alone the fingers hung loose while walking. With the
   animation alone the tool was missing in first person.
 - **The item and the hand item find each other** in both directions, with empty lists of primary and secondary actions.
   No blueprint makes it, so it can't be crafted. Seen on an offline Torch with a test item.
 - **The mod ships its own icon.** With the icon of the game's datapad the client was fine, but the dedicated server's
   installation doesn't have that texture and reported a mod error.
-- **Keep the paths** of `Data/Authoring/SYAuthoringTool.sbc`, `Models/SYMeter.mwm` and the four `Textures/SYMeter*.dds`.
+- **Keep the paths** of the two files in `Data/Authoring`, `Models/SYMeter.mwm` and the four `Textures/SYMeter*.dds`.
   The client loads an asset only once. So with a missing icon or a pale model, look at the copied textures and restart
   it.
 - The test world loads `ScrapyardTests` instead of the core. `tools/Link-Mods.ps1` links the same definitions, models,

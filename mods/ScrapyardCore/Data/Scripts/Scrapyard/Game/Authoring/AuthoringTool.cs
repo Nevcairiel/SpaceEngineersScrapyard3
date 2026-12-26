@@ -9,9 +9,9 @@ namespace Scrapyard.Game.Authoring
 {
     internal sealed class ToolInventory : IToolInventory
     {
-        // The astronaut controller looks up this exact movement parameter on equip.
-        // See SYAuthoringTool.sbc. The physical and hand subtypes must match.
-        internal const string Subtype = "myobjectbuilder_welder";
+        // The physical item and the hand item share it, see SYAuthoringTool.sbc. In lower case
+        // it is the variable that SYAuthoringToolAnimation.sbc waits for.
+        internal const string Subtype = "SYAuthoringTool";
         internal static readonly MyDefinitionId Id = new MyDefinitionId(typeof(MyObjectBuilder_PhysicalGunObject), Subtype);
         private readonly IMyPlayer _player;
         private readonly IMyCharacter _body;

@@ -39,7 +39,7 @@ python -B -m unittest discover -s $probe
 python -B "$probe/stage.py" $stage --world $world
 ```
 
-Staging copies the probe script and six unchanged meter assets. The optional
+Staging copies the probe script and seven unchanged meter assets. The optional
 world copy checks both settings files for offline Creative, copy/paste,
 autosave off and the expected local mod list. It keeps the existing local
 SY11MotionExample definitions. Check that mod contains no scripts. Compare

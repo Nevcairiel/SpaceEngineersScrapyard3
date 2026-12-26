@@ -15,7 +15,8 @@ namespace ScrapyardTestHost
     /// </summary>
     /// <remarks>
     /// The request is a file in the instance folder that Run-Tests.ps1 writes. What the stop
-    /// left is written to Torch's log in one line that starts with "stopped: ". Torch stays
+    /// left is written to Torch's log in one line that starts with "stopped: ", or what is
+    /// wrong with the tool's animation layers (<see cref="ToolLayers"/>). Torch stays
     /// up without a session; the script ends the process. A second file asks for the logs to
     /// be written out, for a session that is ended without a stop; it is deleted once they are.
     /// </remarks>
@@ -68,10 +69,12 @@ namespace ScrapyardTestHost
         private void Stop()
         {
             string left;
+            string layers = null;
             bool unloaded = false;
             MySession.OnUnloaded += () => unloaded = true;
             try
             {
+                layers = ToolLayers.Problem();
                 Torch.Stop();
                 left = AfterUnload.WhatIsLeft(unloaded);
             }
@@ -82,7 +85,7 @@ namespace ScrapyardTestHost
 
             // The game's own lines first: whoever reads the next line may end the process.
             LogManager.Flush();
-            Log.Info("ScrapyardTestHost: stopped: " + (left ?? "clean"));
+            Log.Info("ScrapyardTestHost: stopped: " + (left ?? layers ?? "clean"));
             LogManager.Flush();
         }
     }

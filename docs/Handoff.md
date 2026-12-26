@@ -66,11 +66,9 @@ Hendrik has approved none of these yet. The design is made for the first four.
 
 ## Before a public release
 
-- **The subtype of the tool.** Its `PhysicalGunObject` and `HandToolBase` share the subtype `myobjectbuilder_welder`.
-  Check whether it collides with another mod's definitions, and whether another mod's tool is taken for ours or hidden.
-  Look into a subtype of our own that keeps the grip in one hand, the movement and the view in first person, without an
-  override of the animation controller that conflicts with others. It has to cover tools in saved inventories and
-  toolbars, who sees the tool, and both load orders of the mods. No rename is planned yet.
+- **[The tool without admin rights](notes/testing.md#the-tool-without-admin-rights).** The check is due, as the tool has
+  a new subtype. Load a save with a tool of the old subtype in the same session. By the game's code it vanishes from
+  inventories and toolbars.
 - **The schema on the web.** Whether `Scrapyard.xsd` is hosted somewhere, so that content mods need no copy, is decided
   with the publishing. Hendrik wants nothing done about it until then.
 - **The Workshop.** The release needs items of its own, separate from the test items, and Hendrik's approval for each

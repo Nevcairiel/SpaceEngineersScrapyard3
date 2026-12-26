@@ -11,7 +11,8 @@ MOD = "SY11InputProbe"
 WORLD = "SY11 Input Local"
 BASE = "SY11 Motion Local"
 SCRIPT = "Data/Scripts/ScrapyardInputProbe/InputSession.cs"
-ASSETS = ("Data/Authoring/SYAuthoringTool.sbc", "Models/SYMeter.mwm",
+ASSETS = ("Data/Authoring/SYAuthoringTool.sbc", "Data/Authoring/SYAuthoringToolAnimation.sbc",
+          "Models/SYMeter.mwm",
           "Textures/SYMeter.dds", "Textures/SYMeter_add.dds",
           "Textures/SYMeter_cm.dds", "Textures/SYMeter_ng.dds")
 
@@ -45,7 +46,7 @@ def clone(source, target):
         data = path.read_bytes()
         config(data, BASE, "SY11MotionCore")
         if file == "Sandbox.sbc":
-            require(b'myobjectbuilder_welder' in data, "Missing meter slot")
+            require(b'SYAuthoringTool' in data, "Missing meter slot")
         data = data.replace(b"<SessionName>SY11 Motion Local</SessionName>",
                             b"<SessionName>SY11 Input Local</SessionName>")
         data = data.replace(b'FriendlyName="SY11MotionCore"', b'FriendlyName="SY11InputProbe"')
