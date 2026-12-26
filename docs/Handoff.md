@@ -15,7 +15,7 @@ on purpose* of its topic. The rules are in [CLAUDE.md](../CLAUDE.md), how to run
 The engine is complete for a first release, and the old Scrapyard is converted to it in SY-Content. Run `git status -sb`
 and `git log -6 --oneline` on `master`, here and in SY-Content.
 
-**What comes next: [the wiki](#the-wiki)** for admins and authors. It has no plan yet.
+**What comes next: [the wiki](#the-wiki)** for admins and authors, by its [plan](plans/Phase-13-Wiki.md).
 
 **The builds on the Workshop are old.** The Unlisted test item of the core has `979c636`, and no later code was
 uploaded. Since then a player can notice that 96 places are tried for a cluster, that trees are cleared, that a line by
@@ -43,14 +43,7 @@ A wiki on GitHub for admins and authors, on when and where clusters appear, how 
 commands, the settings, and how content is written. It is done when it is published, when every element and attribute of
 the schema and every command has an entry, and when its examples load without errors.
 
-- **It gets its text from the two guides,** which are then no longer kept here, so that nothing stands twice.
-  [Design.md](Design.md) and the notes link to the guides for everything that an author, an admin or a player sees. So
-  these links have to lead to the wiki.
-- **To decide in its plan:** a GitHub wiki is a git repository of its own (`<project>.wiki.git`). Its pages can be
-  written there directly. Or they stay in this repository, are reviewed with the code, and a script or a GitHub Action
-  publishes them.
-- A unit test can hold the pages to the code: every name in `KnownNames` has an entry, and every XML example loads.
-- `tools/Check-Links.py` checks every link and heading in both repositories.
+Hendrik approved the [plan](plans/Phase-13-Wiki.md) and wants to refine the pages once they can be seen.
 
 ## Later features
 
