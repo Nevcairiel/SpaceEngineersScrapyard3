@@ -58,7 +58,7 @@ Hendrik has approved none of these yet. The design is made for the first four.
 
 - **[Datapad leads and deferred sites](Design.md#15-planned-datapad-leads-and-deferred-sites)** and **[starter
   help](Design.md#16-planned-starter-help).**
-- **[Water, dug ground and the rest that isn't built](Design.md#12-not-built).**
+- **[Water and the rest that isn't built](Design.md#12-not-built).**
 - **A [public API](Design.md#13-extension-points) for other mods.**
 - **Processing rules that switch a block off or disarm it,** instead of removing it. Hendrik may want them later.
 - **The pivot and the axes of a piece in the outline of the tool.** Today an author has to measure a second build to see

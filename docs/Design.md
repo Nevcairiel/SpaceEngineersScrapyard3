@@ -1172,8 +1172,6 @@ appears over a few ticks. At 2.5 km or more nobody sees that. The engine doesn't
     `Spawning/SpawnConditions.cs`). `CanSpawnUnderwater` and `MustSpawnUnderwater` there are for ships and creatures.
     The API of the water mod is reached by mod message 50271. MES has a copy of its client (`API/WaterApi.cs`) with
     `HasWater`, `IsUnderwater`, `GetDepth`, `GetClosestSurfacePoint` and `SphereIntersectsWater`.
-- **A check for ground that players dug.** The game can be asked for the material and the filled share of a box of
-  ground.
 - **Loading the ground under a building that spawns alone,** and clearing a tree on a client that already has the ground
   ([§6.1](#61-creating-grids)).
 - **Loading content anew within a session.** It would have to account for running jobs, queued loot, live clusters and
