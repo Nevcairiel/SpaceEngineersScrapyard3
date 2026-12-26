@@ -162,7 +162,7 @@ namespace Scrapyard.UnitTests.Commands
         [Fact]
         public void AnUnknownWord()
         {
-            Assert.Contains("'spawn'", Error("/sy spawn Farm"));
+            Assert.Contains("'place'", Error("/sy place Farm"));
             Assert.Contains("'there'", Error("/sy theme Farm there"));
             Assert.Contains("'now'", Error("/sy help now"));
         }
@@ -213,7 +213,8 @@ namespace Scrapyard.UnitTests.Commands
             var catalogue = CommandCatalogue.Default;
             Assert.Contains("/sy [help]", catalogue.HelpTopic);
             string[] lines = catalogue.HelpLines().ToArray();
-            Assert.Equal(32, lines.Length);
+            Assert.Equal(33, lines.Length);
+            Assert.Contains("/sy spawn", lines);
             Assert.Contains("/sy loot inspect (clipboard)", lines);
             Assert.Contains("/sy loot preview [rules]", lines);
             Assert.Contains("/sy loot overlaps [rules]", lines);
@@ -239,7 +240,7 @@ namespace Scrapyard.UnitTests.Commands
             int authors = System.Array.IndexOf(lines, "For authors of content:"), end = System.Array.IndexOf(lines, "How to write it:");
             Assert.InRange(authors, 1, end - 1);
             string Name(string line) => line.Split(' ')[1];
-            Assert.Equal(new[] { "theme", "structure", "repeat", "clusters", "director", "settings", "diagnostics", "content", "errors", "debug" },
+            Assert.Equal(new[] { "spawn", "theme", "structure", "repeat", "clusters", "director", "settings", "diagnostics", "content", "errors", "debug" },
                 lines.Take(authors).Select(Name).Distinct());
             Assert.Equal(new[] { "show", "tool", "measure", "ground", "loot" }, lines.Skip(authors + 1).Take(end - authors - 1).Select(Name).Distinct());
         }
@@ -367,7 +368,27 @@ namespace Scrapyard.UnitTests.Commands
         [Fact]
         public void AnUnknownWordNamesEveryCommand()
         {
-            Assert.Equal("'spawn' is not understood: theme, structure, clusters, repeat, director, settings, diagnostics, content, errors, show, debug, measure, tool, ground, loot or help. /sy help", Error("/sy spawn Farm"));
+            Assert.Equal("'place' is not understood: spawn, theme, structure, clusters, repeat, director, settings, diagnostics, content, errors, show, debug, measure, tool, ground, loot or help. /sy help", Error("/sy place Farm"));
+        }
+
+        [Theory]
+        [InlineData("/sy spawn")]
+        [InlineData("  /SY   Spawn  ")]
+        public void SpawnAlone(string text)
+        {
+            AdminCommand command = Parsed(text);
+
+            Assert.Equal(CommandKind.Spawn, command.Kind);
+            Assert.False(command.Copy);
+        }
+
+        [Theory]
+        [InlineData("/sy spawn Farm", "Farm")]
+        [InlineData("/sy spawn here", "here")]
+        [InlineData("/sy spawn \"\"", "")]
+        public void SpawnWithAnythingBehindIt(string text, string word)
+        {
+            Assert.Equal("'" + word + "' is invalid. Use /sy spawn. /sy help", Error(text));
         }
 
         [Theory]
@@ -444,7 +465,8 @@ namespace Scrapyard.UnitTests.Commands
         // repeated as its first 40 units and an ellipsis.
         [Theory]
         [InlineData("/sy help {0}", "'{0}' after help is not understood")]
-        [InlineData("/sy {0}", "'{0}' is not understood: theme, structure, clusters, repeat, director, settings, diagnostics, content, errors, show, debug, measure, tool, ground, loot or help")]
+        [InlineData("/sy {0}", "'{0}' is not understood: spawn, theme, structure, clusters, repeat, director, settings, diagnostics, content, errors, show, debug, measure, tool, ground, loot or help")]
+        [InlineData("/sy spawn {0}", "'{0}' is invalid. Use /sy spawn")]
         [InlineData("/sy theme Farm {0}", "'{0}' is not understood: seed <number>, at <x> <y> <z>, at <GPS entry> or here")]
         [InlineData("/sy structure Truck seed 5 {0}", "'{0}' is not understood: seed <number>, at <x> <y> <z>, at <GPS entry> or here")]
         [InlineData("/sy theme Farm seed {0}", "seed needs a whole number after it, from -2147483648 to 2147483647, not '{0}'")]

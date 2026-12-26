@@ -37,7 +37,7 @@ namespace Scrapyard.UnitTests.Commands
         {
             Assert.Empty(Catalogue.Problems());
             Assert.Equal(Enum.GetValues(typeof(CommandKind)).Cast<CommandKind>(), Catalogue.All.Select(d => d.Kind).OrderBy(k => k));
-            Assert.Equal("theme, structure, clusters, repeat, director, settings, diagnostics, content, errors, show, debug, measure, tool, ground, loot or help", Catalogue.Names());
+            Assert.Equal("spawn, theme, structure, clusters, repeat, director, settings, diagnostics, content, errors, show, debug, measure, tool, ground, loot or help", Catalogue.Names());
             Assert.Equal(CommandKind.Help, Catalogue.Find(null).Kind);
             Assert.Equal("Commands (/sy [help])", Catalogue.HelpTopic);
             Assert.Null(Catalogue.Find(""));
@@ -154,6 +154,7 @@ namespace Scrapyard.UnitTests.Commands
                 { "/sy clusters", new AdminCommand { Kind = CommandKind.Clusters } },
                 { "/sy clusters within 2500.5", new AdminCommand { Kind = CommandKind.Clusters, Within = 2500.5 } },
                 { "/sy director", new AdminCommand { Kind = CommandKind.Director } },
+                { "/sy spawn", new AdminCommand { Kind = CommandKind.Spawn } },
                 { "/sy director on", new AdminCommand { Kind = CommandKind.Director, Switch = true } },
                 { "/sy director off", new AdminCommand { Kind = CommandKind.Director, Switch = false } },
             };
@@ -293,6 +294,7 @@ namespace Scrapyard.UnitTests.Commands
                 { "/sy", new AdminCommand { Kind = CommandKind.Help } },
                 { "/sy help", new AdminCommand { Kind = CommandKind.Help } },
                 { "/sy director", new AdminCommand { Kind = CommandKind.Director } },
+                { "/sy spawn", new AdminCommand { Kind = CommandKind.Spawn } },
                 { "/sy director on", new AdminCommand { Kind = CommandKind.Director, Switch = true } },
                 { "/sy director off", new AdminCommand { Kind = CommandKind.Director, Switch = false } },
                 { "/sy clusters", new AdminCommand { Kind = CommandKind.Clusters } },
@@ -412,7 +414,7 @@ namespace Scrapyard.UnitTests.Commands
 
         private static CommandDefinition Switch(string name, string enable)
         {
-            return new CommandDefinition(CommandKind.Director, name, 5, "Test switch", "Test only",
+            return new CommandDefinition(CommandKind.Director, name, 6, "Test switch", "Test only",
                 new[] { new CommandGroup("state", "Show status",
                     new CommandArgument(CommandField.On, enable, null, "Enable", null, CommandValue.Flag),
                     new CommandArgument(CommandField.Off, "off", null, "Disable", null, CommandValue.Flag)) },

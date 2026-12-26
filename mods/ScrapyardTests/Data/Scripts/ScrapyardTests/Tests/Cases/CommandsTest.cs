@@ -38,6 +38,8 @@ namespace Scrapyard.Tests.Cases
     /// it brought and a repeat of it brings the same at another place, given as numbers or
     /// as a GPS entry, and a command that can't be run, among them one with here from the
     /// server, which has no place, gives one line that says why and brings no grid. The
+    /// request for a cluster around a random player brings one without a word, with the
+    /// director off, and says only what is in its way. The
     /// command server works over a table, a tracker and a runner of the case's own, so that
     /// what the list counts is the case's alone. /sy director tells of the session's director
     /// through the session's server, and of a director of the case's own, never updated, which
@@ -96,9 +98,10 @@ namespace Scrapyard.Tests.Cases
         private ClusterTracker _tracker;
         private SpawnRunner _runner;
 
-        // A director of the case's own over its table and runner, with its world. Never
-        // updated: it plans nothing.
+        // A director of the case's own over its table and runner, with its world. Not updated,
+        // so that it plans nothing, but for the part of /sy spawn, which sets _driven.
         private Director _director;
+        private bool _driven;
         private GameDirectorWorld _world;
 
         public string Name
@@ -111,11 +114,11 @@ namespace Scrapyard.Tests.Cases
         // its repeat at a GPS entry at up to MostSites sites each, the repeat at the truck's
         // own site, and the truck that can't stand); every one that is refused waits
         // QuietTicks (fourteen refusals, four who are no admin, five repeats; the answers too
-        // long for the wire come at once); each sweep 5 ticks (five), and the setup and the
+        // long for the wire come at once); /sy spawn waits up to MostTicks once; each sweep 5 ticks (five), and the setup and the
         // steps in between a few ticks more.
         public int TimeoutTicks
         {
-            get { return (4 + 3 * MostSites + 2) * (MostTicks + 1) + 23 * QuietTicks + 5 * 5 + 100; }
+            get { return (4 + 3 * MostSites + 2 + 1) * (MostTicks + 1) + 23 * QuietTicks + 5 * 5 + 100; }
         }
 
         public GameTestStatus Update(GameTestContext context)
@@ -129,6 +132,8 @@ namespace Scrapyard.Tests.Cases
                 if (_run == null)
                     _run = Run().GetEnumerator();
                 bool more = _run.MoveNext();
+                if (_driven && _director != null)
+                    _director.Update(500);
                 if (_runner != null)
                     _runner.Update();
                 if (more && _run.Current == null)
@@ -336,39 +341,40 @@ namespace Scrapyard.Tests.Cases
             var catalogue = CommandCatalogue.Default;
             string help = catalogue.HelpTopic + "\n" + string.Join("\n", catalogue.HelpLines());
             string[] helpRows = help.Split('\n');
-            if (helpRows.Length != 33 || helpRows[0] != "Commands (/sy [help])"
-                || helpRows[1] != "/sy theme <id> [seed <n>] [here | at <place>]"
-                || helpRows[2] != "/sy structure <id> [seed <n>] [here | at <place>]"
-                || helpRows[3] != "/sy repeat <cluster id> [here | at <place>]"
-                || helpRows[4] != "/sy clusters [within <metres>] (default 10000 m)"
-                || helpRows[5] != "/sy director [on | off] (until restart)"
-                || helpRows[6] != "/sy settings [group] (clipboard)"
-                || helpRows[7] != "/sy settings <key> [value]"
-                || helpRows[8] != "/sy settings reset <key>"
-                || helpRows[9] != "/sy diagnostics (clipboard, or /sy diag)"
-                || helpRows[10] != "/sy content (clipboard)"
-                || helpRows[11] != "/sy errors (clipboard)"
-                || helpRows[12] != "/sy debug (on | off) (more detail in the log, saved)"
-                || helpRows[13] != "For authors of content:"
-                || helpRows[14] != "/sy show (theme | structure | pool) <id> (clipboard)"
-                || helpRows[15] != "/sy show slot theme <id> (anchor | <number>) (clipboard)"
-                || helpRows[16] != "/sy show slot structure <id> <number> (clipboard)"
-                || helpRows[17] != "/sy tool (then G > Character Tools. Reload changes the tool, and the screen shows its buttons)"
-                || helpRows[18] != "/sy measure parent [as <structure>]"
-                || helpRows[19] != "/sy measure [ground | fixed] [as <structure>] (clipboard, if it gives a pin)"
-                || helpRows[20] != "/sy measure clear"
-                || helpRows[21] != "/sy ground [metres]"
-                || helpRows[22] != "/sy ground copy (clipboard)"
-                || helpRows[23] != "/sy ground clear"
-                || helpRows[24] != "/sy loot inspect (clipboard)"
-                || helpRows[25] != "/sy loot preview [rules]"
-                || helpRows[26] != "/sy loot overlaps [rules]"
-                || helpRows[27] != "/sy loot clear"
-                || helpRows[28] != "How to write it:"
-                || helpRows[29] != "<id> is in the list of /sy content. Write Mod/Id if two mods have the same one."
-                || helpRows[30] != "Put it in \"quotes\" if it has a space or is a word such as here, seed or at."
-                || helpRows[31] != "<place> is x y z, or a GPS that you copied in the game."
-                || helpRows[32] != "Without a place: ahead of you, like here. /sy repeat uses the old place, even if the cluster still stands there.")
+            if (helpRows.Length != 34 || helpRows[0] != "Commands (/sy [help])"
+                || helpRows[1] != "/sy spawn"
+                || helpRows[2] != "/sy theme <id> [seed <n>] [here | at <place>]"
+                || helpRows[3] != "/sy structure <id> [seed <n>] [here | at <place>]"
+                || helpRows[4] != "/sy repeat <cluster id> [here | at <place>]"
+                || helpRows[5] != "/sy clusters [within <metres>] (default 10000 m)"
+                || helpRows[6] != "/sy director [on | off] (until restart)"
+                || helpRows[7] != "/sy settings [group] (clipboard)"
+                || helpRows[8] != "/sy settings <key> [value]"
+                || helpRows[9] != "/sy settings reset <key>"
+                || helpRows[10] != "/sy diagnostics (clipboard, or /sy diag)"
+                || helpRows[11] != "/sy content (clipboard)"
+                || helpRows[12] != "/sy errors (clipboard)"
+                || helpRows[13] != "/sy debug (on | off) (more detail in the log, saved)"
+                || helpRows[14] != "For authors of content:"
+                || helpRows[15] != "/sy show (theme | structure | pool) <id> (clipboard)"
+                || helpRows[16] != "/sy show slot theme <id> (anchor | <number>) (clipboard)"
+                || helpRows[17] != "/sy show slot structure <id> <number> (clipboard)"
+                || helpRows[18] != "/sy tool (then G > Character Tools. Reload changes the tool, and the screen shows its buttons)"
+                || helpRows[19] != "/sy measure parent [as <structure>]"
+                || helpRows[20] != "/sy measure [ground | fixed] [as <structure>] (clipboard, if it gives a pin)"
+                || helpRows[21] != "/sy measure clear"
+                || helpRows[22] != "/sy ground [metres]"
+                || helpRows[23] != "/sy ground copy (clipboard)"
+                || helpRows[24] != "/sy ground clear"
+                || helpRows[25] != "/sy loot inspect (clipboard)"
+                || helpRows[26] != "/sy loot preview [rules]"
+                || helpRows[27] != "/sy loot overlaps [rules]"
+                || helpRows[28] != "/sy loot clear"
+                || helpRows[29] != "How to write it:"
+                || helpRows[30] != "<id> is in the list of /sy content. Write Mod/Id if two mods have the same one."
+                || helpRows[31] != "Put it in \"quotes\" if it has a space or is a word such as here, seed or at."
+                || helpRows[32] != "<place> is x y z, or a GPS that you copied in the game."
+                || helpRows[33] != "Without a place: ahead of you, like here. /sy repeat uses the old place, even if the cluster still stands there.")
             {
                 yield return "unexpected command reference: " + help;
                 yield break;
@@ -920,7 +926,91 @@ namespace Scrapyard.Tests.Cases
             guarded.Receive(Encoding.UTF8.GetBytes("/sy help"), 7, ticketed);
             guarded.Receive(null, 7, ticketed);
             if (_replies.Count != 0)
+            {
                 yield return "data that is no message gave " + Replies();
+                yield break;
+            }
+
+            foreach (string step in SpawnAround())
+                yield return step;
+        }
+
+        // /sy spawn with a director of the case's own that is off, on a table of its own and far
+        // from the other cases' places. The seed is fixed and the job may look at 200 places, so
+        // that every run finds the same site.
+        private IEnumerable<string> SpawnAround()
+        {
+            CommandServer without = Own();
+            _replies.Clear();
+            without.Run("/sy spawn", 0, _replies.Add);
+            if (_replies.Count != 1 || _replies[0] != "ERROR  " + CommandServer.NoDirector)
+            {
+                yield return "'/sy spawn' without a director gave " + Replies();
+                yield break;
+            }
+
+            var settings = new DirectorSettings { MaxCandidatesPerJob = 200 };
+            var counting = new CountingWorld();
+            Director director = OwnDirector(counting, settings);
+            director.Enabled = false;
+            var server = new CommandServer(ScrapyardSession.Content, new GameFactions(), _runner, _tracker, id => true, director, counting);
+            server.Seeds = new Random(7001);
+            _driven = true;
+
+            // A player who is dead gets none.
+            Vector3D centre = _planet.PositionComp.GetPosition();
+            Vector3D place = centre + Vector3D.Normalize(new Vector3D(0.52, 0.61, -0.44)) * _planet.AverageRadius;
+            counting.Extra.Add(new PlayerState { Id = 990000004, Name = "Probe" });
+            _replies.Clear();
+            server.Run("/sy spawn", 0, _replies.Add);
+            if (_replies.Count != 1 || _replies[0] != "ERROR  no player is alive on a planet and outside a safe zone" || director.Jobs.Count != 0)
+            {
+                yield return "'/sy spawn' with nobody alive gave " + Replies();
+                yield break;
+            }
+
+            counting.Extra[0] = new PlayerState { Id = 990000004, Name = "Probe", Alive = true, Position = place, Planet = _planet.EntityId };
+            _replies.Clear();
+            server.Run("/sy spawn", 0, _replies.Add);
+            if (_replies.Count != 0 || director.Jobs.Count != 1)
+            {
+                yield return "'/sy spawn' gave " + Replies() + " and " + director.Jobs.Count + " jobs; expected no answer and one job";
+                yield break;
+            }
+
+            PlacementJob job = director.Jobs[0];
+            server.Run("/sy spawn", 0, _replies.Add);
+            if (_replies.Count != 1 || _replies[0] != "ERROR  a cluster is still being placed. Try again when it stands" || director.Jobs.Count != 1)
+            {
+                yield return "a second '/sy spawn' gave " + Replies() + " and " + director.Jobs.Count + " jobs; expected the one that runs";
+                yield break;
+            }
+
+            _replies.Clear();
+            for (int i = 0; i < MostTicks && director.Jobs.Count > 0; i++)
+                yield return null;
+            for (int i = 0; i < QuietTicks; i++)
+                yield return null;
+
+            MyLog.Default.WriteLineAndConsole(LogPrefix + "/sy spawn: the job is " + job.State + (job.Failure == null ? "" : " (" + job.Failure + ")") + ", theme " + (job.Theme == null ? "none" : job.Theme.Key)
+                + ", " + job.Candidates + " candidates, answers " + Replies());
+            ClusterRecord record = _table.Live.Count == 1 ? _table.Live[0] : null;
+            if (job.State != PlacementState.Spawned || record == null || _replies.Count != 0 || director.Enabled || director.JobsStarted != 1)
+            {
+                yield return "'/sy spawn' ended " + job.State + (job.Failure == null ? "" : ": " + job.Failure) + ", with " + _table.Live.Count + " live records, " + director.JobsStarted + " jobs and the answers " + Replies()
+                    + "; expected one cluster without a word";
+                yield break;
+            }
+
+            double distance = Travel.AlongSurface(place, record.Centre, centre, _planet.AverageRadius);
+            if (distance < settings.MinSpawnDistance || distance > settings.MaxSpawnDistance || Mine().Count == 0)
+            {
+                yield return "the cluster of '/sy spawn' is " + distance.ToString("0", Invariant) + " m from the player with " + Mine().Count + " grids in the world";
+                yield break;
+            }
+
+            _driven = false;
+            UnloadDirector();
         }
 
         // The three forms of /sy director on the case's server with a director of its own, each

@@ -43,7 +43,7 @@ namespace Scrapyard.Game.Commands
         private const string PlaceForms = "at <x> <y> <z> or at <GPS entry>";
 
         /// <summary>What /sy director gets in a session without a director.</summary>
-        public const string NoDirector = "the director is not running in this session";
+        public const string NoDirector = Director.NotRunning;
 
         private const string HereHasNone = "here has no place for you: give at <x> <y> <z> or at <GPS entry>, or no place for the cluster's own site";
 
@@ -60,14 +60,13 @@ namespace Scrapyard.Game.Commands
         private readonly IDirectorWorld _world;
         private readonly Func<long, bool> _lootDue;
         private readonly SettingsService _settings;
-        private readonly Random _seeds = new Random();
 
         // Who was told once that they are no admin: neither the log nor the network is filled by asking again.
         private readonly HashSet<ulong> _refused = new HashSet<ulong>();
 
         /// <param name="tracker">Whose table /sy clusters lists and /sy repeat looks in: the one that hears of what <paramref name="spawns"/> spawns.</param>
         /// <param name="isAdmin">Whether the user with this Steam id may give commands.</param>
-        /// <param name="director">What /sy director tells of and switches; its clock is the tracker's table. Null: the session has none.</param>
+        /// <param name="director">What /sy director tells of and switches, and what /sy spawn asks for a cluster; its clock is the tracker's table. Null: the session has none.</param>
         /// <param name="world">The director's players and planets, for its status. Null: none are known.</param>
         /// <param name="lootDue">Whether a cluster's loot is still due, for /sy clusters. Null: the list says nothing of loot.</param>
         public CommandServer(ContentRegistry content, IFactions factions, SpawnRunner spawns, ClusterTracker tracker, Func<ulong, bool> isAdmin,
@@ -85,6 +84,9 @@ namespace Scrapyard.Game.Commands
         }
 
         internal Action<ulong> AccessLost;
+
+        // Draws the seeds of what is spawned, and the player of /sy spawn. A test gives one of its own.
+        internal Random Seeds = new Random();
         internal Func<ulong, IToolInventory> Inventory = id => new ToolInventory(ScrapyardSession.LivePlayer(id));
 
         internal bool FirstRefusal(ulong sender)
@@ -178,6 +180,8 @@ namespace Scrapyard.Game.Commands
                     error = Repeat(command, sender, reply);
                 else if (command.Kind == CommandKind.Director)
                     error = DirectorCommand(command, sender, reply);
+                else if (command.Kind == CommandKind.Spawn)
+                    error = _director == null ? NoDirector : _director.Request(Seeds, job => Requested(job, reply));
                 else if (command.Kind == CommandKind.Theme || command.Kind == CommandKind.Structure)
                     error = Spawn(command, sender, reply);
                 else error = "Unsupported command.";
@@ -339,7 +343,7 @@ namespace Scrapyard.Game.Commands
                     + ". Clusters stand on planets";
             }
 
-            int seed = command.Seed ?? _seeds.Next();
+            int seed = command.Seed ?? Seeds.Next();
             var terrain = new PlanetTerrain(planet);
             RolledCluster rolled = theme != null
                 ? ClusterRoll.Roll(_content, theme, terrain.Info, seed)
@@ -381,6 +385,19 @@ namespace Scrapyard.Game.Commands
             {
                 Write("Scrapyard: error: a command's reply failed: " + e);
             }
+        }
+
+        // The end of a job of /sy spawn: only a failure is worth a word. A cluster that stands says
+        // nothing, also one that lost some of its grids, which are in the log. Whatever goes
+        // wrong here is caught by the director, which goes on.
+        private static void Requested(PlacementJob job, Action<string> reply)
+        {
+            if (job.State == PlacementState.Spawned)
+                return;
+
+            ReplySeverity severity;
+            var rows = SpawnReply.Lines(null, null, job.ReportFailure, out severity);
+            CommandWire.SendLines(rows, "Spawn", reply, severity: severity);
         }
 
         // Where the one who typed is and which way they face: what they control (their

@@ -496,7 +496,8 @@ alive.
    below the player. So one who flies high is counted where they would be on foot. If the limit is reached, the attempt
    has failed. This is found before the roll, so the roll is still to come at the next one. What counts is below.
 6. **A free slot.** With `MaxSpawnsInFlight` jobs in flight the player waits. A job is in flight from the evaluation
-   that makes it until its spawn has ended. Loot doesn't count, and neither do jobs of commands, as they are rare.
+   that makes it until its spawn has ended. Loot doesn't count, and neither do the jobs of `/sy theme`, `/sy structure`
+   and `/sy repeat`, as they are rare.
 7. **The chance roll,** once for each distance travelled and not once per evaluation. It keeps clusters from appearing
    like clockwork. The first attempt of a session and an attempt that is already open skip it.
 8. **A placement job** is made for this place and direction, with a seed of its own.
@@ -547,6 +548,17 @@ dying and coming back far away, is no way travelled.
 **Switched off,** the director applies the landings that are due, cancels each job that hasn't begun to spawn with its
 attempt left open, and lets a job that spawns finish. Every wait for a slot ends. Travel points and pauses stay.
 Switched on again, it evaluates nobody at once.
+
+**A cluster that was asked for.** `/sy spawn` is for tests and for filling a new world (`Director.Request`). It draws one
+of the players who are eligible and whose area has room, and makes a job for them.
+
+- It skips the distance travelled, the chance, both pauses and the switch. The rest is the director's own: theme, site,
+  checks, the limit of the area, and the one slot. So a request is refused while any job is in flight.
+- A landing has an outcome like any other: the attempt is used, the travel point moves and the cooldown begins. A
+  failure costs the player nothing, as they didn't ask for it: no `RetryDelayTicks`, and an open attempt stays open.
+- The draws come from a random of the commands, so the director's own rolls stay as they would have been.
+- It answers only when no cluster came (Hendrik's decision). Grids that are missing from one that stands are in the world
+  log while debug is on, as for any cluster of the director.
 
 **Errors.** What throws in the evaluation of one player or in one job is logged, and the rest goes on. A line of the
 same kind is written again only after 3600 ticks and says how many were held back.
@@ -1014,11 +1026,11 @@ How an admin uses all this is in the [wiki](../wiki/Home.md). Here are the decis
   answer.
 - **A failure starts with `ERROR` and a caution with `WARNING`.** A notice on the screen points to the chat for about
   three seconds, and the latest replaces the one before.
-- **The first answer to a spawn has everything that repeats it:** the full id, the seed and the site with all digits.
-  `/sy repeat` takes the same from the record of a live cluster. The loot is rolled anew ([§5.2](#52-choosing-a-site)).
-  An ended cluster has no seed any more and can't be repeated by its id.
-- A spawn by command has no theme's rules around it: no distance to players, no limit of the area, no chance. It counts
-  in the area like any other cluster.
+- **The first answer to a spawn at a place has everything that repeats it:** the full id, the seed and the site with all
+  digits. `/sy repeat` takes the same from the record of a live cluster. The loot is rolled anew
+  ([§5.2](#52-choosing-a-site)). An ended cluster has no seed any more and can't be repeated by its id.
+- A spawn at a place has no theme's rules around it: no distance to players, no limit of the area, no chance. It counts
+  in the area like any other cluster. `/sy spawn` goes through the director instead ([§5.1](#51-director-loop)).
 - The distance to a cluster comes with one of eight directions. The game names neither pole north. The engine follows
   the mod HUD Compass, which players use: north is towards the pole at −Y.
 
@@ -1094,7 +1106,7 @@ storage, for this load and the one before.
 | --- | --- |
 | Director run | every 60 ticks, at most 4 players |
 | Work on sites and plans | 500 samples per tick, one budget for the director's jobs and the plans of commands. The director comes first |
-| Placement jobs in flight | 1 on the whole server. Those of commands aren't counted |
+| Placement jobs in flight | 1 on the whole server, `/sy spawn` included. Those of the other commands aren't counted |
 | Creating grids | 1000 blocks started per tick over all jobs, the grids of a piece always together |
 | Queries for grids | one sphere per candidate, and one more with the plan |
 | Clusters | a limit per area and no global one |

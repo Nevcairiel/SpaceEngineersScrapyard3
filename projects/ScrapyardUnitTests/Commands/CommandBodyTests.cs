@@ -42,6 +42,7 @@ namespace Scrapyard.UnitTests.Commands
         public void CurrentHelpFitsOnePrivateMessage(string culture)
         {
             const string expected = "Commands (/sy [help])\n"
+                + "/sy spawn\n"
                 + "/sy theme <id> [seed <n>] [here | at <place>]\n"
                 + "/sy structure <id> [seed <n>] [here | at <place>]\n"
                 + "/sy repeat <cluster id> [here | at <place>]\n"

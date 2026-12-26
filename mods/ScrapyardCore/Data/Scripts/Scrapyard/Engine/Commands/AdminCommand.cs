@@ -225,6 +225,10 @@ namespace Scrapyard.Engine.Commands
                     if (words.Count > 1)
                         error = "'" + Echo(words[1].Text) + "' after " + definition.Name + " is not understood";
                     return command;
+                case CommandKind.Spawn:
+                    if (words.Count > 1)
+                        error = "'" + Echo(words[1].Text) + "' is invalid. Use " + definition.FirstSyntax;
+                    return command;
                 case CommandKind.Tool:
                 case CommandKind.Content:
                 case CommandKind.Diagnostics:

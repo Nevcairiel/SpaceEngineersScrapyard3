@@ -192,28 +192,31 @@ namespace Scrapyard.Engine.Commands
             var ahead = new CommandGroup("placement", "ahead of you, the same as here", here, at);
             var spawn = new[] { id, seed, ahead };
 
-            yield return new CommandDefinition(CommandKind.Theme, "theme", 1, "Places a whole cluster from a theme.",
+            yield return new CommandDefinition(CommandKind.Spawn, "spawn", 1, "Places a cluster around a random player, as the director would.",
+                "Travel, the chance and the pauses don't count, and it works while the director is off. It answers only if something goes wrong.",
+                new CommandGroup[0], new[] { "/sy spawn" });
+            yield return new CommandDefinition(CommandKind.Theme, "theme", 2, "Places a whole cluster from a theme.",
                 "The answer has everything that is needed to place the same cluster again.", spawn,
                 new[] { "/sy theme Farm", "/sy theme ScrapyardExample/Farm seed +110 here",
                     "/sy theme Farm at 1.5 -2 3e3 seed -7", "/sy theme Farm at GPS:My Base:1:2:3:" }, anyOptionOrder: true);
-            yield return new CommandDefinition(CommandKind.Structure, "structure", 2, "Places a single structure with everything in its slots.",
+            yield return new CommandDefinition(CommandKind.Structure, "structure", 3, "Places a single structure with everything in its slots.",
                 "It belongs to the faction that Defaults of its mod names.", spawn,
                 new[] { "/sy structure \"(NPC-SY) Hangar #01\"", "/sy structure Shed here seed 5",
                     "/sy structure Shed at 1 2 3", "/sy structure Shed seed 0 at GPS:Site:1:2:3:" }, anyOptionOrder: true);
 
             string range = ClusterList.DefaultWithin.ToString(CultureInfo.InvariantCulture) + " m";
-            yield return new CommandDefinition(CommandKind.Clusters, "clusters", 4, "Lists the clusters around you, the nearest first and at most ten.",
+            yield return new CommandDefinition(CommandKind.Clusters, "clusters", 5, "Lists the clusters around you, the nearest first and at most ten.",
                 "The first line counts all in this distance. While you have no place in the world, for example while you are dead, it lists the oldest without distances.",
                 new[] { new CommandGroup("range", range, new CommandArgument(CommandField.Within, "within", "metres",
                     "How far to look. More than 0.", "m", CommandValue.Double)) },
                 new[] { "/sy clusters", "/sy clusters within 2500.5" }, "default " + range);
-            yield return new CommandDefinition(CommandKind.Repeat, "repeat", 3, "Places a cluster from the list again.",
+            yield return new CommandDefinition(CommandKind.Repeat, "repeat", 4, "Places a cluster from the list again.",
                 "It takes the same theme or structure with the same seed. The loot is drawn anew.",
                 new[] { new CommandGroup("cluster", null, new CommandArgument(CommandField.ClusterId, null,
                     "cluster id", "The number of the cluster in /sy clusters, without the #.", null, CommandValue.Int64)),
                     new CommandGroup("placement", "the place of the old cluster, also if that still stands there", here, at) },
                 new[] { "/sy repeat 7", "/sy repeat 7 here", "/sy repeat 7 at 1 2 3", "/sy repeat 7 at GPS:Site:1:2:3:" });
-            yield return new CommandDefinition(CommandKind.Director, "director", 5, "Shows how you stand with the director, or switches it.",
+            yield return new CommandDefinition(CommandKind.Director, "director", 6, "Shows how you stand with the director, or switches it.",
                 "A switch holds until the next restart. The saved setting Director.Enabled stays as it is.",
                 new[] { new CommandGroup("state", "it shows the status",
                     new CommandArgument(CommandField.On, "on", null, "Switches the director on until the next restart.", null, CommandValue.Flag),
@@ -227,19 +230,19 @@ namespace Scrapyard.Engine.Commands
                 "The new value. The setting says what it accepts.", null, CommandValue.SettingValue));
             var reset = new CommandGroup("reset", null, new CommandArgument(CommandField.Reset, "reset", null,
                 "Takes the setting out of the file, so that its default counts.", null, CommandValue.Flag));
-            yield return new CommandDefinition(CommandKind.Settings, "settings", 6, "Shows the settings of the world, or changes one.",
+            yield return new CommandDefinition(CommandKind.Settings, "settings", 7, "Shows the settings of the world, or changes one.",
                 "A new value is saved. The answer says when it counts.",
                 new[] { group }, new[] { "/sy settings", "/sy settings Director", "/sy settings Director.Enabled",
                     "/sy settings Spawn.SamplesPerTick 497", "/sy settings reset Director.Enabled" },
                 alternatives: new[] { new CommandForm(key, value), new CommandForm(reset, key) }, copy: true);
-            yield return Report(CommandKind.Diagnostics, "diagnostics", 7, "Copies a report on the running server, with all players and themes.", "diag");
-            yield return Report(CommandKind.Content, "content", 8, "Copies a list of the content mods, with the ids of what is in use and of what was left out.");
-            yield return Report(CommandKind.Errors, "errors", 9, "Copies what is wrong with the content and the settings, if there is anything.");
+            yield return Report(CommandKind.Diagnostics, "diagnostics", 8, "Copies a report on the running server, with all players and themes.", "diag");
+            yield return Report(CommandKind.Content, "content", 9, "Copies a list of the content mods, with the ids of what is in use and of what was left out.");
+            yield return Report(CommandKind.Errors, "errors", 10, "Copies what is wrong with the content and the settings, if there is anything.");
             var theme = Keyword(CommandField.Theme, "theme", "A theme.");
             var structure = Keyword(CommandField.Structure, "structure", "A structure.");
             var slot = new CommandGroup("slot", null, Keyword(CommandField.Slot, "slot", "A single slot of a theme or a structure."));
             var number = new CommandArgument(CommandField.Number, null, "number", "The number of the slot, counted from 1. Slots are counted as they are in use.", null, CommandValue.SlotNumber);
-            yield return new CommandDefinition(CommandKind.Show, "show", 11, "Copies a theme, a structure, a pool or a single slot as it is used.",
+            yield return new CommandDefinition(CommandKind.Show, "show", 12, "Copies a theme, a structure, a pool or a single slot as it is used.",
                 "The report has all its values and where each comes from.",
                 new[] { new CommandGroup("kind", null, theme, structure, Keyword(CommandField.Pool, "pool", "A named pool.")), id },
                 new[] { "/sy show theme Farm", "/sy show structure Shed", "/sy show pool Clutter",
@@ -249,7 +252,7 @@ namespace Scrapyard.Engine.Commands
                         new CommandGroup("index", null, Keyword(CommandField.Anchor, "anchor", "The anchor of the theme."), number)),
                     new CommandForm(true, slot, new CommandGroup("owner", null, structure), id, new CommandGroup("index", null, number))
                 }, copy: true, forAuthors: true);
-            yield return new CommandDefinition(CommandKind.Debug, "debug", 10, "Writes more detail into the log, or stops it.",
+            yield return new CommandDefinition(CommandKind.Debug, "debug", 11, "Writes more detail into the log, or stops it.",
                 "It is saved as Logging.Debug and counts at once.", new[] { new CommandGroup("state", null,
                     Keyword(CommandField.On, "on", "Writes more detail."), Keyword(CommandField.Off, "off", "Stops it.")) },
                 new[] { "/sy debug on", "/sy debug off" }, "more detail in the log, saved");
@@ -258,16 +261,16 @@ namespace Scrapyard.Engine.Commands
             var mode = new CommandGroup("placement", "it goes by what the build stands on",
                 Keyword(CommandField.Ground, "ground", "Gives a pin to the ground."),
                 Keyword(CommandField.Fixed, "fixed", "Gives a plain pin, with the full position and tilt."));
-            yield return new CommandDefinition(CommandKind.Measure, "measure", 13, "Measures where one build stands beside another.",
+            yield return new CommandDefinition(CommandKind.Measure, "measure", 14, "Measures where one build stands beside another.",
                 "Aim at the parent and select it, then aim at the other build. If the two can be used for a pin, it is copied.",
                 new[] { new CommandGroup("select", null, Keyword(CommandField.From, "parent", "Selects the build you aim at as the parent.")), use },
                 new[] { "/sy measure parent", "/sy measure", "/sy measure fixed as A/B", "/sy measure ground", "/sy measure clear" },
                 alternatives: new[] { new CommandForm(true, mode, use),
                     new CommandForm(new CommandGroup("clear", null, Keyword(CommandField.Clear, "clear", "Forgets the parent."))) }, forAuthors: true);
-            yield return new CommandDefinition(CommandKind.Tool, "tool", 12, "Gives you the SY Authoring Tool.",
+            yield return new CommandDefinition(CommandKind.Tool, "tool", 13, "Gives you the SY Authoring Tool.",
                 "It comes into the inventory of your character, which needs room for it.", new CommandGroup[0], new[] { "/sy tool" },
                 "then G > Character Tools. Reload changes the tool, and the screen shows its buttons", forAuthors: true);
-            yield return new CommandDefinition(CommandKind.Ground, "ground", 14, "Shows how a grid would stand on the ground with another GroundOffset.",
+            yield return new CommandDefinition(CommandKind.Ground, "ground", 15, "Shows how a grid would stand on the ground with another GroundOffset.",
                 "Aim at the grid. Nothing in the world changes.",
                 new[] { new CommandGroup("offset", "the offset in use now",
                     new CommandArgument(CommandField.Offset, null, "metres", "The offset to try, as you would write it in GroundOffset.", "m", CommandValue.Double)) },
@@ -277,7 +280,7 @@ namespace Scrapyard.Engine.Commands
                     new CommandForm(new CommandGroup("clear", null, Keyword(CommandField.Clear, "clear", "Ends the trial."))) }, forAuthors: true);
             var rules = new CommandGroup("rules", "the rules of a grid that Scrapyard placed. Any other build needs a set",
                 new CommandArgument(CommandField.ContentId, null, "rules", "The id of a set of loot rules, for a build that Scrapyard didn't place.", null, CommandValue.ContentId));
-            yield return new CommandDefinition(CommandKind.Loot, "loot", 15, "Shows which blocks loot rules would fill.",
+            yield return new CommandDefinition(CommandKind.Loot, "loot", 16, "Shows which blocks loot rules would fill.",
                 "Aim at the build. No inventory is changed.",
                 new[] { new CommandGroup("inspect", null, Keyword(CommandField.Inspect, "inspect", "Copies the Block element for the block you aim at.")) },
                 new[] { "/sy loot inspect", "/sy loot preview A/B", "/sy loot overlaps", "/sy loot clear" },

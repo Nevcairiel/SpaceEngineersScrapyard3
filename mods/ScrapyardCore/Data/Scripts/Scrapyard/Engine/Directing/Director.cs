@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Spawning;
@@ -76,7 +77,8 @@ namespace Scrapyard.Engine.Directing
     /// in the last <see cref="ErrorRepeatTicks"/> ticks, and at most one line in a call,
     /// counted from the outermost when one of these is called from within another (from the
     /// log, say); it says how many of its kind were held back before it. A log that is missing
-    /// or throws loses its line and nothing else.
+    /// or throws loses its line and nothing else. <see cref="Request"/> alone lets out what the
+    /// world or the terrain throws, for the one who asked.
     /// </para>
     /// <para>
     /// A call from within the director's own work, from the log, the world, the terrain, the
@@ -118,6 +120,10 @@ namespace Scrapyard.Engine.Directing
 
             // The director cancelled it itself: its end brings no retry delay.
             public bool Cancelled;
+
+            // Set for a job that was asked for (Request): called once when it is taken out. Its
+            // failure brings no retry delay either. Null for a job of the director's own.
+            public Action<PlacementJob> Ended;
         }
 
         // The places an error line comes from. Lines are held back by kind, whatever ids they name.
@@ -128,6 +134,7 @@ namespace Scrapyard.Engine.Directing
             Stepping,
             Cancelling,
             Outcome,
+            Answering,
             Landing,
             Finding,
             JobsPart,
@@ -137,6 +144,9 @@ namespace Scrapyard.Engine.Directing
         }
 
         private const string SwitchedOff = "the director was switched off";
+
+        /// <summary>Why a command that needs the director does nothing in a session without one.</summary>
+        public const string NotRunning = "the director is not running in this session";
 
         private readonly ClusterTable _table;
         private readonly IDirectorWorld _world;
@@ -326,6 +336,82 @@ namespace Scrapyard.Engine.Directing
             }
 
             return (int)Math.Min(taken + _areaSamples, int.MaxValue);
+        }
+
+        /// <summary>
+        /// Starts a job for a player drawn at random, whatever they travelled, whatever they
+        /// wait for and whether the director is on. Who could get one is who an evaluation
+        /// takes (alive, on a planet the world knows, in no safe zone) and whose area has room:
+        /// one whose area is full is passed over for another. The job is one like any other,
+        /// stepped by <see cref="Update"/>, and its landing counts like any other. When it
+        /// fails, the player's pauses and their attempt stay as they were.
+        /// <para>
+        /// Returns null when the job was made, or else why not, in words for the one who asked.
+        /// It throws what the world or the terrain throws, with no job made.
+        /// </para>
+        /// </summary>
+        /// <param name="random">Draws the player and the job's seed; the director's own generator is left alone.</param>
+        /// <param name="ended">Called once when the job has ended and is out. Not after <see cref="Unload"/>.</param>
+        public string Request(Random random, Action<PlacementJob> ended)
+        {
+            if (_unloaded)
+                return NotRunning;
+            if (_depth > 0 || _jobs.Count >= _settings.MaxSpawnsInFlight)
+                return "a cluster is still being placed. Try again when it stands";
+
+            Enter();
+            try
+            {
+                var states = new List<PlayerState>();
+                _world.Players(states);
+
+                var seen = new HashSet<long>();
+                var able = new List<PlayerState>();
+                var planets = new List<PlanetGround>();
+                Vector3D up;
+                foreach (PlayerState state in states)
+                {
+                    PlanetGround planet;
+                    if (!seen.Add(state.Id) || !Eligible(state, out planet) || !UpAt(planet, state.Position, out up))
+                        continue;
+                    able.Add(state);
+                    planets.Add(planet);
+                }
+
+                if (_unloaded)
+                    return NotRunning;
+                if (able.Count == 0)
+                    return "no player is alive on a planet and outside a safe zone";
+
+                bool several = able.Count > 1;
+                while (able.Count > 0)
+                {
+                    int index = random.Next(able.Count);
+                    PlayerState state = able[index];
+                    PlanetGround planet = planets[index];
+                    able.RemoveAt(index);
+                    planets.RemoveAt(index);
+
+                    Vector3D areaPoint = AreaPoint(planet, state.Position);
+                    if (_unloaded)
+                        return NotRunning;
+                    if (Area(areaPoint) >= _settings.MaxClustersPerArea)
+                        continue;
+
+                    PlayerTravel record = _players[IndexOf(state.Id)];
+                    UpAt(planet, state.Position, out up);
+                    Travel.Note(record, state.Planet, state.Position, up, _table.Now, _settings.TravelSeen, _settings.HeadingLifeTicks);
+                    StartJob(record, state, planet, areaPoint, random.Next()).Ended = ended;
+                    return null;
+                }
+
+                return (several ? "the area around every player is full: " : "the area is full: ") + Wording.Whole(_settings.MaxClustersPerArea)
+                    + " clusters within " + _settings.AreaRadius.ToString("R", CultureInfo.InvariantCulture) + " m are the limit. Travel on to place more";
+            }
+            finally
+            {
+                Leave();
+            }
         }
 
         /// <summary>
@@ -532,7 +618,7 @@ namespace Scrapyard.Engine.Directing
             Flight flight;
             bool known = _flights.TryGetValue(job, out flight);
             bool landed = known && flight.Landed;
-            bool cancelled = known && flight.Cancelled;
+            bool delays = !known || !flight.Cancelled && flight.Ended == null;
             _flights.Remove(job);
 
             PlayerTravel record = Record(job.Player);
@@ -545,16 +631,27 @@ namespace Scrapyard.Engine.Directing
                 }
 
                 // A landed attempt is used, however the job ended.
-                if (landed)
-                    return;
-
-                if (!cancelled)
-                    record.RetryAt = _table.Now + _settings.RetryDelayTicks;
-                record.SetOutcome(job.Failure, job.PrivateFailure);
+                if (!landed)
+                {
+                    if (delays)
+                        record.RetryAt = _table.Now + _settings.RetryDelayTicks;
+                    record.SetOutcome(job.Failure, job.PrivateFailure);
+                }
             }
             catch (Exception e)
             {
                 Error(Kind.Outcome, "applying the outcome of job " + Wording.Whole(job.Id) + " for player " + Wording.Whole(job.Player) + " failed", e);
+            }
+
+            if (!known || flight.Ended == null || _unloaded)
+                return;
+            try
+            {
+                flight.Ended(job);
+            }
+            catch (Exception e)
+            {
+                Error(Kind.Answering, "answering who asked for job " + Wording.Whole(job.Id) + " failed", e);
             }
         }
 
@@ -729,17 +826,15 @@ namespace Scrapyard.Engine.Directing
         private bool Evaluate(PlayerTravel record, PlayerState state)
         {
             // 1. Alive, in a planet's gravity, not in a safe zone, on a planet the world knows.
-            if (!state.Alive || state.Planet == 0 || state.InSafeZone)
-                return false;
-            PlanetGround planet = _world.Planet(state.Planet);
-            if (planet == null || !Going)
+            PlanetGround planet;
+            if (!Eligible(state, out planet) || !Going)
                 return false;
 
             // 2. Noted, with the planet's up at the player. A place where there is no up is
             // not noted: the heading would be wrong without a sign. A job of theirs on this
             // planet keeps the place.
-            Vector3D up = Vector3D.Normalize(state.Position - planet.Centre);
-            if (!up.IsValid() || Math.Abs(up.LengthSquared() - 1) > 1e-6)
+            Vector3D up;
+            if (!UpAt(planet, state.Position, out up))
                 return false;
             long now = _table.Now;
             Travel.Note(record, state.Planet, state.Position, up, now, _settings.TravelSeen, _settings.HeadingLifeTicks);
@@ -753,13 +848,11 @@ namespace Scrapyard.Engine.Directing
             if (!record.Open && !Travel.FarEnough(record, state, planet, _settings.TravelDistanceTrigger))
                 return false;
 
-            // 5. The area, around the ground under the player: one who flies high is counted
-            // where they would be on foot. Its sample is counted in what the update returns.
+            // 5. The area. Its sample is counted in what the update returns.
             _areaSamples++;
-            Vector3D ground = planet.Terrain.SurfaceAt(state.Position);
+            Vector3D areaPoint = AreaPoint(planet, state.Position);
             if (!Going)
                 return false;
-            Vector3D areaPoint = ground.IsValid() ? ground : state.Position;
             int clusters = Area(areaPoint);
             if (clusters >= _settings.MaxClustersPerArea)
             {
@@ -795,11 +888,45 @@ namespace Scrapyard.Engine.Directing
             // off or unloaded meanwhile, from within.
             if (!Going)
                 return false;
-            var job = new PlacementJob(_nextJob++, state.Id, _master.Next(), state.Position, record.Heading, planet, _parts);
-            record.LastJob = job.Id;
-            _jobs.Add(job);
-            _flights[job] = new Flight { Job = job, AreaPoint = areaPoint, Kept = state.Position };
+            StartJob(record, state, planet, areaPoint, _master.Next());
             return false;
+        }
+
+        // The player can get a cluster where they are: alive, in a planet's gravity, not in a
+        // safe zone, on a planet the world knows.
+        private bool Eligible(PlayerState state, out PlanetGround planet)
+        {
+            planet = null;
+            if (!state.Alive || state.Planet == 0 || state.InSafeZone)
+                return false;
+            planet = _world.Planet(state.Planet);
+            return planet != null;
+        }
+
+        // The planet's up at a place. False: there is none, as at its centre.
+        private static bool UpAt(PlanetGround planet, Vector3D position, out Vector3D up)
+        {
+            up = Vector3D.Normalize(position - planet.Centre);
+            return up.IsValid() && Math.Abs(up.LengthSquared() - 1) <= 1e-6;
+        }
+
+        // Where a player's area is counted around: the ground under them, so that one who flies
+        // high is counted where they would be on foot, or their place where that is no number.
+        private static Vector3D AreaPoint(PlanetGround planet, Vector3D position)
+        {
+            Vector3D ground = planet.Terrain.SurfaceAt(position);
+            return ground.IsValid() ? ground : position;
+        }
+
+        // A job for the player where they are, stepped from the next update on.
+        private Flight StartJob(PlayerTravel record, PlayerState state, PlanetGround planet, Vector3D areaPoint, int seed)
+        {
+            var job = new PlacementJob(_nextJob++, state.Id, seed, state.Position, record.Heading, planet, _parts);
+            record.LastJob = job.Id;
+            var flight = new Flight { Job = job, AreaPoint = areaPoint, Kept = state.Position };
+            _jobs.Add(job);
+            _flights[job] = flight;
+            return flight;
         }
 
         // The player's place, noted on a planet, is kept by each job of theirs on that planet.
