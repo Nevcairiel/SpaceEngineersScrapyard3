@@ -22,7 +22,8 @@ raised are [answered](Scrapyard-Implementation-Notes.md#phase-12-closing). Run `
 
 **What comes next, in this order:**
 
-1. The clean-up of doubled documentation in one task of its own, with the old work folders.
+1. **[The clean-up of the documentation](plans/2026-12-26-docs-clean-up.md).** The plan is approved. Its
+   scripts and lists are in the work folder `SY-Docs-Work`.
 2. Phase 13, the [wiki](plans/2026-12-09-roadmap.md#phases).
 
 **Still open besides:** the [open player checks](#open-player-checks), most of which
