@@ -856,11 +856,11 @@ The steps `rows` and `tour` of the [content check](#worlds-to-look-at) save a wo
    offline, no autosave, no trash removal, a sun that stands still behind the player, and a GPS marker at each cluster
    whose description names the grids.
 2. The script also turns the director off with a `ScrapyardSettings.xml` in the world's storage, so that nothing else
-   comes. The storage goes by the session's name, so give the world's folder the same name, or its file isn't read.
+   comes. The storage goes by the session's name, so the script names the world like its folder. Rename neither.
 3. The world of the step `rows` has no such script. `Stage-Tour.py` reads the clusters from `Tour.txt`, and `Rows.txt`
    has another form.
-4. `tools/Load-World.ps1` loads a copy once on the dev server, with the core and the mod. It passes when the log has no
-   error, the stop saved the world, and no grid is lost.
+4. `tools/Load-World.ps1` loads a copy once on the dev server, with the core and the mod. It passes when the content was
+   read, the log has no error, the stop saved the world, and no grid is lost. It prints whether the director is on.
 5. The core and the content mod must be links in `%AppData%\SpaceEngineers\Mods`, under the names in the world's list.
    `tools/Link-Mods.ps1` makes the engine's links only. The one of the content mod is made by hand.
 6. Copy the world into Hendrik's local saves under a name that isn't there yet. Touch no other save. Nothing is uploaded

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Makes the world that Check-Content.ps1 -Steps tour saved into one to play and look at.
 
-    python tools/Stage-Tour.py <output folder of the check> <new world folder> --name "SY Tour"
+    python tools/Stage-Tour.py <output folder of the check> "<folder>/SY Tour"
 
 The saved world has no character of a player. This puts the one of the test world into it, in
-the air before the first row, and gives the world a name of its own, Creative mode, offline, no
+the air before the first row, and gives the world the name of its folder, Creative mode, offline, no
 autosave, no trash removal, a sun that stands still behind the player, and a GPS marker at each
 cluster whose description names its grids. The settings beside it switch the director off, so
-that nothing else comes. Load it once with tools/Load-World.ps1 before anyone plays it.
+that nothing else comes. The game looks for them under the world's name, so don't rename the
+folder or the world. Load it once with tools/Load-World.ps1 before anyone plays it.
 
 What else it takes is in docs/notes/testing.md, "A world for Hendrik to look at".
 """
@@ -141,9 +142,9 @@ def add_markers(root, clusters):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("check", help="the output folder of the check, with Tour.txt and the folder Tour")
-    parser.add_argument("target", help="the world to make; it must not exist yet")
-    parser.add_argument("--name", required=True, help="the name of the world in the game's list")
+    parser.add_argument("target", help="the folder of the world to make, named like the world; it must not exist yet")
     args = parser.parse_args()
+    title = os.path.basename(os.path.abspath(args.target))
     if os.path.exists(args.target):
         parser.error("there is something already: " + args.target)
     ET.register_namespace("xsi", XSI[1:-1])
@@ -168,7 +169,7 @@ def main():
     for name in ("Sandbox.sbc", "Sandbox_config.sbc"):
         tree = ET.parse(os.path.join(args.target, name))
         root = tree.getroot()
-        root.find("SessionName").text = args.name
+        root.find("SessionName").text = title
         root.find("LastSaveTime").text = datetime.datetime.now().astimezone().isoformat()
         for key, value in SETTINGS.items():
             root.find("Settings/" + key).text = value

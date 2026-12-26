@@ -5,13 +5,16 @@
 
 .DESCRIPTION
     For a world made with Stage-Tour.py, before anyone plays it, and for one that an older
-    build saved. The world itself is only read. Its copy goes into the server's saves, in
-    place of one with the same folder name, and stays there to be looked at.
+    build saved. The world itself is only read. Its copy goes into the server's saves and
+    stays there to be looked at. It is named after the session, as the game looks for the
+    world's settings under that name, and replaces a save that is there under it.
 
     The core and the content mod come from the working copies, under the names in the world's
-    list of mods. The server runs for a while after the load and is then stopped, which saves.
+    list of mods, which must have both. The game's prefab caches (*.sbcB5) in them are deleted.
+    The server runs for a while after the load and is then stopped, which saves.
 
-    Exit code 0: loaded, saved, no grid lost, and no error of a mod or the engine in the log.
+    Exit code 0: loaded, saved, no grid lost, the engine read its content, and no error of a
+                 mod, the content or the engine in the log.
               1: one of these is not so.
               2: the run itself failed.
     The last line of output is "RESULT: passed", "RESULT: failed" or
@@ -69,6 +72,16 @@ $Mod = (Resolve-Path -LiteralPath $Mod).ProviderPath.TrimEnd('\')
 $modId = ([xml][System.IO.File]::ReadAllText((Join-Path $Mod 'Scrapyard\Manifest.xml'))).DocumentElement.GetAttribute('Id')
 if (-not $modId) { Exit-RunFailed "the manifest in $Mod has no Id" }
 
+$session = ([xml][System.IO.File]::ReadAllText((Join-Path $World 'Sandbox.sbc'))).DocumentElement
+$listed = @($session.Mods.ModItem | ForEach-Object { $_.Name })
+foreach ($name in 'ScrapyardCore', $modId) {
+    if ($listed -cnotcontains $name) { Exit-RunFailed "the world's list of mods has no '$name': $($listed -join ', ')" }
+}
+$sessionName = "$($session.SessionName)"
+if (-not $sessionName -or $sessionName -ne $sessionName.Trim(' .') -or $sessionName.IndexOfAny([System.IO.Path]::GetInvalidFileNameChars()) -ge 0) {
+    Exit-RunFailed "the session's name can't be a folder: '$sessionName'"
+}
+
 Write-Source
 Initialize-Server $ServerPath 'MOD_(CRITICAL_)?ERROR: '
 $modsFolder = Join-Path $instance 'Mods'
@@ -82,7 +95,10 @@ if ($linked) {
     if (-not (Test-IsLink $linked) -or (Get-NormalPath @($linked.Target)[0]) -ne (Get-NormalPath $Mod)) { Exit-RunFailed "in the way: $link" }
 }
 
-$copy = Join-Path $instance (Join-Path 'Saves' (Split-Path -Leaf $World))
+# The game reads such a cache whatever its date, so an edited prefab would come in its old form.
+Get-ChildItem -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) 'mods'), $Mod -Recurse -File -Filter *.sbcB5 | Remove-Item -Force
+
+$copy = Join-Path $instance (Join-Path 'Saves' $sessionName)
 if ((Get-NormalPath $copy) -eq (Get-NormalPath $World)) { Exit-RunFailed 'the world is in the saves of the server already' }
 if (Test-Path -LiteralPath $copy) { Remove-Item -LiteralPath $copy -Recurse -Force }
 Copy-Item -LiteralPath $World -Destination $copy -Recurse
@@ -118,16 +134,20 @@ Write-Step 'Result'
 $lines = (Get-RunLog) -split "`n"
 $after = Get-GridCount $copy
 $modErrors = @(Get-ModErrorLines $lines)
-$engineErrors = @(Get-EngineErrors $lines)
+# What the content's own messages look like, with the capitals.
+$engineErrors = @(Get-EngineErrors $lines) + @($lines | Where-Object { $_ -cmatch 'Scrapyard: ERROR ' })
+$contentRead = @($lines | Where-Object { $_ -cmatch 'Scrapyard content: ' })
 Write-Host "the copy: $copy"
 Write-Host "loaded: $(@($lines | Where-Object { $_ -match 'Loading session:' } | ForEach-Object { $_.Trim() }) -join '; ')"
+if ($contentRead) { $contentRead | ForEach-Object { Write-Host $_.Trim() } } else { Write-Host 'the engine did not run: no line about its content' }
+@($lines | Where-Object { $_ -cmatch 'Scrapyard: director: started' }) | ForEach-Object { Write-Host $_.Trim() }
 Write-Host "saved by the stop: $saved"
 Write-Host "grids: $before before, $after after"
 if ($modErrors) { $modErrors | ForEach-Object { Write-Host $_ } }
 if ($engineErrors) { Write-EngineErrors $engineErrors }
 
 Write-Host ''
-if ($saved -and $after -ge $before -and -not $modErrors -and -not $engineErrors) {
+if ($saved -and $contentRead -and $after -ge $before -and -not $modErrors -and -not $engineErrors) {
     Write-Host 'RESULT: passed' -ForegroundColor Green
     exit 0
 }
