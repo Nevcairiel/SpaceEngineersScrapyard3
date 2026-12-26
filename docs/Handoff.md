@@ -63,20 +63,6 @@ Hendrik has approved none of these yet. The design is made for the first four.
 - **Processing rules that switch a block off or disarm it,** instead of removing it. Hendrik may want them later.
 - **The pivot and the axes of a piece in the outline of the tool.** Today an author has to measure a second build to see
   which way a piece faces.
-- **Parked rovers in Ground.** Small movements of the suspension end a trial. What was tried and what a new attempt has
-  to do is in the notes on [the authoring tool](notes/authoring.md#what-counts-as-movement). The recordings of the
-  trials are kept for replay, see [the work folders](#work-folders).
-- **A preview of processing in the tool,** put off by Hendrik until after the release. It would show on the aimed build
-  what the processing rules remove and clear, without changing it. Decided for it:
-  - A tracked spawn uses the full list of its structure. Other sets of rules are only for untracked builds.
-  - Removal goes first. Only an inventory that is left is marked for clearing. Matches without an inventory are counted
-    apart and explained when aimed at.
-
-  All, Removals and Clears would filter one scan with its totals. Compare its prediction with the real processing of
-  another copy of the prefab, also for `StripLegacyHelpers`, overlapping rules and blocks that no rule touches. Look
-  into whether a removed helper cuts the last connection between two parts, with `Scrapyard Test Split` against a
-  connected hangar. Mark possible splits, without foretelling where the parts end up and without changing the box or the
-  pivot.
 
 ## Before a public release
 
