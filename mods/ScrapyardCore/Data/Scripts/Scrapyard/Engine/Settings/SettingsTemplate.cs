@@ -23,19 +23,22 @@ namespace Scrapyard.Engine.Settings
         {
             var text = new StringBuilder("<!-- ").Append(field.Description).Append(newline).Append(indent).Append("     Default ").Append(field.Default);
             if (field.Units.Length != 0) text.Append(' ').Append(field.Units);
+            if (field.DefaultTime != null) text.Append(" (").Append(field.DefaultTime).Append(')');
             text.Append(". Accepts ").Append(field.Allowed).Append('.');
-            if (field.RelatedKey != null) text.Append(" See ").Append(field.RelatedKey).Append('.');
-            text.Append(" Chat changes apply ").Append(field.Timing == SettingTiming.Immediate ? "immediately"
-                : field.Timing == SettingTiming.NextScan ? "on the next scan" : "on next world load");
+            if (field.RelatedKey != null) text.Append(" Goes together with ").Append(field.RelatedKey).Append('.');
+            text.Append(" A change in chat counts ").Append(field.Timing == SettingTiming.Immediate ? "at once"
+                : field.Timing == SettingTiming.NextScan ? "within about 2 seconds" : "from the next load of the world");
             return text.Append(". -->").ToString();
         }
 
         public static string Render()
         {
             var text = new StringBuilder("<ScrapyardSettings Version=\"1\">\n");
-            text.Append("  <!-- Manual edits apply on world load. Only active elements override built-in defaults.\n")
-                .Append("       Back up this file separately. Save As and world backups omit it.\n")
-                .Append("       Increasing discovery range can permanently discover sites. -->\n");
+            text.Append("  <!-- Stop the world before you change this file. What you change counts from the next load.\n")
+                .Append("       To change a setting, take its example out of the comment and write your value.\n")
+                .Append("       What stays a comment has its default.\n")
+                .Append("       Keep a copy of this file yourself. Save As and the backups of the game leave it out.\n")
+                .Append("       A tick is 1/60 of a second at full simulation speed: 60 ticks are a second, 3600 a minute. -->\n");
             string group = null;
             foreach (Setting field in SettingsCatalogue.All)
             {

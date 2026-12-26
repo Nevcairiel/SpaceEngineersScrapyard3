@@ -44,16 +44,32 @@ namespace Scrapyard.Engine.Settings
             Default = Format(defaults);
         }
 
-        public string Allowed
+        /// <summary>What it takes, for a description. An upper end that is only technical is left out.</summary>
+        public string Allowed => Range(Maximum >= SettingsCatalogue.MaxDistanceMetres);
+
+        /// <summary>What it takes, for a refusal: always with the upper end, as that may be the reason.</summary>
+        public string Limits => Range(false);
+
+        private string Range(bool open)
+        {
+            if (Type == SettingType.Boolean) return "true or false";
+            string min = Minimum.ToString(Culture);
+            if (Minimum == Maximum) return min + " only";
+            string number = Type == SettingType.Integer || Type == SettingType.Long ? "a whole number" : "a number";
+            if (open) return number + (ExcludeMinimum ? " above " + min : ", " + min + " or more");
+            return number + (ExcludeMinimum ? " above " + min + " and at most " : " from " + min + " to ") + Maximum.ToString(Culture);
+        }
+
+        /// <summary>The default of a setting in ticks as a time at full simulation speed, from one second on.</summary>
+        internal string DefaultTime
         {
             get
             {
-                if (Type == SettingType.Boolean) return "true or false";
-                string min = Minimum.ToString(Culture);
-                if (Minimum == Maximum) return min + " only";
-                return (Type == SettingType.Integer || Type == SettingType.Long ? "whole number " : "number ")
-                    + (ExcludeMinimum ? "above " + min + " and at most " : "from " + min + " through ")
-                    + Maximum.ToString(Culture);
+                long ticks;
+                if (Units != "ticks" || !long.TryParse(Default, NumberStyles.None, Culture, out ticks) || ticks < 60) return null;
+                bool minutes = ticks % 3600 == 0;
+                double count = ticks / (minutes ? 3600.0 : 60.0);
+                return count.ToString("0.##", Culture) + (minutes ? " minute" : " second") + (count == 1 ? "" : "s");
             }
         }
 

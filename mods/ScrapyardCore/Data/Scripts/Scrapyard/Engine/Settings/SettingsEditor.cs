@@ -19,7 +19,7 @@ namespace Scrapyard.Engine.Settings
             bool reset = input == null;
             var value = new WorldSettings();
             if (!reset && !field.Apply(value, input))
-                return field.Key + " requires " + field.Allowed + ".";
+                return field.Key + " requires " + field.Limits + ".";
 
             string formatted = field.Format(value);
             var source = reset ? SettingSource.BuiltIn : SettingSource.WorldFile;

@@ -120,7 +120,7 @@ namespace Scrapyard.Engine.Settings
                 }
                 if (child.BadText || child.Attributes.Trim().Length != 0)
                 {
-                    result.Error(key, "Use plain text only, without attributes, markup or entity references. Expected " + field.Allowed + ".");
+                    result.Error(key, "Use plain text only, without attributes, markup or entity references. Expected " + field.Limits + ".");
                     result.Invalid(field);
                     result.CanWrite = false;
                     continue;

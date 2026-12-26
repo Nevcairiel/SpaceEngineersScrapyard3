@@ -287,9 +287,9 @@ namespace Scrapyard.UnitTests.Settings
             var disk = new SettingsDisk();
             Assert.Contains("stops all director attempts", disk.Run("Director.MaxClustersPerArea 0"));
             Assert.Contains("exceeds one large block", disk.Run("Spawn.StaticBurial 3"));
-            Assert.Contains("Discovery is permanent", disk.Run("Signals.DiscoveryRange"));
+            Assert.Contains("gone for good", disk.Run("Signals.DiscoveryRange"));
             disk.Run("Signals.DiscoveryRange 1");
-            Assert.Contains("stay discovered", disk.Run("reset Signals.DiscoveryRange"));
+            Assert.Contains("stays visited", disk.Run("reset Signals.DiscoveryRange"));
             Assert.Contains("exceeds visible range", disk.Run("Signals.VisibleRange 10"));
             Assert.Contains("exceeds visible range", disk.Run("Signals.DiscoveryRange 3000"));
         }

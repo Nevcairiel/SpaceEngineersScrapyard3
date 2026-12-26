@@ -70,7 +70,7 @@ namespace Scrapyard.Engine.Settings
                 else
                 {
                     _invalid.Add(field);
-                    Error(field.Key, "Invalid value '" + DisplayInput(text) + "'. Use " + field.Allowed
+                    Error(field.Key, "Invalid value '" + DisplayInput(text) + "'. Use " + field.Limits
                         + ". Built-in default " + field.Default + " selected.");
                 }
             }
@@ -85,7 +85,7 @@ namespace Scrapyard.Engine.Settings
             if (Values.Signals.DiscoveryRange > Values.Signals.VisibleRange)
                 Warn("Signals.DiscoveryRange", "Discovery range " + Value("Signals.DiscoveryRange") +
                     " exceeds visible range " + Value("Signals.VisibleRange") +
-                    ". Sites can be discovered before their markers appear. Reduce discovery range if unintended.");
+                    ". Clusters can count as visited before their markers appear. Reduce DiscoveryRange if unintended.");
             if (Values.StaticBurial > 2.5f)
                 Warn("Spawn.StaticBurial", Value("Spawn.StaticBurial") +
                     " m exceeds one large block. Reduce burial if structures would be hidden.");

@@ -145,8 +145,8 @@ namespace Scrapyard.UnitTests.Settings
                 Assert.Contains("Default " + f.Default, help);
                 Assert.Contains(f.Allowed, help);
                 if (f.Units.Length > 0) Assert.Contains(f.Units, help);
-                Assert.Contains(f.Timing == SettingTiming.WorldLoad ? "next world load" :
-                    f.Timing == SettingTiming.Immediate ? "immediately" : "next scan", help);
+                Assert.Contains(f.Timing == SettingTiming.WorldLoad ? "from the next load of the world" :
+                    f.Timing == SettingTiming.Immediate ? "at once" : "within about 2 seconds", help);
                 var element = SettingsTemplate.Active(f, empty.Values);
                 string changed = xml.Replace(example, element);
                 var result = Read(changed);
@@ -171,7 +171,33 @@ namespace Scrapyard.UnitTests.Settings
             values.Director.SpawnChancePerTrigger = 0.4;
             Assert.Equal("<!-- <SpawnChancePerTrigger>0.6</SpawnChancePerTrigger> -->", SettingsTemplate.Example(field));
             Assert.Equal("<SpawnChancePerTrigger>0.4</SpawnChancePerTrigger>", SettingsTemplate.Active(field, values));
-            Assert.Contains("Default 1 job. Accepts 1 only.", SettingsTemplate.Render());
+            Assert.Contains("Default 1 cluster. Accepts 1 only.", SettingsTemplate.Render());
+        }
+
+        [Theory]
+        [InlineData("Director.RetryDelayTicks", "a whole number, 0 or more", "a whole number from 0 to 2147483647")]
+        [InlineData("Tracking.EndedClusterMemoryTicks", "a whole number, 0 or more", "a whole number from 0 to 9223372036854775807")]
+        [InlineData("Spawn.PieceTimeoutTicks", "a whole number, 1 or more", "a whole number from 1 to 2147483646")]
+        [InlineData("Director.MaxSpawnDistance", "a number above 0", "a number above 0 and at most 1000000000")]
+        [InlineData("Tracking.OwnSplitFrames", "a whole number from 1 to 60", "a whole number from 1 to 60")]
+        [InlineData("Director.SpawnChancePerTrigger", "a number from 0 to 1", "a number from 0 to 1")]
+        [InlineData("Logging.Debug", "true or false", "true or false")]
+        public void OnlyARefusalNamesATechnicalUpperEnd(string key, string allowed, string limits)
+        {
+            var field = SettingsCatalogue.Find(key);
+            Assert.Equal(allowed, field.Allowed);
+            Assert.Equal(limits, field.Limits);
+        }
+
+        [Theory]
+        [InlineData("Default 3600 ticks (1 minute). ")]
+        [InlineData("Default 36000 ticks (10 minutes). ")]
+        [InlineData("Default 60 ticks (1 second). ")]
+        [InlineData("Default 600 ticks (10 seconds). ")]
+        [InlineData("Default 2 frames. ")]
+        public void ADefaultInTicksIsAlsoGivenAsATime(string text)
+        {
+            Assert.Contains(text, SettingsTemplate.Render());
         }
 
         [Fact]
@@ -246,7 +272,7 @@ namespace Scrapyard.UnitTests.Settings
             Assert.Equal("ScrapyardSettings.xml", error.File);
             Assert.Equal(key, error.Kind);
             Assert.Contains(input, error.Text);
-            Assert.Contains(field.Allowed, error.Text);
+            Assert.Contains(field.Limits, error.Text);
         }
 
         [Theory]

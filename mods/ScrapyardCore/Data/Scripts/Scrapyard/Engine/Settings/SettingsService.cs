@@ -250,7 +250,7 @@ namespace Scrapyard.Engine.Settings
                 lines.Add(SettingsEditor.FixFile);
                 return; // Diagnostics for bad inputs can contain the admin's original XML text.
             }
-            if (discovery) lines.Add("Newly discovered sites stay discovered.");
+            if (discovery) lines.Add("What counts as visited now stays visited.");
             foreach (var message in File.Resolution.Log.Messages)
                 if (message.Kind == field.Key || message.Kind == field.Group ||
                     (field.Key == "Signals.VisibleRange" && message.Kind == "Signals.DiscoveryRange"))
