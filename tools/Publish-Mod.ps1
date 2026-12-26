@@ -1,0 +1,133 @@
+<#
+.SYNOPSIS
+    Stages a mod for the Workshop, and checks or uploads what was staged.
+
+.DESCRIPTION
+    How to use it is in projects\WorkshopUpload\README.md. For Scrapyard read docs\Testing.md,
+    "Workshop", first: its rules and items are there. This script knows none of the items.
+
+    -Mode stage writes the mod into the folder -Package, from the last commit and not from the
+    working copy, and its manifest beside it as <Package>.sha256. Then it lists the files and
+    prints the SHA-256 of the manifest. Every other mode takes that as -Approved, so that what
+    goes up is what was approved. Those modes are the ones of projects\WorkshopUpload, which
+    are described in projects\WorkshopUpload\README.md.
+
+    Account ids are masked in the output. Exit code 0: done. 1: refused or failed.
+
+.PARAMETER Mod
+    For stage: the mod's folder. It can be in any repository.
+
+.PARAMETER Package
+    The folder of the package, outside the mod's repository and this one. The mode stage makes
+    it, and refuses if it is there already.
+
+.PARAMETER Approved
+    The SHA-256 of the manifest, as the mode stage printed it.
+
+.PARAMETER Id
+    The item's id on the Workshop.
+
+.PARAMETER Title
+    The item's title. An upload is refused when the item with the id has another one.
+
+.PARAMETER Description
+    The item's description. Needed for submit-empty. Without it an update leaves it as it is.
+
+.EXAMPLE
+    powershell -File tools\Publish-Mod.ps1 -Mode stage -Mod mods\ScrapyardCore -Package C:\Temp\Core
+.EXAMPLE
+    powershell -File tools\Publish-Mod.ps1 -Mode verify -Package C:\Temp\Core -Approved <SHA-256> -Id <id> -Title "<title>"
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)] [ValidateSet('stage', 'inspect', 'verify', 'update', 'preflight', 'allocate', 'submit-empty')] [string] $Mode,
+    [Parameter(Mandatory)] [string] $Package,
+    [string] $Mod,
+    [string] $Approved,
+    [string] $Id,
+    [string] $Title,
+    [string] $Description
+)
+
+$ErrorActionPreference = 'Stop'
+
+function Exit-Refused([string] $why) {
+    Write-Host "error: $why" -ForegroundColor Red
+    exit 1
+}
+
+# Absolute and with PowerShell's idea of the current folder, which .NET doesn't share.
+function Get-FullPath([string] $path) {
+    return [System.IO.Path]::GetFullPath($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($path)).TrimEnd('\')
+}
+
+function Test-Inside([string] $path, [string] $folder) {
+    return "$path\".StartsWith("$folder\", [System.StringComparison]::OrdinalIgnoreCase)
+}
+
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$project = Join-Path $repoRoot 'projects\WorkshopUpload'
+$Package = Get-FullPath $Package
+$manifest = "$Package.sha256"
+if (Test-Inside $Package $repoRoot) { Exit-Refused 'the package is inside this repository' }
+
+if ($Mode -eq 'stage') {
+    if (-not $Mod) { Exit-Refused 'stage needs -Mod' }
+    $Mod = Get-FullPath $Mod
+    if (-not (Test-Path -LiteralPath $Mod -PathType Container)) { Exit-Refused "no such folder: $Mod" }
+    $archive = "$Package.zip"
+    foreach ($path in $Package, $manifest, $archive) {
+        if (Test-Path -LiteralPath $path) { Exit-Refused "there is something already: $path" }
+    }
+    $top = & git -C $Mod rev-parse --show-toplevel
+    if ($LASTEXITCODE -ne 0) { Exit-Refused "not in a git repository: $Mod" }
+    if (Test-Inside $Package (Get-FullPath $top)) { Exit-Refused "the package is inside the mod's repository" }
+    $prefix = "$(& git -C $Mod rev-parse --show-prefix)".TrimEnd('/')
+
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Package) | Out-Null
+    & git -C $top archive --format=zip -o $archive "HEAD:$prefix"
+    if ($LASTEXITCODE -ne 0) { Exit-Refused 'git archive failed' }
+    Expand-Archive -LiteralPath $archive -DestinationPath $Package
+    Remove-Item -LiteralPath $archive
+    # Git tracks this one only to keep a folder. What the game and its Mods screen write isn't tracked.
+    Get-ChildItem -LiteralPath $Package -Recurse -Force -File -Filter '.gitkeep' | Remove-Item -Force
+
+    $files = @(Get-ChildItem -LiteralPath $Package -Recurse -Force -File | Sort-Object FullName)
+    $lines = @($files | ForEach-Object { "$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)  $($_.FullName.Substring($Package.Length + 1))" })
+    [System.IO.File]::WriteAllLines($manifest, [string[]] $lines)
+    $Approved = (Get-FileHash -LiteralPath $manifest -Algorithm SHA256).Hash
+    $files | ForEach-Object { Write-Host ("{0,10:n0}  {1}" -f $_.Length, $_.FullName.Substring($Package.Length + 1)) }
+    Write-Host "mod $Mod, commit $(& git -C $top rev-parse HEAD)"
+    $changed = @(& git -C $Mod status --porcelain -- .).Count
+    if ($changed) { Write-Host "NOT in the package: $changed paths of the mod that are changed or new since that commit" -ForegroundColor Yellow }
+    Write-Host "manifest $Approved"
+    $Mode = 'inspect'
+}
+if (-not $Approved) { Exit-Refused 'the SHA-256 of the approved manifest is missing: -Approved' }
+if ($Mode -in 'update', 'submit-empty' -and (Get-Process -Name 'Torch.Server' -ErrorAction SilentlyContinue)) {
+    Exit-Refused 'a Torch server runs'
+}
+$options = @('--package', $Package, '--manifest', $Approved)
+foreach ($option in @('--id', $Id), @('--title', $Title), @('--description', $Description)) {
+    # PowerShell 5 would pass a quote on wrongly.
+    if ($option[1].Contains('"')) { Exit-Refused "no quotes in $($option[0])" }
+    if ($option[1]) { $options += $option }
+}
+
+# Native programs write to the error stream without having failed.
+$ErrorActionPreference = 'Continue'
+$built = & dotnet build $project -c Release -v q --nologo 2>&1
+if ($LASTEXITCODE -ne 0) { $built | Write-Host; Exit-Refused 'the upload tool does not build' }
+$folder = Join-Path $project 'bin\x64\Release\net48'
+# Steam looks for steam_appid.txt in the current folder.
+Push-Location $folder
+try {
+    & (Join-Path $folder 'WorkshopUpload.exe') $Mode @options 2>&1 |
+        Where-Object { "$_" -notmatch 'SteamInternal|breakpad' } |
+        ForEach-Object { "$_" -replace '\b\d{17,20}\b', '[id]' } | Write-Host
+    $code = $LASTEXITCODE
+} finally {
+    Pop-Location
+}
+if ($code -ne 0) { Exit-Refused "$Mode failed" }
+exit 0

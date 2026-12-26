@@ -1,44 +1,41 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Threading;
-using System.Web.Script.Serialization;
 using Steamworks;
 
 namespace Scrapyard.Workshop
 {
     /// <summary>
-    /// Uploads a staged package to its test item on the Workshop. Every mode first compares the
-    /// package with its manifest, so only what was looked at can go up. The modes are described
-    /// in docs/notes/testing.md.
+    /// Uploads a staged package to an Unlisted item on the Workshop. It knows no item: the id and
+    /// the title are arguments. Every mode first compares the package with its manifest, so only
+    /// what was looked at can go up. The modes are described in README.md.
     /// </summary>
     internal static class Program
     {
+        private const string Usage = "WorkshopUpload <mode> --package <folder> --manifest <SHA-256> [--title <title>] [--id <item>] [--description <text>]";
         private const ERemoteStoragePublishedFileVisibility Unlisted =
             ERemoteStoragePublishedFileVisibility.k_ERemoteStoragePublishedFileVisibilityUnlisted;
-        private const string AppId = "244850";
-        private const string TestSuffix = " (development test)";
-        private const string ProbeId = "3855806580";
-        private const string ProbeTitle = "Scrapyard Signal Probe" + TestSuffix;
-        private const string Description = "Scrapyard development testing only. Use with the matching core and example test items in a disposable creative world.";
         private const string AgreementNeeded = "Workshop agreement needed";
 
-        private static readonly AppId_t Game = new AppId_t(uint.Parse(AppId));
+        /// <summary>Space Engineers.</summary>
+        private static readonly AppId_t Game = new AppId_t(244850);
 
-        private static string _title;
-        /// <summary>The package's folder.</summary>
+        /// <summary>The package's folder. The manifest is beside it.</summary>
         private static string _package;
-        private static string _manifest;
         private static string _manifestHash;
+        private static string _title;
+        /// <summary>Null leaves the item's description as it is.</summary>
+        private static string _description;
 
         private static int Main(string[] args)
         {
             try
             {
-                Check(args.Length == 5, "mode, registry, item name, staging root, manifest SHA256 required");
-                Run(args[0], Path.GetFullPath(args[1]), args[2], args[3], args[4]);
+                Run(args);
                 return 0;
             }
             catch (Exception e)
@@ -48,62 +45,56 @@ namespace Scrapyard.Workshop
             }
         }
 
-        private static void Run(string mode, string registry, string name, string stagingRoot, string manifestHash)
+        private static void Run(string[] args)
         {
-            Check(name == "ScrapyardCore" || name == "ScrapyardExample", "Wrong item");
-            _package = Path.GetFullPath(Path.Combine(stagingRoot, name));
-            _manifest = _package + ".sha256";
-            _manifestHash = manifestHash;
+            Check(args.Length % 2 == 1, Usage);
+            string mode = args[0];
+            Check(new[] { "inspect", "verify", "update", "preflight", "allocate", "submit-empty" }.Contains(mode), "Unknown mode: " + mode);
+            var options = new Dictionary<string, string>();
+            for (int i = 1; i < args.Length; i += 2)
+            {
+                Check(new[] { "--package", "--manifest", "--title", "--id", "--description" }.Contains(args[i]) && !options.ContainsKey(args[i]), Usage);
+                options[args[i]] = args[i + 1];
+            }
+            string Option(string name) => options.TryGetValue(name, out var value) && !string.IsNullOrWhiteSpace(value) ? value : null;
+            string Needed(string name) => Option(name) ?? throw new InvalidOperationException(mode + " needs " + name);
 
-            var json = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(registry));
-            var entry = (Dictionary<string, object>)((Dictionary<string, object>)json["items"])[name];
-            _title = (string)entry["title"];
-            string recorded = (string)entry["publishedFileId"];
-            Check((string)json["appId"] == AppId && (string)json["visibility"] == "Unlisted" &&
-                _title == (name == "ScrapyardCore" ? "Scrapyard Core" : "Scrapyard Example") + TestSuffix, "Unexpected registry");
-
+            _package = Path.GetFullPath(Needed("--package")).TrimEnd('\\');
+            _manifestHash = Needed("--manifest");
             InspectPackage();
             if (mode == "inspect") return;
+
+            _title = Needed("--title");
+            _description = mode == "submit-empty" ? Needed("--description") : Option("--description");
+            bool creates = mode == "preflight" || mode == "allocate";
+            var id = PublishedFileId_t.Invalid;
+            if (creates) Check(Option("--id") == null, mode + " is for a new item and takes no --id");
+            else
+            {
+                Check(ulong.TryParse(Needed("--id"), NumberStyles.None, CultureInfo.InvariantCulture, out ulong number) && number > 0, "The id is no number");
+                id = new PublishedFileId_t(number);
+            }
 
             Check(SteamAPI.Init(), "Steam not ready");
             try
             {
                 Check(SteamUser.BLoggedOn() && SteamUtils.GetAppID() == Game, "Wrong app or offline");
-                // The probe's item is known to be ours. If it isn't found as it should be, this is
-                // the wrong account, or Steam doesn't tell the truth about an item.
-                var probe = ReadItem(new PublishedFileId_t(ulong.Parse(ProbeId)));
-                Check(probe.m_eVisibility == Unlisted && probe.m_rgchTitle == ProbeTitle, "Probe ownership or visibility mismatch");
-
-                // Beside the registry, so that a creation that ended halfway is never repeated.
-                string idFile = Path.Combine(Path.GetDirectoryName(registry), name + "-test-id.txt");
-                if (mode == "preflight" || mode == "allocate")
+                if (creates)
                 {
-                    Check(recorded == null && !File.Exists(idFile), "Already attempted or recorded. Do not create another item.");
-                    CheckTitleIsFree();
+                    // Beside the package, so that a creation that ended halfway leaves a trace.
+                    string idFile = _package + ".id";
+                    Check(!File.Exists(idFile), "Already attempted. Do not create another item. See " + idFile);
+                    CheckNoneExists();
                     if (mode == "allocate") Allocate(idFile);
                     return;
                 }
-
-                Check(recorded != null && recorded != ProbeId && File.ReadAllText(idFile).Trim() == recorded,
-                    "Registry and local item record must agree");
-                var id = new PublishedFileId_t(ulong.Parse(recorded));
-                switch (mode)
+                if (mode == "submit-empty")
                 {
-                    case "verify":
-                        Verify(id);
-                        break;
-                    case "update":
-                        Verify(id);
-                        Submit(id);
-                        break;
-                    case "submit-empty":
-                        var info = ReadItem(id);
-                        Check(string.IsNullOrEmpty(info.m_rgchTitle) && info.m_nFileSize == 0, "Not an empty owned item");
-                        Submit(id);
-                        break;
-                    default:
-                        throw new InvalidOperationException("Unknown operation");
+                    var info = ReadItem(id);
+                    Check(string.IsNullOrEmpty(info.m_rgchTitle) && info.m_nFileSize == 0, "Not an empty owned item");
                 }
+                else Verify(id);
+                if (mode != "verify") Submit(id);
             }
             finally
             {
@@ -129,9 +120,11 @@ namespace Scrapyard.Workshop
 
         private static void InspectPackage()
         {
-            Check((int)Unlisted == 3 && Digest(_manifest) == _manifestHash, "Unexpected manifest or visibility");
+            Check((int)Unlisted == 3, "Unexpected visibility");
+            string manifest = _package + ".sha256";
+            Check(string.Equals(Digest(manifest), _manifestHash, StringComparison.OrdinalIgnoreCase), "Unexpected manifest");
             var listed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var line in File.ReadAllLines(_manifest))
+            foreach (var line in File.ReadAllLines(manifest))
             {
                 // The hash, two spaces, the path.
                 string relative = line.Substring(66);
@@ -141,7 +134,8 @@ namespace Scrapyard.Workshop
             }
             Check(!Directory.GetDirectories(_package, "*", SearchOption.AllDirectories).Any(IsLink), "Folder link");
             Check(listed.SetEquals(Directory.GetFiles(_package, "*", SearchOption.AllDirectories)), "Unlisted file in package");
-            Console.WriteLine(_title + ": " + listed.Count + " checked files; Unlisted, tag mod");
+            Check(listed.Count > 0, "Empty package");
+            Console.WriteLine(listed.Count + " checked files in " + _package);
         }
 
         // --- Steam ---
@@ -177,14 +171,15 @@ namespace Scrapyard.Workshop
         private static void Verify(PublishedFileId_t id)
         {
             var info = ReadItem(id);
-            Check(info.m_rgchTitle == _title && info.m_rgchTags.Split(',').Contains("mod"), "Unexpected title or mod tag");
+            Check(info.m_rgchTitle == _title && info.m_rgchTags.Split(',').Contains("mod"), "Unexpected title or mod tag: " + info.m_rgchTitle + " / " + info.m_rgchTags);
             Check(info.m_eVisibility == Unlisted, "Unexpected visibility: " + info.m_eVisibility);
             // Only the date shows whether an update that timed out arrived.
             Console.WriteLine("Last updated UTC " + new DateTime(1970, 1, 1).AddSeconds(info.m_rtimeUpdated).ToString("s"));
             Console.WriteLine("Verified item " + id + " Unlisted");
         }
 
-        private static void CheckTitleIsFree()
+        /// <summary>That no item of the owner has the title, or none, as one has whose first submission is missing.</summary>
+        private static void CheckNoneExists()
         {
             uint read = 0;
             for (uint page = 1; ; page++)
@@ -198,7 +193,8 @@ namespace Scrapyard.Workshop
                     for (uint i = 0; i < response.m_unNumResultsReturned; i++)
                     {
                         Check(SteamUGC.GetQueryUGCResult(query, i, out var info), "Item list read failed");
-                        Check(info.m_rgchTitle != _title, "Item exists, resolve registry first: " + info.m_nPublishedFileId);
+                        Check(info.m_rgchTitle != _title, "There is an item with this title: " + info.m_nPublishedFileId);
+                        Check(!string.IsNullOrEmpty(info.m_rgchTitle), "There is an item without a title: " + info.m_nPublishedFileId);
                     }
                     read += response.m_unNumResultsReturned;
                     if (read >= response.m_unTotalMatchingResults) break;
@@ -209,7 +205,7 @@ namespace Scrapyard.Workshop
                     SteamUGC.ReleaseQueryUGCRequest(query);
                 }
             }
-            Console.WriteLine("No existing test item with this title");
+            Console.WriteLine("No item with this title and none without one");
         }
 
         private static void Allocate(string idFile)
@@ -230,10 +226,11 @@ namespace Scrapyard.Workshop
             // Before the content: an empty item's visibility isn't known.
             Check(SteamUGC.SetItemVisibility(edit, Unlisted), "Unlisted setting refused");
             Check(SteamUGC.SetItemTags(edit, new[] { "mod" }), "Mod tag refused");
-            Check(SteamUGC.SetItemTitle(edit, _title) && SteamUGC.SetItemDescription(edit, Description), "Metadata refused");
+            Check(SteamUGC.SetItemTitle(edit, _title), "Title refused");
+            if (_description != null) Check(SteamUGC.SetItemDescription(edit, _description), "Description refused");
             InspectPackage();
             Check(SteamUGC.SetItemContent(edit, _package), "Content refused");
-            var sent = Await<SubmitItemUpdateResult_t>(SteamUGC.SubmitItemUpdate(edit, "Scrapyard development test build"));
+            var sent = Await<SubmitItemUpdateResult_t>(SteamUGC.SubmitItemUpdate(edit, null));
             Check(sent.m_eResult == EResult.k_EResultOK && sent.m_nPublishedFileId == id, "Submit: " + sent.m_eResult);
             Check(!sent.m_bUserNeedsToAcceptWorkshopLegalAgreement, AgreementNeeded);
             Verify(id);

@@ -85,65 +85,41 @@ and how to prove a save. The [checks](notes/testing.md#checks-with-a-player) are
 
 ## Workshop
 
-There are three test items: the core, the example and the signal probe. Their ids are in the [test item
-registry](../tools/Workshop/WorkshopTestItems.json). They are separate from any release item. An item may keep an older build
-that was tested, so don't expect the newest code in it.
+The test items. They are separate from any release item, and each may keep an older build that was tested, so don't
+expect the newest code in it.
+
+| Id | Title | Mod |
+| --- | --- | --- |
+| 3856055120 | `Scrapyard Core (development test)` | `mods/ScrapyardCore` |
+| 3856055153 | `Scrapyard Example (development test)` | `mods/ScrapyardExample` |
+| 3855806580 | `Scrapyard Signal Probe (development test)` | `tests/probes/ScrapyardSignalProbe`, finished |
+
+How to upload is in the [readme of the upload tool](../projects/WorkshopUpload/README.md). What follows holds besides.
 
 ### Rules
 
-- **Hendrik approves each upload:** the exact package and the exact target item.
-- **Always update these items, never create a replacement.** An id of `null` in the registry means only that none is
-  recorded there, not that no item exists.
+- **Hendrik approves each upload:** the exact package and the exact target item. He also decides after a creation that
+  may have failed whether another one is made.
+- **Always update these items, never create a replacement.**
 - **An item is Unlisted (value 3) from its very first submission.** Never publish it with another visibility first. If
   no tool can guarantee that, stop before the upload and ask Hendrik. Anyone with the link can open an Unlisted item,
   and Steam leaves it out of its global search ([Steam's visibility
   rules](https://partner.steamgames.com/doc/api/ISteamRemoteStorage#ERemoteStoragePublishedFileVisibility)).
-- **Never publish from the game's Mods screen.** It makes the item public.
-- **Upload only a staged copy outside the repository.** It has the files of the mod that git tracks, without `.gitkeep`,
-  `modinfo.sbmi`, caches (`*.sbcB5`), the testing mod, probes and tools. Server configuration, logs, credentials, the
-  registry and the id files never go into a package.
-- Write ids as decimal strings. Record a new id at once, in the id file and in the registry, also when the submission
-  after it fails.
-- Never delete, rename or show the item of the signal probe. The tool checks it before every upload and refuses without
-  it.
+- **Never publish from the game's Mods screen.** It makes the item public (read in the game's code).
+- **Upload only what `stage` made.** The testing mod, tools, server configuration, logs and credentials never go
+  into a package.
+- Write a new id into the table above at once, also when the submission after it fails.
 
-### An update, step by step
+### Around an update
 
-    powershell -File tools/Workshop/Publish-TestItem.ps1 -Mode stage -Item ScrapyardCore -Staging <folder>
-    powershell -File tools/Workshop/Publish-TestItem.ps1 -Mode update -Item ScrapyardCore -Staging <folder> -Approved <SHA-256>
-
-The other modes are in the [notes](notes/testing.md#the-upload-tool).
-
-1. Commit, then run `stage`. It takes the package from the last commit, writes the manifest with the SHA-256 of each
-   file, checks both and lists the files. Show Hendrik the contents and the target, and wait for the approval.
-2. Stop the player server. Run `verify`, then `update`, both with the SHA-256 that `stage` printed for the manifest. The
-   last line of each must be `Verified item … Unlisted`.
+1. Show Hendrik the list of files that `stage` printed and the target, and wait for the approval.
+2. Stop the player server before `update`.
 3. Let the player server and an unchanged client download the item. Compare the hashes of the files on both sides with
    the manifest, without the caches the game makes. **A stale copy makes the test invalid.** The client can still have
    an old copy, or load a mod of the same name from its local `Mods` folder. Look in its log which path it loaded.
 
 The dedicated server signs in to Steam anonymously and can download an Unlisted item by its id. Mask account ids in
 saved output.
-
-### After a timeout or an error
-
-The tool waits 90 seconds for each answer of Steam, then says
-`Steam callback failed or timed out. Inspect the item before retrying.` Steam may have done the work all the same.
-
-- **Never repeat a creation** (`allocate`).
-- **An empty id file means** that a creation was tried and its result was not recorded. An item may exist. `allocate`
-  writes the empty file before it asks Steam for the item, and the id into it afterwards. `preflight` and `allocate`
-  then refuse with `Already attempted or recorded. Do not create another item.`
-- **Don't delete the empty file to get on.** Look through Hendrik's Workshop items first, also for one without a title.
-  If the item is there, write its id into the id file and the registry and go on with `submit-empty`. Only when it is
-  certain that there is none may the file go, and Hendrik decides that.
-- **After a timeout in `update`,** run `verify` before anything else. It passes with the old content too. Only the date
-  it prints and the hashes of a fresh download show whether the new content arrived. If it did not, `update` can be
-  repeated for the same package.
-- **After a timeout in `submit-empty`,** run `verify`. If it passes, the submission arrived, and `submit-empty` would
-  now refuse because the item has a title. Go on with `update`.
-- `Workshop agreement needed` means that the owner has to accept Steam's Workshop agreement. In `allocate` the id is
-  already recorded then: don't create again.
 
 ## Documents
 

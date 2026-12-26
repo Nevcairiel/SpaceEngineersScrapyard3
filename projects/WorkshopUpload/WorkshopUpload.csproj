@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Uploads the test items to the Workshop. Run it with tools\Workshop\Publish-TestItem.ps1.
+  <!-- Uploads a mod to an item on the Workshop. Run it with tools\Publish-Mod.ps1.
        It takes Steam's libraries from the game. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -13,7 +13,6 @@
       <HintPath>$(SpaceEngineersBin)\Steamworks.NET.dll</HintPath>
       <Private>true</Private>
     </Reference>
-    <Reference Include="System.Web.Extensions" />
     <None Include="$(SpaceEngineersBin)\steam_api64.dll" Link="steam_api64.dll" CopyToOutputDirectory="PreserveNewest" />
     <None Include="steam_appid.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

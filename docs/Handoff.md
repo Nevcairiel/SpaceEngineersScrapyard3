@@ -162,7 +162,8 @@ Hendrik has approved none of these yet. The design is made for the first four.
 - **The schema on the web.** Whether `Scrapyard.xsd` is hosted somewhere, so that content mods need no copy, is decided
   with the publishing. Hendrik wants nothing done about it until then.
 - **The Workshop.** The release needs items of its own, separate from the test items, and Hendrik's approval for each
-  upload. The converted mod has no item yet, and the tool for uploads takes only the core and the example so far.
+  upload. The converted mod has no item yet. The
+  [upload tool](../projects/WorkshopUpload/README.md) can only make Unlisted ones.
 
 ## Work folders
 

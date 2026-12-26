@@ -20,7 +20,6 @@ game wasn't noted for most of what is said of the game and of Torch here. The ru
 - [Checking a change of the loader](#checking-a-change-of-the-loader)
 - [Judging a spawned vehicle](#judging-a-spawned-vehicle)
 - [Timing picks and the display](#timing-picks-and-the-display)
-- [The upload tool](#the-upload-tool)
 - [Preparing a session with a player](#preparing-a-session-with-a-player)
 - [Checks with a player](#checks-with-a-player)
 - [The game's editor link](#the-games-editor-link)
@@ -776,45 +775,6 @@ compared with them:
 - Time the server's work apart from the drawing, and take the intervals between drawn frames without a pick as well. If
   a long frame falls together with a pick, repeat the whole series. Only a gap that comes back at the same stage counts.
 - There is no limit that has to be met.
-
-## The upload tool
-
-`projects/WorkshopUpload` uploads the core and the example to their test items, and
-`tools/Workshop/Publish-TestItem.ps1` runs it. When and how to use them is in [Testing.md](../Testing.md#workshop).
-
-- The script's mode `stage` makes the package from the last commit, without `.gitkeep`. The other modes are the
-  program's. The script builds and starts it, hides account ids, and refuses to upload while `Torch.Server` runs.
-- The program takes Steam's libraries from the game's `Bin64`. For everything except `stage` and `inspect` the Steam
-  client must run, signed in as the owner of the items.
-- The package is `<staging root>\<item name>`. The manifest is `<staging root>\<item name>.sha256`, beside the package
-  and not in it. It has one line for each file: the SHA-256 in upper case, two spaces, the path relative to the package.
-  The last argument is the SHA-256 of the manifest itself, also in upper case, as `Get-FileHash` gives it.
-- Every mode first compares the package with the manifest. It refuses a changed file, a file that is not in the
-  manifest, and a link.
-
-| Mode | What it does |
-| --- | --- |
-| `inspect` | Only this comparison, without Steam |
-| `verify` | Reads the item: id, app, owner, title, tag `mod`, Unlisted, and prints when it was last updated. It says nothing about the content |
-| `update` | `verify`, then submits visibility, tag, title, description and content, then `verify` again |
-| `preflight` | For a new item: no id is recorded, no id file exists, and none of the owner's items has the title |
-| `allocate` | `preflight`, then creates an empty item. Uploads nothing |
-| `submit-empty` | The first submission, only for an own item without title and content |
-
-- `update`, `verify` and `submit-empty` need the same id in the registry and in `<item name>-test-id.txt` beside it.
-  After `allocate` the id has to be put into the registry by hand.
-- Every mode with Steam first checks that the item of the signal probe is there, belongs to the same owner, is Unlisted
-  and has its title. So **no upload works any more when that item is deleted, renamed or made visible.**
-- The tool knows only the names `ScrapyardCore` and `ScrapyardExample`. The converted content needs a change of its
-  source and an entry in the registry.
-- There is no tool for the item of the signal probe. What it holds is `tests/probes/ScrapyardSignalProbe`.
-- **Why it sets Unlisted before any content:** Steam gives out the id before it takes visibility and content
-  ([sequence](https://partner.steamgames.com/doc/features/workshop/implementation)), and does not say which visibility
-  the empty item has. So the tool sets it and checks that this was accepted
-  ([`SetItemVisibility`](https://partner.steamgames.com/doc/api/ISteamUGC#SetItemVisibility)).
-- The tag of a mod in the Workshop is `mod` (read in the game's code).
-- **Why never from the game's Mods screen:** `MyGuiScreenMods` passes `MyPublishedFileVisibility.Public` to
-  `MyWorkshop.PublishModAsync` (read in the game's code).
 
 ## Preparing a session with a player
 
