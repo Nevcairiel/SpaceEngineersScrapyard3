@@ -2,7 +2,7 @@
 
 What was learned about the authoring tool as an item in the game, about measuring one piece from another, about finding
 what a build stands on, and about the tool's previews, panels and modes, with Ground and Loot. How an author uses all
-this is in the [author guide](../Content-XML.md#measure-an-original-build), what it is for in the
+this is in the wiki under [Measure a build](../../wiki/Measure-a-build.md), what it is for in the
 [design](../Design.md#10-configuration-and-admin).
 
 What was read in the game or seen by a player was so in version 01_211_019 for the tool's item, the delivery of results
@@ -908,7 +908,7 @@ own.
 ## Clipboard precision
 
 After an exact export succeeded, `MeasureClient` asks `PinXml.Clipboard` for a shorter text. The rule for authors is in
-the [author guide](../Content-XML.md#precision-of-copied-pins).
+the wiki under [Precision of copied pins](../../wiki/Measure-a-build.md#precision-of-copied-pins).
 
 - It rounds the original doubles, ties to even, to three decimals for offsets and four for directions and yaw. A yaw
   that rounds to 360° becomes 0. The text is read back with `DefinitionBuilder.Pinned`.

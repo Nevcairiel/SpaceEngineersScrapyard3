@@ -14,7 +14,7 @@ nobody else sees them in the chat. Only an admin can use them.
 | `/sy errors` | Lists what is wrong with the content and the settings |
 | `/sy diagnostics` | A report on the running server, with all players and themes |
 | `/sy debug` | [More detail in the log](Logs-and-messages.md#logs) |
-| `/sy show`, `/sy measure`, `/sy ground`, `/sy loot`, `/sy tool` | Only for authors of content |
+| `/sy show`, `/sy measure`, `/sy ground`, `/sy loot`, `/sy tool` | Only for [authors of content](Try-your-content.md) |
 
 - Others get one refusal, and after that no answer in the same session of the server, also when they join again.
 - Whoever is made an admin can use the commands at once.
@@ -241,13 +241,15 @@ has the full text.
 settings had errors at the load. Mere warnings don't cause it. `/sy errors` lists each one with its mod, its file and
 what to do.
 
-The pages for authors have more on content and on measuring your own builds: Inspect a loaded world, the SY Authoring
-Tool, loot rules and the ground under a grid.
+The pages for authors have more on content and on measuring your own builds: [Inspect a loaded
+world](Try-your-content.md#inspect-a-loaded-world), [the SY Authoring
+Tool](Measure-a-build.md#use-the-sy-authoring-tool), [loot rules](Loot-and-datapads.md#check-loot-rules) and [the ground
+under a grid](Measure-a-build.md#preview-a-groundoffset).
 
 ## Who can use the SY Authoring Tool
 
-The tool is for authors who measure builds for their content. You don't need it to run a world. How to use it is in the
-pages for authors.
+The tool is for authors who measure builds for their content. You don't need it to run a world. How to use it is under
+[Use the SY Authoring Tool](Measure-a-build.md#use-the-sy-authoring-tool).
 
 - **Only admins find it** in the game's item menu (G). After you gave somebody admin rights or took them away, they have
   to close the menu and open it again. Just after joining, it can take a moment to appear.

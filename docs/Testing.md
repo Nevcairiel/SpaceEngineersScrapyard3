@@ -127,6 +127,10 @@ saved output.
 After a change to a document, a heading or a file that one links to. It checks every link in this repository and in
 SY-Content, and the rules for the pages in `wiki`.
 
+The unit tests hold the pages of the wiki to the code: every command and setting that a page names must exist, and every
+`xml` block of a written page must load without an error or a warning. An example is seldom a whole file, so the test
+puts it where it belongs. For an element it doesn't know yet, add its place to `WikiExampleTests.Surround`.
+
 **The wiki is published by a GitHub Action,** `.github/workflows/wiki.yml`, after each push to `master` that changes
 `wiki`. It checks nothing, so run the link check and the unit tests before. What was edited in the browser is lost, as
 the wiki becomes what the folder is. To see the result before a push, clone the wiki and run:

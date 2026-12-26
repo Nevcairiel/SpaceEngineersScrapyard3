@@ -274,7 +274,8 @@ taken out of the middle, alone with what stood under it (`TakeOut`).
 
 ## A structure's Yaw
 
-What `Yaw` on a structure means is in the [author guide](../Content-XML.md). In the code:
+What `Yaw` on a structure means is in the wiki under [Which way it faces](../../wiki/Structures.md#which-way-it-faces).
+In the code:
 
 - **The definition keeps the angle.** `PieceMeasurer` turns the facing it has found, about that facing's up. `Up` and
   `Forward` of the definition stay null then. `OrientationSource.Override` means those two only.
@@ -460,7 +461,8 @@ trees were cleared first.
 
 The planner takes the height of a plain pinned piece from its parent, not from the terrain. So on uneven ground such a
 piece also floats or is buried, which no hold cures. A piece pinned with `OnGround="true"` is held for its ground like a
-scattered one, and is meant for this ([author guide](../Content-XML.md)). So the engine was not changed.
+scattered one, and is meant for this ([wiki](../../wiki/Pools-and-slots.md#pinned-to-the-ground-beside-its-parent)). So
+the engine was not changed.
 
 ### Parts that split off
 

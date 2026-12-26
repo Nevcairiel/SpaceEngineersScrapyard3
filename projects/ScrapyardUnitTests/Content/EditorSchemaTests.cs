@@ -31,7 +31,7 @@ namespace Scrapyard.UnitTests.Content
             return set;
         }
 
-        private static List<string> Errors(XDocument doc)
+        internal static List<string> Errors(XDocument doc)
         {
             var errors = new List<string>();
             doc.Validate(Schema, (s, e) => errors.Add(e.Message));

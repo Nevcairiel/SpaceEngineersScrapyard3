@@ -680,7 +680,7 @@ exception.
 ## Left on purpose
 
 - **A label such as `Fuel / Water` is withheld in a report** (`UnsafeSlash`). Hendrik left it. The content isn't touched
-  by it, and the author guide says what `[path withheld]` means.
+  by it, and the wiki says what `[path withheld]` means.
 - **A command over 1983 bytes gets no answer.** The server only logs it. It has happened with a real client: `/sy theme`
   with an unknown id of 2800 characters made a message of 2827 bytes. Ids of 80, 320 and 720 characters got through.
   Hendrik left it, as such a line is an error in any case.

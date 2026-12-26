@@ -502,8 +502,8 @@ Read:
 - **A plain pinned piece is not held for ground.** It lies on its parent's grid, which has collision. A piece pinned
   with `OnGround="true"` is held for its ground as a scattered one is.
 - **A plain pinned piece beside its parent,** at the height of the terrain, is not held either. Some sink in or tip
-  over, measured in [planning](planning.md). `OnGround="true"` is meant for this use, see the [author
-  guide](../Content-XML.md#pinned-at-a-fixed-spot).
+  over, measured in [planning](planning.md). `OnGround="true"` is meant for this use, see the wiki under [Pinned to the
+  ground](../../wiki/Pools-and-slots.md#pinned-to-the-ground-beside-its-parent).
 - **By reading, one place is open to a needless wait.** The rays run along the piece's up. A level piece exactly at one
   of the six places where a world axis through the planet's centre meets the ground could get no hit (see [Rays, terrain
   and tyres](#rays-terrain-and-tyres)). It would be held for the full 60 ticks and let go with the warning. Not seen,

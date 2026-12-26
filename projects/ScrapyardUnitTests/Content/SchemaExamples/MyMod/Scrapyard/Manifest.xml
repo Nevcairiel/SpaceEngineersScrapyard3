@@ -2,7 +2,7 @@
 <!--
   With OtherMod beside it, the examples in the editor schema. The first of each element and
   attribute is shown, so a short and typical one has to come first. Names and values follow
-  the guide for authors.
+  the pages of the wiki for authors.
 -->
 <ScrapyardManifest SchemaVersion="1" Id="MyMod">
   <Defaults Owner="SCRAP" Loot="BasicLoot" />

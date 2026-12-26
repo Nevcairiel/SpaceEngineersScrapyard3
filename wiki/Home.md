@@ -9,6 +9,10 @@ who travel there. What it places comes from content mods, which anyone can write
   checks that it works. Then [Where clusters appear and how long they
   stay](Where-clusters-appear-and-how-long-they-stay.md) says what to expect, and [Commands](Commands.md) how to place
   one yourself.
+- **You make content of your own:** you have your prefabs and write XML files that say how they stand together.
+  Scrapyard needs no script from you. [Start a content mod](Start-a-content-mod.md) begins with a small farm, and [Try
+  your content](Try-your-content.md) shows how to see it in the game. [Content elements](Content-elements.md) lists
+  everything that a file can have.
 - **Something looks wrong:** [Logs and messages](Logs-and-messages.md) explains what Scrapyard writes and what to do.
 
 ## Words
@@ -31,3 +35,12 @@ Some words come up again and again on these pages:
   Owner. What starts with `/sy` is a command that an admin types into the game's chat.
 - **A tick** is one step of the game. There are 60 in a second at full simulation speed. If the server is slower, a time
   in ticks takes longer.
+
+Authors of content need some more:
+
+- **A prefab** is the game's own file with one or more grids. You make it in the game. A structure is a prefab with the
+  rules for how it stands on the ground.
+- **A pool** is a list of structures from which one is drawn by chance.
+- **A slot** is a place where something else goes, inside or beside a structure. The grid that has the slot is the
+  **parent** of what comes there.
+- **An anchor** is the grid in the middle of a theme, with the slots around it.

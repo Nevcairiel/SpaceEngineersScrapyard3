@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -62,7 +63,8 @@ namespace Scrapyard.UnitTests.Wiki
                         AdminCommand result;
                         string error;
                         right = words.Length == 2 && CommandCatalogue.Default.Find(words[1]) != null
-                            || AdminCommands.TryParse(command, out result, out error);
+                            // The place is pasted behind the word.
+                            || AdminCommands.TryParse(command.EndsWith(" at", StringComparison.Ordinal) ? command + " 1 2 3" : command, out result, out error);
                         typed++;
                     }
                     else if (right && words.Length > 1 && words[1] != "[help]") right = CommandCatalogue.Default.Find(words[1]) != null;

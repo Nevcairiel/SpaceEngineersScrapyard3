@@ -1,8 +1,8 @@
 # Content: finding, reading and measuring it
 
 How the engine finds the content files of a mod, reads them and works out what a prefab is, and what the game forces on
-it there. What the elements mean to an author stands in the [author guide](../Content-XML.md), why they are as they are
-in the [design](../Design.md#4-content-model).
+it there. What the elements mean to an author stands in the [wiki](../../wiki/Home.md), why they are as they are in the
+[design](../Design.md#4-content-model).
 
 Where no version of the game is named, it wasn't noted for what was read in its code. The automatic tests of the schema
 ran on 1.211.019. What is called *tested* on this page is tested in the game by the cases `content-files-readable` and
@@ -315,10 +315,10 @@ dotnet run --project projects/ContentSchema -- --check
 Building and testing never write these files. The unit tests compare them with the generator byte for byte.
 
 The examples in the XSD and on the page come from the mods `MyMod` and `OtherMod` in `SchemaExamples`, found by
-`ExampleKey`. Authors read them, so names and values are those of the guide, and nothing else is tested with these
-files. The first of each element and attribute is taken, so a short and typical one has to stand first. What isn't there
-comes from `SchemaExamples/Restricted.xml`: uses that are ignored or forbidden. That file is no valid content and gives
-errors on purpose.
+`ExampleKey`. Authors read them, so names and values are those of the wiki, and nothing else is tested with these files.
+The first of each element and attribute is taken, so a short and typical one has to stand first. What isn't there comes
+from `SchemaExamples/Restricted.xml`: uses that are ignored or forbidden. That file is no valid content and gives errors
+on purpose.
 
 ### Tests with valid content
 

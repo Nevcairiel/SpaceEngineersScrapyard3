@@ -1,13 +1,13 @@
 # Scrapyard: design
 
-This is why the engine works as it does, and how it works inside. What an author of content sees and writes is in the
-[author guide](Content-XML.md), and what an admin or a player sees is in the [wiki](../wiki/Home.md). A rule from
-them is named here only as far as its reason needs it. What the game does, and what was measured, is in the
-[notes](notes), sorted by topic. What is still open is in the [handoff](Handoff.md).
+This is why the engine works as it does, and how it works inside. What an author of content sees and writes, and what an
+admin or a player sees, is in the [wiki](../wiki/Home.md). A rule from them is named here only as far as its reason
+needs it. What the game does, and what was measured, is in the [notes](notes), sorted by topic. What is still open is in
+the [handoff](Handoff.md).
 
-**A piece** is one placed structure with all its grids. The author guide, the wiki and the messages call it *a grid* and
-what hangs on it *subgrids*, as players do. Here, in the notes and in the code the word stays, as one piece can have
-many grids and the difference matters: tracking, claiming and splits go by the single grid.
+**A piece** is one placed structure with all its grids. The wiki and the messages call it *a grid* and what hangs on it
+*subgrids*, as players do. Here, in the notes and in the code the word stays, as one piece can have many grids and the
+difference matters: tracking, claiming and splits go by the single grid.
 
 - [1. Intent](#1-intent)
 - [2. Goals, non-goals, anti-goals](#2-goals-non-goals-anti-goals)
@@ -98,13 +98,13 @@ The manifest can hold content itself and list further files. All definitions go 
 then: a change counts from the next load.
 
 **Ids are local to a mod.** The `Id` of a manifest is the namespace of everything the mod defines. The rules an author
-follows are in the guide under [Ids and other mods](Content-XML.md#ids-and-other-mods). The reasons:
+follows are in the wiki under [Ids and other mods](../wiki/Start-a-content-mod.md#ids-and-other-mods). The reasons:
 
 - A plain id means the mod's own definition and never falls through to another mod's. If it did, what a reference means
   would depend on which other mods are loaded.
 - Two mods can use the same id, so two add-ons that wrap the same prefab don't get in each other's way.
-- [Whose a name in a profile is](Content-XML.md#ids-and-other-mods) follows from what its writer could see: it can't
-  mean anything else.
+- [Whose a name in a profile is](../wiki/Start-a-content-mod.md#ids-and-other-mods) follows from what its writer could
+  see: it can't mean anything else.
 - An add-on can only add. It can't change or replace what another mod defines. Loot rules, datapad sets and processing
   rules can't be extended, as they are tailored to their mod. The same mechanism could cover them later.
 - A second mod with a manifest `Id` that is already taken is not used at all, with an error.
@@ -180,7 +180,8 @@ What each element and attribute takes is in `Scrapyard.xsd`, which is made from 
 
 Every structure has one frame: an up, a forward and a pivot. Ground height, the footprint, pinned offsets and the
 measuring tool all use it. The tilt a prefab happens to be saved with never matters. How an author sees it is in [Which
-way it faces](Content-XML.md#which-way-it-faces) and [The pivot and the box](Content-XML.md#the-pivot-and-the-box).
+way it faces](../wiki/Structures.md#which-way-it-faces) and [The pivot and the
+box](../wiki/Structures.md#the-pivot-and-the-box).
 
 **Orientation.**
 
@@ -215,7 +216,7 @@ longer keeps other pieces away from the jib.
 #### Ground height
 
 The pivot says where a piece stands on the map. Its height comes from the terrain under the whole footprint. What an
-author sees of it is in [How high it stands](Content-XML.md#how-high-it-stands).
+author sees of it is in [How high it stands](../wiki/Structures.md#how-high-it-stands).
 
 **The samples** lie on a grid under the footprint: in each direction the smallest odd number of points, three at least,
 that are at most one step apart. The step is 5 m on a planet with a radius of 60 km or more. Below that it shrinks with
@@ -226,7 +227,7 @@ have the same number of pixels on every planet, so the relief of a small one is 
   counted: it would lift a vehicle into the air, or hold ground against a building that it doesn't stand on.
 - A piece takes 100,000 samples at most. A footprint that needs more is a typing error of kilometres and stands nowhere.
 
-**A piece with a static grid** [is sunk](Content-XML.md#how-high-it-stands), by its offset or by what
+**A piece with a static grid** [is sunk](../wiki/Structures.md#how-high-it-stands), by its offset or by what
 `Spawn.StaticBurial` asks for, whichever is deeper.
 
 - The 0.5 m of that setting allow for terrain between the samples.
@@ -258,7 +259,7 @@ its heading.
   25° is a last check, so that nothing is spawned where it is hard to reach, and it stays under the 30° from which most
   planets add surface detail that the engine doesn't see ([§5.2](#52-choosing-a-site)). Content may set more.
 - `MaxHeightVariation` is the difference between the highest and the lowest sample. For a dynamic piece the samples are
-  first measured from that plane, as [its author is told](Content-XML.md#how-even-the-ground-must-be).
+  first measured from that plane, as [its author is told](../wiki/Structures.md#how-even-the-ground-must-be).
 - Heights are measured along the up at the pivot. So level ground reads as dropping towards the ends of a long piece:
   150 m from the pivot by 0.19 m on a planet of 60 km, and by 1.2 m on a moon of 9.5 km.
 - The curve of the planet is ignored *between* the pieces of a cluster: gaps, overlaps and the steps of a line are
@@ -271,7 +272,8 @@ hang. Locked landing gear isn't such a link, as a vehicle that stands on its gea
 
 #### Poses
 
-A structure can list ways to lie, see [Let a grid lie in several ways](Content-XML.md#let-a-grid-lie-in-several-ways).
+A structure can list ways to lie, see [Let a grid lie in several
+ways](../wiki/Structures.md#let-a-grid-lie-in-several-ways).
 
 - **Every pose that turns the piece is measured at the load,** as a piece of its own with its box, pivot, wheels and
   height. Everything else is the structure's and the same for all.
@@ -308,7 +310,7 @@ content.
 
 #### Slots and placements
 
-What an author can write is under [Slots](Content-XML.md#slots). This is how the engine reads it.
+What an author can write is under [Slots](../wiki/Pools-and-slots.md#slots). This is how the engine reads it.
 
 **Distances** are open ground between footprints and not between pivots, so "5 to 10 m" means the same beside a small
 silo and a long bridge. Each footprint is a rectangle on the map, turned by the heading of the piece, and the gap is the
@@ -360,11 +362,11 @@ so pieces of different length join. Each has one place and one try.
 - The line always runs one way from its first piece, also on an anchor. So the centre of the cluster, its signal and the
   theme's other slots are at the start of the line, and the radius covers the whole length from there. That is accepted.
 
-**When a [required slot](Content-XML.md#slots) fails,** its owner is taken back with everything already placed under it,
-and its spot counts as failed. An owner that finds no other spot is dropped if it is optional, and blocks its own owner
-if it is required. Once a required slot has failed, the owner's later slots aren't tried. Only a required slot of the
-theme or of the anchor rejects the site. A slot that isn't used, because of its `Chance`, its conditions or a roll of
-"nothing", is no failure: that is the content's own choice.
+**When a [required slot](../wiki/Pools-and-slots.md#slots) fails,** its owner is taken back with everything already
+placed under it, and its spot counts as failed. An owner that finds no other spot is dropped if it is optional, and
+blocks its own owner if it is required. Once a required slot has failed, the owner's later slots aren't tried. Only a
+required slot of the theme or of the anchor rejects the site. A slot that isn't used, because of its `Chance`, its
+conditions or a roll of "nothing", is no failure: that is the content's own choice.
 
 #### Themes
 
@@ -376,7 +378,7 @@ mod of the anchor has no say, as the theme decides how its place is called.
 
 #### Loot rules
 
-What an author writes is under [Loot and datapads](Content-XML.md#loot-and-datapads). The reasons:
+What an author writes is under [Loot and datapads](../wiki/Loot-and-datapads.md). The reasons:
 
 - **The amount is counted per structure,** over all its grids, so a rule means the same in every theme.
 - **A structure that says what it holds keeps that in every theme,** and everything else takes the loot of the theme.
@@ -410,8 +412,8 @@ reasons for their limits:
 
 Old content repeated the same values in every file. `Defaults` in the manifest and profiles hold them once.
 
-- Profiles don't inherit from each other, so for [each step of a value](Content-XML.md#values-that-hold-for-many) there
-  is only one place to look.
+- Profiles don't inherit from each other, so for [each step of a
+  value](../wiki/Start-a-content-mod.md#values-that-hold-for-many) there is only one place to look.
 - Lists replace and don't add. If they added, nothing could be taken away.
 - `Defaults` count only within their own mod. A profile that another mod uses gives the values written in it, and
   nothing of the defaults of its mod.
@@ -771,8 +773,8 @@ together.
 What this gains is in the [notes](notes/grids.md#what-loading-costs).
 
 **Trees.** A dynamic piece set on a tree is thrown and loses blocks, so the engine clears the trees where the pieces of
-a cluster stand. What an author and an admin see of it is in the author guide and the wiki
-([author](Content-XML.md#what-happens-when-a-grid-appears),
+a cluster stand. What an author and an admin see of it is in the wiki
+([author](../wiki/Structures.md#what-happens-when-a-grid-appears),
 [admin](../wiki/Where-clusters-appear-and-how-long-they-stay.md#trees-at-a-cluster)).
 
 - *Which:* trees with their foot in the box of one of a piece's grids, seen from above in its own frame, or within 2.5 m
@@ -789,7 +791,7 @@ a cluster stand. What an author and an admin see of it is in the author guide an
 
 ### 6.2 Prefab processing
 
-Rules in the content remove blocks or empty inventories ([Processing rules](Content-XML.md#processing-rules)). They are
+Rules in the content remove blocks or empty inventories ([Processing rules](../wiki/Processing-rules.md)). They are
 applied to the copies before creation, so no player ever sees what they take away.
 
 **Parts that nothing holds.** A grid that is made from builders isn't checked for parts that don't hang together. So
@@ -812,7 +814,7 @@ Room for later: damage or unfinished blocks, colour and skin, removing a random 
 ### 6.3 Faction
 
 The content mod ships its faction as a vanilla definition, and the game creates it at each load if none has its tag. How
-it is written is in [Ship a faction for your clusters](Content-XML.md#ship-a-faction-for-your-clusters).
+it is written is in [Ship a faction for your clusters](../wiki/Start-a-content-mod.md#ship-a-faction-for-your-clusters).
 
 - **The engine never creates a faction.** The game's call for it cuts a tag to 4 characters, so `SCRAP` would become
   `SCRA`. With the definition there is nothing left to do.
@@ -928,8 +930,8 @@ here.
 ## 9. Signals
 
 A signal is a marker on the HUD for a cluster that nobody has visited. What a player sees and what removes a marker is
-in the wiki under [Signals](../wiki/Signals.md), and what a theme can say about it in the author guide under
-[The marker of a theme](Content-XML.md#the-marker-of-a-theme).
+in the wiki under [Signals](../wiki/Signals.md), and what a theme can say about it under [The marker of a
+theme](../wiki/Themes.md#the-marker-of-a-theme).
 
 **The model**
 
@@ -1037,8 +1039,8 @@ Long texts go into the clipboard, as a chat message holds little. They are priva
 ### 10.4 Authoring tool
 
 The tool and the commands `/sy measure`, `/sy ground` and `/sy loot` share one service on the server. How it is used is
-in the author guide from [Measure an original build](Content-XML.md#measure-an-original-build) on, and how it works in
-the [notes on authoring](notes/authoring.md). The decisions:
+in the wiki under [Measure a build](../wiki/Measure-a-build.md), and how it works in the [notes on
+authoring](notes/authoring.md). The decisions:
 
 - **Holding the tool gives no rights.** It is hidden from the menu of others, and the server checks each use.
 - **The author always picks the parent.** The tool never proposes one (Hendrik's decision), as a crate on a truck in a
@@ -1267,9 +1269,9 @@ in the world unvisited and the cleanup plugin never has to deal with it.
 
 **Lifecycle**
 1. **Created at loot time.**
-   - The lead is part of a **datapad entry** ([Datapads](Content-XML.md#datapads)), not of the loot rule. The text has
-     to match what the player finds, and only the entry knows both. Leads and plain stories sit in the same datapad set,
-     and the entry's `Weight` says how rare the lead is.
+   - The lead is part of a **datapad entry** ([Datapads](../wiki/Loot-and-datapads.md#datapads)), not of the loot rule.
+     The text has to match what the player finds, and only the entry knows both. Leads and plain stories sit in the same
+     datapad set, and the entry's `Weight` says how rare the lead is.
    - The entry sets:
      - `Lead`: the theme, or pool of themes, to place.
      - `LeadDistance`: distance range from the source cluster (e.g. 5–20 km). Falls back to the engine settings.
