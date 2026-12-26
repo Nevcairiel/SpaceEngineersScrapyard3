@@ -793,7 +793,7 @@ A datapad set has texts for the game's datapads. A rule puts them into the conta
 - Within one cluster no text comes twice. When all of a set are used, it gives no more there.
 - The indentation of the lines doesn't count. Blank lines between paragraphs stay.
 - **Write the text in one piece.** A comment in the middle makes the game drop all that stands before it. Scrapyard
-  reports it as `split by a comment or a CDATA section` and leaves the datapad out. Put comments outside the element.
+  reports it as `split by a comment` and leaves the datapad out. Put comments outside the element.
 - **Double every brace.** `{{` gives `{` and `}}` gives `}`. A single one is an error. For example, `Door code {{4711}}`
   shows as `Door code {4711}`.
 - **Words that the game translates:** the game has a name for each of its texts, such as `DisplayName_Item_Ice`. Write

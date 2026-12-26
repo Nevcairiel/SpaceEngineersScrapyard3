@@ -113,7 +113,8 @@ namespace Scrapyard.Engine.Content
                 Open around = open.Count > 0 ? open.Peek() : null;
                 bool textBefore = xml.Substring(textFrom, tag.Index - textFrom).Trim().Length > 0;
                 // A CDATA section is text too.
-                bool cdata = tag.Value.StartsWith(CDataStart, StringComparison.Ordinal) && tag.Length > CDataStart.Length + CDataEnd.Length;
+                bool section = tag.Value.StartsWith(CDataStart, StringComparison.Ordinal);
+                bool cdata = section && tag.Length > CDataStart.Length + CDataEnd.Length;
                 if (skipped == 0 && around != null && !around.TextReported && (textBefore || cdata))
                 {
                     string textProblem = null;
@@ -121,13 +122,15 @@ namespace Scrapyard.Engine.Content
                     {
                         textProblem = "text is written in <" + around.Name + ">, which takes none";
                     }
+                    else if (around.TextEnded)
+                    {
+                        // The serializer reads only the last piece of a text that a comment
+                        // splits, and drops the rest without a word.
+                        textProblem = "the text in <" + around.Name + "> is split by a comment, and only its last piece would be read. Write the text in one piece";
+                    }
                     else
                     {
-                        // The serializer reads only the last piece of a text that a comment or
-                        // a CDATA section splits, and drops the rest without a word.
-                        around.TextPieces += (textBefore ? 1 : 0) + (cdata ? 1 : 0);
-                        if (around.TextPieces > 1)
-                            textProblem = "the text in <" + around.Name + "> is split by a comment or a CDATA section, and only its last piece would be read. Write the text in one piece";
+                        around.HasText = true;
                     }
 
                     if (textProblem != null)
@@ -145,6 +148,11 @@ namespace Scrapyard.Engine.Content
                     }
                 }
                 textFrom = tag.Index + tag.Length;
+
+                // The serializer joins a CDATA section with the text beside it. Anything else
+                // ends the piece.
+                if (skipped == 0 && around != null && around.HasText && !section)
+                    around.TextEnded = true;
 
                 if (!tag.Groups["name"].Success)
                     continue;
@@ -373,8 +381,8 @@ namespace Scrapyard.Engine.Content
             public bool TextReported;
             public bool IsSignal;
 
-            /// <summary>How many pieces of text have come so far, in an element that takes text.</summary>
-            public int TextPieces;
+            /// <summary>Whether text has come so far, in an element that takes text, and whether something ended it.</summary>
+            public bool HasText, TextEnded;
 
             /// <summary>How many children of each name have come so far.</summary>
             public readonly Dictionary<string, int> Counts = new Dictionary<string, int>();

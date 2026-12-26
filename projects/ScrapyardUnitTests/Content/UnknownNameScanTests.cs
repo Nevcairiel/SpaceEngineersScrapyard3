@@ -257,14 +257,15 @@ namespace Scrapyard.UnitTests.Content
 
         [Theory]
         [InlineData("First.\n<!-- note -->\nSecond.", 4)]
-        [InlineData("<![CDATA[a <b> c]]> and more", 2)]
         [InlineData("One <?pi?> two", 2)]
-        public void TextSplitByACommentOrCDataIsReported(string text, int line)
+        [InlineData("One\n<!-- note --><![CDATA[two]]>", 3)]
+        [InlineData("<![CDATA[one]]>\n<!-- note -->\ntwo", 4)]
+        public void TextSplitByACommentIsReported(string text, int line)
         {
             var log = Scan("<Root>\n<Note>" + text + "</Note></Root>");
 
             var message = Assert.Single(log.Messages);
-            Assert.StartsWith("the text in <Note> is split by a comment or a CDATA section, and only its last piece would be read. Write the text in one piece", message.Text);
+            Assert.StartsWith("the text in <Note> is split by a comment, and only its last piece would be read. Write the text in one piece", message.Text);
             Assert.Equal(line, message.Line);
         }
 
@@ -272,6 +273,8 @@ namespace Scrapyard.UnitTests.Content
         [InlineData("<!-- note -->\nAll of it.")]
         [InlineData("All of it.<!-- note -->")]
         [InlineData("<![CDATA[a <b> c]]>")]
+        [InlineData("<![CDATA[a <b> c]]> and more")]
+        [InlineData("One <![CDATA[two]]><![CDATA[three]]> four<!-- note -->")]
         public void TextInOnePieceIsFine(string text)
         {
             Assert.Empty(Scan("<Root><Note>" + text + "</Note></Root>").Messages);

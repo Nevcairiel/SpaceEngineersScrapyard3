@@ -397,8 +397,8 @@ reasons for their limits:
   datapad and saves it. The first limit is reached earlier today. This one stays for the day the first is raised.
 - *No character outside the Basic Multilingual Plane.* The game can't send it to a client safely, and a world that is
   loaded from its XML file loses it.
-- *A text split by a comment is an error.* The game's reader would keep only the part after it. One split by CDATA is
-  refused too, though the reader joins that.
+- *A text split by a comment is an error.* The game's reader would keep only the part after it. A CDATA section is
+  joined with the text beside it and is allowed.
 - *Words in braces are reserved* for [leads](#15-planned-datapad-leads-and-deferred-sites), so that stories written now
   stay valid when they come.
 

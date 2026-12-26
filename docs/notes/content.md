@@ -75,8 +75,7 @@ reader (read in game version 1.211.019). It works with classes that are defined 
     instruction is read. The rest is dropped without a word.
   - In an element that is read as a plain string, such as `File` or `Atmosphere`, a comment or a processing instruction
     makes the serializer throw. The whole file is then not used.
-  - A CDATA section beside text is joined with it and nothing is lost. The unknown-name scan refuses it all the same,
-    and its message wrongly says that only the last piece would be read.
+  - A CDATA section beside text is joined with it and nothing is lost, so the unknown-name scan lets it through.
 - Whitelisted serialization attributes include `XmlInclude`, `XmlElement`, `XmlAttribute`, `XmlArray`, `XmlArrayItem`,
   `XmlEnum`, `XmlIgnore`, `XmlRoot`, `XmlText` and `XmlType`.
 - **Every attribute of ours is read as text** and parsed by the loader. A wrong value then gives a message of the
@@ -128,7 +127,7 @@ index is built from the [schema](#the-schema) on first use.
 - A part that holds an unknown name (a placement, a vector, `<Datapads>`) is not parsed at all. So a mistyped attribute
   is reported once, as the unknown name, and not again as a missing value.
 - The scan also reports text that the game's reader would drop: text in an element that takes none, where a CDATA
-  section counts as text, and text that is split.
+  section counts as text, and text that a comment or a processing instruction splits.
 
 ### Ids and references
 

@@ -38,9 +38,19 @@ namespace Scrapyard.UnitTests.Content
             ContentRegistry registry = Load(Uses + "<LootRules Id=\"L\">" + Rule + "<Datapads From=\"D\" /></Rule></LootRules>"
                 + "<DatapadSet Id=\"D\"><Datapad Title=\"a\">First.\n<!-- todo -->\nSecond.</Datapad><Datapad Title=\"b\">Whole.</Datapad></DatapadSet>");
 
-            Assert.Equal("the text in <Datapad> is split by a comment or a CDATA section, and only its last piece would be read. Write the text in one piece. The datapad is left out",
+            Assert.Equal("the text in <Datapad> is split by a comment, and only its last piece would be read. Write the text in one piece. The datapad is left out",
                 Assert.Single(Errors).Text);
             Assert.Equal("b", Assert.Single(registry.DatapadSets["A/D"].Entries).Title);
+        }
+
+        [Fact]
+        public void ACDataSectionBesideTextIsReadWithIt()
+        {
+            ContentRegistry registry = Load(Uses + "<LootRules Id=\"L\">" + Rule + "<Datapads From=\"D\" /></Rule></LootRules>"
+                + "<DatapadSet Id=\"D\"><Datapad Title=\"a\">One <![CDATA[<two> & ]]>three<![CDATA[ four]]></Datapad></DatapadSet>");
+
+            Assert.Empty(Errors);
+            Assert.Equal("One <two> & three four", Assert.Single(registry.DatapadSets["A/D"].Entries).Body);
         }
 
         [Fact]
