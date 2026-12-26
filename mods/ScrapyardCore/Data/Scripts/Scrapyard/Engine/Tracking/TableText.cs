@@ -20,7 +20,8 @@ namespace Scrapyard.Engine.Tracking
     /// </code>
     /// <para>
     /// A grid line belongs to the cluster line before it. What is not saved, that a cluster
-    /// is being placed and that a grid is claimed, is not set in a table that was read.
+    /// is being placed and that a grid is claimed or owned, is not set in a table that was
+    /// read. The tracker asks the grids of the loaded world for the last two.
     /// </para>
     /// <para>
     /// Whatever table <see cref="Write"/> is given, <see cref="Read"/> reads its text: a

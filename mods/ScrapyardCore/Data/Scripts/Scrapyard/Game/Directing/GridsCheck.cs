@@ -19,8 +19,8 @@ namespace Scrapyard.Game.Directing
     /// One query of the game's pruning structure for the sphere of the radius and the
     /// clearance, which gives every top-most entity whose stored box the sphere touches: the
     /// planet, voxel maps, characters and floating objects among them, which do not count. The
-    /// box is the whole grid's and turned with it, so a long or diagonal grid keeps more
-    /// ground free than it covers; it is cheap and the same every time. A grid closed in the
+    /// box is the whole grid's and lies along the axes of the world, so a long grid that lies
+    /// across them keeps more ground free than it covers; it is cheap and the same every time. A grid closed in the
     /// tick is still given by the query in that tick, marked for close (run).
     /// </remarks>
     public sealed class GridsCheck : ISiteCheck

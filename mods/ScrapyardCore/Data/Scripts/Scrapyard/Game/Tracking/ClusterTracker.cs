@@ -435,8 +435,9 @@ namespace Scrapyard.Game.Tracking
         /// what is left of its original it also says whether the grid is ownable. That
         /// stands on the spawn having given every block that can have an owner one, so the
         /// spawn's owner must be a real identity: with owner 0 the spawn sets no owner (the
-        /// blocks keep the prefab's, which the world rarely has), with the world's
-        /// ResetOwnership every owner is 0, and either way both halves count as unownable.
+        /// blocks keep the prefab's, which the world rarely has), and both halves count as
+        /// unownable. The world's ResetOwnership does not matter here: the game switches it
+        /// off before anything spawns.
         /// It is not the measure's rule (a block with a Computer component): a block that has
         /// an owner without a Computer makes a part ownable whose grid, unsplit, was
         /// measured as not.
