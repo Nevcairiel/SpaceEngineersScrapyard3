@@ -80,6 +80,8 @@ are the main list. Besides them:
 - **A message that is wrong.** The loader says that only the last piece of a text split by a CDATA section would be
   read. The serializer joins both and loses nothing. Only a comment drops what is before it. Harmless today: it
   refuses a datapad that would have worked.
+- **A datapad at the size limit,** 900 bytes, in a container that a client sees on a dedicated server while other things
+  change in it too. It has to arrive, and the later changes as well. Only the arithmetic says that it fits.
 
 ## Work folders
 

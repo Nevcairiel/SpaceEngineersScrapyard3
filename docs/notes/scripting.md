@@ -136,7 +136,7 @@ iterator can upset its counters.
   network traffic and GUI input there, and `MyAPIUtilities` calls the handler of a chat message directly. So a chat
   command may read the world and the camera at once (read in 1.211.019).
 - What the engine does within its own update, and in which order, is in
-  [the notes on the director](../Scrapyard-Implementation-Notes.md).
+  [the notes on the director](director.md#one-tick-of-the-engine).
 
 ## When nothing runs
 
