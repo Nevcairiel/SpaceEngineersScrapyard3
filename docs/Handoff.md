@@ -201,13 +201,16 @@ and each `README.txt` explains it.
 
 The evidence can go with the clean-up of the documents. **These are still needed:**
 
-- `SY-Phase10-Work`: `Publisher`, the tool for uploads to the Workshop.
-- `SY-Phase11-Work`: `Task13\Step4\Step4f` with the three `rover-*.txt` in `Step4d` beside it, the recordings of the
-  parked rovers. And `Task10\Feedback\Publish-Feedback03.ps1`, the script around an upload.
+- `SY-Phase10-Work`: `Publisher`, the tool for uploads to the Workshop, and `Workshop`, from which its
+  `PublishProbe.cs` takes the probe.
+- `SY-Phase11-Work`: `Task13\Step4\Step4f`, the recordings of the parked rovers. Its scripts also read the three
+  `rover-*.txt` and `Leader-Local\SY11 Leader Local\SANDBOX_0_0_0_.sbs` in `Step4d` beside it. And
+  `Task10\Feedback\Publish-Feedback03.ps1`, the script around an upload.
 - `SY-Phase11a-Work`: `Task7\site-search.patch` (it applies to `00d4f63`), and `Task4`, a world saved by an older build,
   to [load after a change of the table](notes/testing.md#a-world-saved-by-an-older-version).
 - `SY-Phase12-Part2-Work`: `stage_tour.py`, `load.ps1` and `Tour.md`, to make a world to look at, and `make_trial.py`
   and `read_trial.py`, to try how pieces of track join.
 - `SY-Phase12-Part3-Work`: `Best1` and the three `Closing1` with the scripts beside them, to compare the next runs with.
 - `SY-Docs-Work`: `findings-code.md`.
-- The archives `CleanedCopies*.zip` and `DevServerProbes-2026-12-25.zip`, which hold what no commit has.
+- The archives `CleanedCopies*.zip` and `DevServerProbes-2026-12-25.zip`, which hold what no commit has, with the
+  `README.txt` beside them.
