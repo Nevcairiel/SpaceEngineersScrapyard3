@@ -135,8 +135,8 @@ iterator can upset its counters.
 - **The chat, the network and the input of the GUI are handled in the game's update too.** `MySandboxGame` processes
   network traffic and GUI input there, and `MyAPIUtilities` calls the handler of a chat message directly. So a chat
   command may read the world and the camera at once (read in 1.211.019).
-- What the engine does within its own update, and in which order, is in
-  [the notes on the director](director.md#one-tick-of-the-engine).
+- What the engine does within its own update, and in which order, is in [the notes on the
+  director](director.md#one-tick-of-the-engine).
 
 ## When nothing runs
 
@@ -163,8 +163,8 @@ iterator can upset its counters.
   (`MyTimeOfDayHelper.UpdateTimeOfDayServer`). When it is moved again later, that sets the clock back. The sun follows
   this clock. MES times everything it saves by it and accepts the jumps.
 - **So the engine counts its own updates,** and saves the count with its table of clusters. The game's own spawners do
-  the same for what they save. See [the notes on tracking](tracking.md) and
-  [the design](../Scrapyard-Reimplementation-Design.md#54-ended-cluster-memory).
+  the same for what they save. See [the notes on tracking](tracking.md) and [the
+  design](../Design.md#54-ended-cluster-memory).
 - A session component that is updated before the simulation was updated once for each frame of `GameplayFrameCounter`,
   150 times in 150 frames (tested).
 

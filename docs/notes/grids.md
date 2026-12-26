@@ -2,7 +2,7 @@
 
 What was learned about bringing the grids of a piece into the world: loading and changing a prefab, spawning it, and
 what then happens to the grids on the ground. What the engine does and why is in the
-[design](../Scrapyard-Reimplementation-Design.md#6-spawn-pipeline).
+[design](../Design.md#6-spawn-pipeline).
 
 *Read* means read in the game's code, *measured* and *tested* mean that it was run on the Torch dev server, where no
 player was near unless it says so. The version of the game was not noted for most of it. What is marked *(1.211.019)*
@@ -608,9 +608,9 @@ run, so the case holds them against limits and not against a recorded text.
 
 ## Trees and boulders
 
-What is cleared and when is in the [design](../Scrapyard-Reimplementation-Design.md#61-creating-grids). The numbers here
-were measured with the example content unless it says otherwise, on the EarthLike planet of the test world. Some of them
-come from throw-away cases, and a plugin that makes the environment sectors under a site exist.
+What is cleared and when is in the [design](../Design.md#61-creating-grids). The numbers here were measured with the
+example content unless it says otherwise, on the EarthLike planet of the test world. Some of them come from throw-away
+cases, and a plugin that makes the environment sectors under a site exist.
 
 ### Where the server has trees
 
@@ -961,8 +961,8 @@ Read in the game's code unless it says otherwise:
 
 ## Faction
 
-Why a content mod ships its own faction is in the [design](../Scrapyard-Reimplementation-Design.md#63-faction). Read in
-the game's code unless it says otherwise:
+Why a content mod ships its own faction is in the [design](../Design.md#63-faction). Read in the game's code unless it
+says otherwise:
 
 - **The grids belong to the faction's `FounderId`,** as with LiteNPCSpawner. A faction with no founder silently gives
   grids that belong to nobody. MES resolves the faction to an identity at the spawn and logs an error when it gets

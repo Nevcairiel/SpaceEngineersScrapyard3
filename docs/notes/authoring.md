@@ -1,9 +1,9 @@
 # The authoring tool and measuring
 
 What was learned about the authoring tool as an item in the game, about measuring one piece from another, about finding
-what a build stands on, and about the tool's previews, panels and modes, with Ground and Loot. How an author uses all this
-is in the [author guide](../Content-XML.md#measure-an-original-build), what it is for in the
-[design](../Scrapyard-Reimplementation-Design.md#9-configuration-and-admin).
+what a build stands on, and about the tool's previews, panels and modes, with Ground and Loot. How an author uses all
+this is in the [author guide](../Content-XML.md#measure-an-original-build), what it is for in the
+[design](../Design.md#9-configuration-and-admin).
 
 What was read in the game or seen by a player was so in version 01_211_019 for the tool's item, the delivery of results
 and everything from [Previews of a measurement](#previews-of-a-measurement) on. For the other facts about the game the
@@ -12,20 +12,19 @@ version wasn't noted.
 - [The tool's item](#the-tools-item): [definitions](#definitions-of-the-item), [who sees it](#who-sees-the-tool),
   [giving it out](#giving-the-tool-out), [its controls](#reading-the-controls)
 - [Measuring one piece from another](#measuring-one-piece-from-another): [frames](#frames-and-the-reference-grid),
-  [fixed pins](#fixed-pins), [ground pins](#ground-pins), [the shared map](#when-two-pieces-share-a-map),
-  [writing the XML](#writing-and-checking-the-xml), [tests](#what-tests-the-export)
-- [Selecting live builds](#selecting-live-builds): [owner](#who-owns-a-selected-parent), [ray](#the-ray),
-  [what a piece is](#what-belongs-to-a-piece), [watching](#watching-the-parent),
-  [limits and cost](#limits-and-cost-of-a-pick)
-- [Prefabs with a static grid and several groups](#prefabs-with-a-static-grid-and-several-groups):
-  [three choices of a grid](#three-choices-of-a-grid), [groups](#finding-the-groups),
-  [fragments](#fragments-of-the-static-grid), [measure only](#measure-only)
+  [fixed pins](#fixed-pins), [ground pins](#ground-pins), [the shared map](#when-two-pieces-share-a-map), [writing the
+  XML](#writing-and-checking-the-xml), [tests](#what-tests-the-export)
+- [Selecting live builds](#selecting-live-builds): [owner](#who-owns-a-selected-parent), [ray](#the-ray), [what a piece
+  is](#what-belongs-to-a-piece), [watching](#watching-the-parent), [limits and cost](#limits-and-cost-of-a-pick)
+- [Prefabs with a static grid and several groups](#prefabs-with-a-static-grid-and-several-groups): [three choices of a
+  grid](#three-choices-of-a-grid), [groups](#finding-the-groups), [fragments](#fragments-of-the-static-grid), [measure
+  only](#measure-only)
 - [Delivering a result](#delivering-a-result): [host and guests](#host-and-guests), [queue](#queue-and-time-limits),
   [matching a reply](#what-a-reply-has-to-match), [a lost parent](#when-a-parent-is-lost),
   [clipboard](#clipboard-and-chat)
 - [What a build stands on](#what-a-build-stands-on): [two parts](#rays-alone-cant-decide),
-  [positions](#where-the-survey-looks), [casts](#the-casts), [when a contact counts](#when-a-contact-counts),
-  [other surfaces](#other-surfaces-near-the-build), [terrain below a deck](#terrain-below-a-deck),
+  [positions](#where-the-survey-looks), [casts](#the-casts), [when a contact counts](#when-a-contact-counts), [other
+  surfaces](#other-surfaces-near-the-build), [terrain below a deck](#terrain-below-a-deck),
   [trials](#how-well-it-works), [cost](#budget-and-cost), [changing it](#how-to-test-a-change-of-the-survey)
 - [Previews of a measurement](#previews-of-a-measurement)
 - [Alerts and private replies](#alerts-and-private-replies)
@@ -114,7 +113,7 @@ The definitions are in `Data/Authoring/SYAuthoringTool.sbc`.
 
 ## Measuring one piece from another
 
-What a pin is, stands in the [design](../Scrapyard-Reimplementation-Design.md#42-definition-types). The code is in `Engine/Authoring`: `PiecePose`,
+What a pin is, stands in the [design](../Design.md#42-definition-types). The code is in `Engine/Authoring`: `PiecePose`,
 `MeasuredPin`, `GroundMap` and `PinXml`. None of them reads the world.
 
 ### Frames and the reference grid
@@ -504,8 +503,8 @@ still need an explicit mode.
   are still a conflict.
 - The surface must face up: its normal against gravity over 0.2.
 - **The gap is measured along the normal of the surface.** On a slope of 60° a vertical ray would read twice the gap.
-- On a grid the gap may be −30 to +8 mm. On terrain it may be −26 to +8 mm around 50 mm, as
-  [a body rests 50 mm over the terrain](grids.md) that a ray sees.
+- On a grid the gap may be −30 to +8 mm. On terrain it may be −26 to +8 mm around 50 mm, as [a body rests 50 mm over the
+  terrain](grids.md) that a ray sees.
 - The 30 mm come from a plate that fell upside down from 1.35 m and settled 24.8 to 26.4 mm deep in the deck. It really
   stood on it: it fell when the deck was taken away. 3 mm of scatter were added, and the sum rounded.
 - **An overlap beyond the limits stops the survey,** at one column among fifteen clear ones too, also when a lower
@@ -932,9 +931,10 @@ mm and 0.000039° from the measured one.
   the details, also when it isn't shown.
 - **The details stay when the tool is put away.** Only the tool in hand shows controls. The time bar follows the 1,200
   ticks of Measured.
-- **Feedback** has two rows of its own below: red errors for 300 ticks, green confirmations for 180. The five seconds for
-  errors were Hendrik's request. The caption comes from a local text. `ToolControls` only keeps the code and the action.
-  A new measurement, a loss of rights or putting the tool away clears it. It doesn't depend on the alerts of the chat.
+- **Feedback** has two rows of its own below: red errors for 300 ticks, green confirmations for 180. The five seconds
+  for errors were Hendrik's request. The caption comes from a local text. `ToolControls` only keeps the code and the
+  action. A new measurement, a loss of rights or putting the tool away clears it. It doesn't depend on the alerts of the
+  chat.
 - **If an error needs the room of the strip,** the controls yield and the tool takes no click. A panel that can't be
   drawn cancels pending copies of the tool. A caption already given can come back later, up to its first deadline.
 - **Without panel** the ordinary labels of the preview can still appear.
@@ -1054,7 +1054,7 @@ pick (seen by a player).
 
 Ground tries a `GroundOffset` on one piece without moving it. It shows where the planner would put the piece on the
 terrain. Why the client works out steps itself and falls back to the server is in the
-[design](../Scrapyard-Reimplementation-Design.md#9-configuration-and-admin). Below, **C** means that the client has the fit and works out steps
+[design](../Design.md#9-configuration-and-admin). Below, **C** means that the client has the fit and works out steps
 itself, **B** that the server answers each step.
 
 ### What a trial is
@@ -1518,6 +1518,6 @@ The suite draws nothing. Only unit tests and players can check these texts.
   connected**. The cause is in the server's log. Read in the source, never tried.
 - **Picks name the wrong block** on some slopes, beside some tyres and behind blocks without collision
   ([figures](#which-block-a-hit-belongs-to)).
-- **The Measure box can stand off the visible sides,** as it goes around whole block cells. On a dumpster, whose sides are
-  half blocks, that is about 25 cm (seen by a player). Hendrik accepted it. The Ground preview goes around whole cells
-  too.
+- **The Measure box can stand off the visible sides,** as it goes around whole block cells. On a dumpster, whose sides
+  are half blocks, that is about 25 cm (seen by a player). Hendrik accepted it. The Ground preview goes around whole
+  cells too.

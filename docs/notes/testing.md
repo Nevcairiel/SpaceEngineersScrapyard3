@@ -160,8 +160,8 @@ A case implements `IGameTest`. It goes into `GameTestList` and into `tools/InGam
 - Every cluster that the session's runner spawns gets its loot, also those of other cases. A second runner on the
   session's tracker, with its own `PieceFactory` and pool of placeholders, spawns clusters the queue never hears of.
 - Two pieces of one plan that are 39 km apart spawn as one job. Nothing asks about the distance.
-- The example hangar's prefab has fixed items: `Freight2` three rifle magazines and a medkit, `Freight3` three magazines,
-  the turret ten. `Freight2` comes before `Freight3`, as its `Min.X` is lower.
+- The example hangar's prefab has fixed items: `Freight2` three rifle magazines and a medkit, `Freight3` three
+  magazines, the turret ten. `Freight2` comes before `Freight3`, as its `Min.X` is lower.
 - The example's profile for buildings, 8° and 2 m, refuses the hangar on most of the test world's ground. So the loot
   cases use a structure of their own that allows 20° and 6 m.
 - A fill that throws can be shown with a fixed seed. Inside `MyRandom.Instance.PushSeed(6)` the example's container type
@@ -225,20 +225,20 @@ These need a trick to reach what they test.
   sender on a dedicated server has the id 0. No live player is in `table-saved-first` either: its farm is marked as
   discovered by `SignalScan.Discover`, with a position that the case gives.
 - **`commands-spawn` runs as sender 0 and brings its own admin check,** as sender 0 has no rank in the test world. The
-  refusal of the real sender 0 is in `signal-session`. No player is in it, so `here`, a player who controls nothing and a
-  GPS entry pasted into the chat are run by no test. Hendrik tried `here` and a pasted entry, and both worked.
-- **A repeat is compared at the same age,** as a loose piece settles after it was let go. `commands-spawn` holds the truck
-  and its repeat about 180 m away against each other, each on the map of its own site, in the update after its job
+  refusal of the real sender 0 is in `signal-session`. No player is in it, so `here`, a player who controls nothing and
+  a GPS entry pasted into the chat are run by no test. Hendrik tried `here` and a pasted entry, and both worked.
+- **A repeat is compared at the same age,** as a loose piece settles after it was let go. `commands-spawn` holds the
+  truck and its repeat about 180 m away against each other, each on the map of its own site, in the update after its job
   ended. Measured against the settled first truck, the wheelbarrow on its roof was 0.42 m and 62.6° off. At the same age
-  the trucks were 0.065 m and under 0.001° apart in four runs (allowed 0.2 m and 0.1°), and the wheelbarrow, held against
-  its truck, at most 0.0056 m (allowed 0.05 m and 0.1°). The 6.5 cm come from ground that slopes another way at the
-  other site.
+  the trucks were 0.065 m and under 0.001° apart in four runs (allowed 0.2 m and 0.1°), and the wheelbarrow, held
+  against its truck, at most 0.0056 m (allowed 0.05 m and 0.1°). The 6.5 cm come from ground that slopes another way at
+  the other site.
 - **A moon for `director-spawns`.** `SpawnPlanet` puts the centre of the planet 28.4 km from the position it is given
-  (measured). So the case spawns one far off first to measure that. The gravity of the test planet reaches 103,093 m, and
-  a point 1500 m over the moon and 30 km over the planet's ground is in the gravity of both.
-- **`director-measured`** counts an evaluation by a change of the evaluation tick in a player's record, and times its own
-  second query for grids apart from the director's time. A measurement that didn't complete is marked `INCOMPLETE`. Its
-  players are made up.
+  (measured). So the case spawns one far off first to measure that. The gravity of the test planet reaches 103,093 m,
+  and a point 1500 m over the moon and 30 km over the planet's ground is in the gravity of both.
+- **`director-measured`** counts an evaluation by a change of the evaluation tick in a player's record, and times its
+  own second query for grids apart from the director's time. A measurement that didn't complete is marked `INCOMPLETE`.
+  Its players are made up.
 - **The suite replaces the clipboard and the chat of the reports** by a sink of its own.
 - Two rules are in `Engine` so that unit tests reach them: `Guard`, which writes an error of the session's updates once
   and then holds it back, and `SavedTable.TextOf`, for a `Scrapyard.Table` that is no text.
@@ -536,8 +536,8 @@ theme's id, so a theme does the same whatever else is checked. In `Themes.txt`:
 | Blocks and grids | None may be lost. Grids on wheels and rotors must stay linked |
 
 - `moved` and `turned` follow the largest grid.
-- On the example mod dumpsters moved 0.03 to 0.05 m, trucks 0.03 to 0.50 m and harvesters 0.73 to 0.83 m (measured).
-  One thing is over a limit there: a part splits off Rail Bridge 1A and ends some 9 m from where it came loose.
+- On the example mod dumpsters moved 0.03 to 0.05 m, trucks 0.03 to 0.50 m and harvesters 0.73 to 0.83 m (measured). One
+  thing is over a limit there: a part splits off Rail Bridge 1A and ends some 9 m from where it came loose.
 - Every static grid is measured, as the largest grid can be a loose one. On Rail Bridge 1A it is a train car.
 - **How a line of pieces joins** has no limit. After the pieces of a spawn comes a row for each of its lines, such as
   `Hangar 01, place 17, line Track of piece 0: 3 pieces, steps 0.12 -0.31 m, holes 0.0 20.0 m`. A step is the height of
@@ -863,8 +863,8 @@ The suite has no client and draws nothing. So what a player sees, and what goes 
   one, whoever owns it. The normal way checks the access, counts a block without an owner as friendly, and can still
   fail at the check of the position (read in 1.211.019: `MySpaceRespawnComponent`, `MyRespawnComponent`,
   `MyTerminalBlock`).
-- The server's configuration (`MyConfigDedicatedData`) writes each administrator as `unsignedLong`, so put the plain Steam
-  id into the list.
+- The server's configuration (`MyConfigDedicatedData`) writes each administrator as `unsignedLong`, so put the plain
+  Steam id into the list.
 - `LoadWorld` names the save, and `IgnoreLastSession` must be `true`, or the server loads the world it ran last.
 - A second PC can't reach the loopback address. A test with two players needs a second Steam account and a way to
   connect that was agreed before.

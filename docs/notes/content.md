@@ -2,7 +2,7 @@
 
 How the engine finds the content files of a mod, reads them and works out what a prefab is, and what the game forces on
 it there. What the elements mean to an author stands in the [author guide](../Content-XML.md), why they are as they are
-in the [design](../Scrapyard-Reimplementation-Design.md#4-content-model).
+in the [design](../Design.md#4-content-model).
 
 Where no version of the game is named, it wasn't noted for what was read in its code. The automatic tests of the schema
 ran on 1.211.019. What is called *tested* on this page is tested in the game by the cases `content-files-readable` and
@@ -132,7 +132,7 @@ index is built from the [schema](#the-schema) on first use.
 
 ### Ids and references
 
-What an id means is in the [design](../Scrapyard-Reimplementation-Design.md#41-discovery-and-loading). `ContentIds` holds the rules.
+What an id means is in the [design](../Design.md#41-discovery-and-loading). `ContentIds` holds the rules.
 
 - The registry is keyed by `ModId/Id`. A reference that a definition writes becomes such a key when it is read. One in a
   profile or in `<Defaults>` becomes one when the values are resolved, with the mod that wrote it. So nothing can clash
@@ -332,7 +332,7 @@ An entry that names a pool and has no `Weight` weighs what is in that pool.
 
 ## The frame of a piece
 
-Every piece has one frame: up, forward and a pivot. The [design](../Scrapyard-Reimplementation-Design.md#42-definition-types) says how it is
+Every piece has one frame: up, forward and a pivot. The [design](../Design.md#42-definition-types) says how it is
 chosen. This is what the game does, and why the engine measures as it does.
 
 ### Saved prefabs are tilted
@@ -425,7 +425,7 @@ what `GameData` copies from the builders.
   up to 3.3 m on one side of the tower crane, and it put the pivot up to 1.9 m off the middle of the blocks (measured on
   an earlier state). A grid's lowest point is taken from its blocks in the same way.
 - For the pivot alone a wheel counts as a cylinder, so that how far it is turned doesn't move the pivot. The boxes keep
-  its corners. The [design](../Scrapyard-Reimplementation-Design.md#42-definition-types) has the rule.
+  its corners. The [design](../Design.md#42-definition-types) has the rule.
 - A block without a definition, or of the wrong cube size for its grid, is not in the live grid at all. It is left out
   of every measure.
 

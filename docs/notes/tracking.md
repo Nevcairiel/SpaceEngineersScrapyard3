@@ -2,7 +2,7 @@
 
 How the engine knows which grids belong to a cluster, when a cluster has ended, and how both get through a save. It also
 has what the game does with owners, splits, merges, world variables, world storage and mod storage. Why records look the
-way they do is in the [design](../Scrapyard-Reimplementation-Design.md#8-cluster-records).
+way they do is in the [design](../Design.md#8-cluster-records).
 
 - [Who owns a grid](#who-owns-a-grid)
 - [How the tracker follows a grid](#how-the-tracker-follows-a-grid)
@@ -29,13 +29,14 @@ file (01_211_019). For all else here it wasn't.
   not. `BigOwners` has those with the most working blocks (read, `MyCubeGridOwnershipManager`).
 - Both are null before the grid has its ownership manager (read).
 - The tracker asks `SmallOwners` only. A single block that a player owns is a claim
-  ([design](../Scrapyard-Reimplementation-Design.md#51-director-loop-server)).
+  ([design](../Design.md#51-director-loop-server)).
 - `IMyCubeGrid.OnBlockOwnershipChanged` is raised at the end of a recalculation of the owners. It doesn't say what
   changed, and it also comes when nothing did (read).
 - `MyCubeBlock.ChangeOwner(identity, share)` works from a mod, also for an identity id that nothing has. `SmallOwners`
   had the new owner at once (measured).
-- When several grids change their owner in one update, the events come in the order of a `HashSet<MyEntity>`. That is not
-  the order of the `ChangeOwner` calls, and it isn't fixed: 14 of 15 runs had it one way (measured, `cluster-claimed`).
+- When several grids change their owner in one update, the events come in the order of a `HashSet<MyEntity>`. That is
+  not the order of the `ChangeOwner` calls, and it isn't fixed: 14 of 15 runs had it one way (measured,
+  `cluster-claimed`).
 
 ### When the game works out the owners
 
@@ -62,8 +63,8 @@ file (01_211_019). For all else here it wasn't.
 - It gave 0 for every NPC identity of the test world (faction founders, the pirates, the engine's faction founder) and
   for a made-up id. It gave the Steam id for the world's one player identity, who was not connected (measured).
 - The game fills that table at load for players who are not connected. An entry is lost when a player gets a new
-  identity. Blocks of a former identity then count as nobody's (read). When that happens is in
-  [the notes on the director](director.md).
+  identity. Blocks of a former identity then count as nobody's (read). When that happens is in [the notes on the
+  director](director.md).
 
 ### Which grids can have an owner
 
@@ -93,8 +94,8 @@ file (01_211_019). For all else here it wasn't.
     the encounter.
   - `MyNPCGridClaimSessionComponent` keeps entity ids with the frames elapsed. It listens to `OnBlockOwnershipChanged`,
     `OnClose` and `OnGridSplit` of each grid.
-- The engine does the same. A mod has no saved session component of its own, but a
-  [world variable](#a-world-variable-holds-the-table) lies in the same checkpoint.
+- The engine does the same. A mod has no saved session component of its own, but a [world
+  variable](#a-world-variable-holds-the-table) lies in the same checkpoint.
 - MES and LiteNPCSpawner keep their data on the main grid only, and scan all entities at the session's start to find it
   again. MES takes the largest grid by volume of the mechanical group as the main grid, LiteNPCSpawner goes by the
   controller. Data on a component is lost with a split. Here every grid of a cluster has its own entry, so there is no
@@ -208,16 +209,16 @@ file (01_211_019). For all else here it wasn't.
 
 - With each claim check the tracker tells the table whether `SmallOwners` is empty (`ClusterTable.SetOwned`). A grid
   that was seen with an owner in this session and has none any more is no longer ownable, for good.
-- So a cluster can end before the last ownable block is off, by grinding or by shooting, as
-  [a block loses its owner earlier](#which-grids-can-have-an-owner).
+- So a cluster can end before the last ownable block is off, by grinding or by shooting, as [a block loses its owner
+  earlier](#which-grids-can-have-an-owner).
 
 ### The memory of ended clusters
 
 - It is ten minutes: 36000 ticks, the default of `Tracking.EndedClusterMemoryTicks`. It was an hour. Hendrik changed it
-  when a world with ten ended clusters around one spot kept the director out of the area for the whole hour (`the area
-  is full (12 of 10)`). That was far too long.
+  when a world with ten ended clusters around one spot kept the director out of the area for the whole hour
+  (`the area is full (12 of 10)`). That was far too long.
 - For that time an ended entry keeps a new cluster off the old footprint and counts toward the area's limit. Why is in
-  the [design](../Scrapyard-Reimplementation-Design.md#54-ended-cluster-memory).
+  the [design](../Design.md#54-ended-cluster-memory).
 
 ## World saves
 
@@ -318,7 +319,7 @@ file (01_211_019). For all else here it wasn't.
 - The record opens in the callback that brings the anchor, so a save holds every cluster that has a grid in the world.
 - A cluster saved in the update its anchor arrived came back with the anchor alone, and nothing came to its record in
   the 300 ticks after the load (tested). The piece that was on its way, 3 ticks after the spawn, was not in the save
-  (measured). What the rule is and why is in the [design](../Scrapyard-Reimplementation-Design.md#8-cluster-records).
+  (measured). What the rule is and why is in the [design](../Design.md#8-cluster-records).
 
 ## The cluster table and its versions
 
@@ -462,7 +463,7 @@ the [admin guide](../Admin-Guide.md).
 - **A table cut exactly between two lines reads as a valid, shorter one.** The text has no count of its lines, so the
   clusters after the cut are lost without a message. A cut in the middle of a line is refused.
 - **The director's records of players are not saved.** Hendrik wants a first attempt for everyone after a restart
-  ([design](../Scrapyard-Reimplementation-Design.md#51-director-loop-server)). Saving them had been built and was taken out. Should it ever come
+  ([design](../Design.md#51-director-loop-server)). Saving them had been built and was taken out. Should it ever come
   back:
   - Nothing of the game carries a mod's data for an identity or a player. `IMyIdentity`, `IMyPlayer` and
     `MyObjectBuilder_Identity` have no storage. A character can have mod storage, but a respawn makes a new character

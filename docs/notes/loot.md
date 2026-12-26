@@ -1,9 +1,8 @@
 # Loot
 
 How loot is rolled and put into the blocks of a cluster, and what the game does with inventories, container types and
-datapads. What loot does and why is in the design, under [After
-spawning](../Scrapyard-Reimplementation-Design.md#7-after-spawning) and *Loot rule set* and *Datapad set* in [Definition
-types](../Scrapyard-Reimplementation-Design.md#42-definition-types).
+datapads. What loot does and why is in the design, under [After spawning](../Design.md#7-after-spawning) and *Loot rule
+set* and *Datapad set* in [Definition types](../Design.md#42-definition-types).
 
 *Read* means read in the decompiled game. *Tested* means seen in a case on the dedicated test server, with no client.
 The version of the game wasn't noted for either. Where 1.211.019 is named, the point was read in that version.
@@ -202,8 +201,7 @@ builder.
 - **The builder's setters throw for a null title or text** (read). The content never gives one.
 - **A GPS in the text.** When the text has a GPS string (`GPS:name:x:y:z:`), the game's datapad screen
   (`MyGuiDatapadEditScreen`) shows a button that creates the GPS. It uses `MyGpsCollection.ParseOneGPS` (read). The
-  [planned datapad leads](../Scrapyard-Reimplementation-Design.md#14-planned-feature-datapad-leads-and-deferred-sites)
-  rest on this.
+  [planned datapad leads](../Design.md#14-planned-feature-datapad-leads-and-deferred-sites) rest on this.
 
 ### The limits of title and text
 

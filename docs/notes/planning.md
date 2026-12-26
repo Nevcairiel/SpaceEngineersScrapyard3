@@ -2,7 +2,7 @@
 
 How the engine reads a planet's ground, how it finds a place for every piece of a cluster, and how it looks for a site.
 It also covers what happens to pieces that meet the ground, and the safe zones a site must keep clear of. What the
-planner does, step by step, is in the [design](../Scrapyard-Reimplementation-Design.md#52-choosing-a-site).
+planner does, step by step, is in the [design](../Design.md#52-choosing-a-site).
 
 The game's version was not noted when these things were read and measured in December 2026.
 
@@ -51,8 +51,8 @@ point onto the height map, along the line to the planet's centre (bicubic sample
 of the surface, but the one straight below or above.
 
 - **It depends on the files of the height map alone.** Nothing is cached, loaded or generated. By its code it would be
-  safe on any thread. The engine still asks it on the game thread only, within the sample budget
-  ([background work](scripting.md)).
+  safe on any thread. The engine still asks it on the game thread only, within the sample budget ([background
+  work](scripting.md)).
 - **It works on an empty dedicated server** (tested, `planet-surface-query`). With no player in the world, on the first
   ticks after load, it returns real terrain heights. `MyAPIGateway.Physics.CalculateNaturalGravityAt` returns gravity
   that points at the planet's centre. Neither needs loaded voxel physics or a nearby player.
@@ -175,7 +175,7 @@ comes in. Measured on EarthLike as the meshed ground above the queried ground:
 
 Gaps, overlaps and the steps of a line are worked out on a flat map at the site (`MapFrame`). The planet's curve is
 ignored there. What that costs with the distance from the site, and what the up at a piece's pivot does to a long piece,
-is in the [design](../Scrapyard-Reimplementation-Design.md#42-definition-types). Ground that is higher or lower than the site adds its height
+is in the [design](../Design.md#42-definition-types). Ground that is higher or lower than the site adds its height
 difference over the planet's radius: for 50 m that is 0.8 mm per metre on a 60 km planet and 5 mm per metre on a moon of
 9.5 km.
 
@@ -286,7 +286,7 @@ What `Yaw` on a structure means is in the [author guide](../Content-XML.md). In 
 ## Finding a site
 
 A placement job draws candidate sites around a player and plans at each until it has what it needs
-([design](../Scrapyard-Reimplementation-Design.md#52-choosing-a-site)).
+([design](../Design.md#52-choosing-a-site)).
 
 ### Why candidates fail
 
@@ -328,8 +328,8 @@ were compared, with one plan a job:
 | Another theme when one finds nothing, 24 each | 93 | 955 | 1123 | 4982 | 0.60, 0.59 ms |
 | Cheap look, 96, then another theme | 100 | 999 | 529 | 3506 | 0.30, 0.47 ms |
 
-The times vary, so small differences between them mean nothing. What came of the last six ways is under
-[Left on purpose](#left-on-purpose).
+The times vary, so small differences between them mean nothing. What came of the last six ways is under [Left on
+purpose](#left-on-purpose).
 
 - **Every site found with 24 stays the same with 96,** as the candidates come in the same order.
 - **What 96 costs.** Where a site was found, it took 9 candidates in the median and 90 at most, at the 100 places. A job
@@ -345,15 +345,15 @@ The times vary, so small differences between them mean nothing. What came of the
   evaluation after it comes 15 s later.
 
 Not covered by these figures: other planets, a player who moves, content whose required slots fail often, and players,
-grids or clusters in the way. What the director's updates cost is in the [design](../Scrapyard-Reimplementation-Design.md#10-performance-budgets).
+grids or clusters in the way. What the director's updates cost is in the [design](../Design.md#10-performance-budgets).
 
 ### The best of several sites
 
 The anchor alone decides whether a site has a plan. So much of a cluster can find no room at the first one. A placement
 job therefore compares up to four sites that have a plan (`Director.PlansPerJob`). With the converted content this
-lowers the share of the pieces of lines that find no room from 28 % to about 7 %. **Turning the cluster at the same site**
-eight times gains less (12 %) for as many samples, so it isn't done. The figures by theme, and what the comparison leaves
-as it is, are in the notes on the [director](director.md).
+lowers the share of the pieces of lines that find no room from 28 % to about 7 %. **Turning the cluster at the same
+site** eight times gains less (12 %) for as many samples, so it isn't done. The figures by theme, and what the
+comparison leaves as it is, are in the notes on the [director](director.md).
 
 ### Sites with the converted content
 
@@ -422,8 +422,8 @@ those five trucks lost in the first 300 updates, and how far it lay from its pla
 | the same, with 5 m around the boxes | 0 to 64 | 0.01 to 57.2 m |
 | **tree cleared once its sector had its collision,** without and with 5 m around the boxes | 0 | 0.01 to 0.05 m |
 
-- **Protection from damage only hides it.** The truck keeps its blocks and is thrown all the same. So
-  [spawn protection](grids.md) is no answer to this.
+- **Protection from damage only hides it.** The truck keeps its blocks and is thrown all the same. So [spawn
+  protection](grids.md) is no answer to this.
 - **The tree throws the truck, and the ground breaks it.** That is likely, as a grid can't break on the ground with
   `EnableVoxelDestruction` off, and there all five were thrown whole. By reading, the game never breaks blocks off
   against the sector that holds the trees (`MyGridPhysics.BreakLogicHandler`).
@@ -485,9 +485,9 @@ every enabled zone.
 
 Both ways passed the build's analyzer and the game's compiler, and made a `MySafeZone` (run on a dedicated server):
 
-- **`MySessionComponentSafeZones.CrateSafeZone(matrix, MySafeZoneShape, MySafeZoneAccess, players, factions, radius,
-  enable)`,** public and static. The name is the game's spelling. It sets no `Size`, so a box made with it has the
-  builder's default of 100 m a side.
+- **`MySessionComponentSafeZones.CrateSafeZone(matrix, MySafeZoneShape, MySafeZoneAccess, players, factions, radius, enable)`,**
+  public and static. The name is the game's spelling. It sets no `Size`, so a box made with it has the builder's default
+  of 100 m a side.
 - **A `MyObjectBuilder_SafeZone`** (`Sandbox.Common.ObjectBuilders`) with `Enabled`, `Shape`, `Radius`, `Size`,
   `PersistentFlags = InScene` and `PositionAndOrientation`, through `MyAPIGateway.Entities.RemapObjectBuilder` and
   `CreateFromObjectBuilderAndAdd`. MES does it this way. Its comment that the enums `MySafeZoneShape` and
@@ -525,10 +525,10 @@ Run with zones of radius 100 m and boxes of 200 × 100 × 300 m, both turned, en
 - **`Contains(Vector3D)` is right for spheres and boxes,** 1 m inside and 1 m outside. It ignores `Enabled`. A disabled
   zone protects nothing (read, `IsActionAllowed` asks `Enabled`), so the engine asks for both.
 - **`PositionComp.LocalAABB`** is `±Radius` for a sphere, whatever `Size` holds, and `±Size / 2` for a box.
-- **The game's `Intersects` misses a sphere that just touches.** For a sphere zone that is `new BoundingSphereD(centre,
-  Radius).Intersects`, for a box zone `new MyOrientedBoundingBoxD(zone.PositionComp.LocalAABB,
-  zone.WorldMatrix).Intersects(ref sphere)`. Both were right 1 m into a zone and 1 m off it, but compare strictly. The
-  box's is also false for a sphere of radius 0 inside it.
+- **The game's `Intersects` misses a sphere that just touches.** For a sphere zone that is
+  `new BoundingSphereD(centre, Radius).Intersects`, for a box zone
+  `new MyOrientedBoundingBoxD(zone.PositionComp.LocalAABB, zone.WorldMatrix).Intersects(ref sphere)`. Both were right 1
+  m into a zone and 1 m off it, but compare strictly. The box's is also false for a sphere of radius 0 inside it.
 - **So `SafeZonesCheck` measures the distance itself** and refuses at or under the candidate's radius. Against an
   independent calculation for 200,000 random zones and points the worst difference was 4.5e-11 m.
 
@@ -563,8 +563,8 @@ deploy altitude.
   pitch and roll within the limits of its `PlanetaryInstallationSettings`.
 - It takes 3 samples on a fixed circle of 15 m and one under each corner of the prefab's box. These are 7 places for a
   box that stands upright. Nothing inside the box is sampled, and there is no limit in metres.
-- It refuses a corner whose ground lies more than 14.2° above or below the centre, as seen from the centre (`Dot >
-  0.245`).
+- It refuses a corner whose ground lies more than 14.2° above or below the centre, as seen from the centre
+  (`Dot > 0.245`).
 - **With `AlignToSurface` on, this test refuses nothing.** The piece takes the normal of the plane through the three
   samples as its up, and the result of the slope test is not asked. Such an encounter can stand on any slope.
 - Outposts are sunk by a fixed 0.25 m. It tries 8 candidates around the player and takes the first that passes.
@@ -595,10 +595,10 @@ engine clears trees is in [grids](grids.md).
 - **Pieces that stand a few decimetres in the ground on steep slopes,** and on the Moon and Triton from moderate slopes
   on. The query can't see the surface detail. Accepted, as authors keep it small with `MaxSlope`.
 - **Ground that players dug, water, voxel material and boulders are not looked at.** The
-  [design](../Scrapyard-Reimplementation-Design.md#52-choosing-a-site) says why.
-- **No thread of its own for planning.** Hendrik decided this with the figures under
-  [What planning costs](#what-planning-costs). It would save well under a millisecond in most ticks. It would need rules
-  for cancelling, for exceptions and for checking the site again.
+  [design](../Design.md#52-choosing-a-site) says why.
+- **No thread of its own for planning.** Hendrik decided this with the figures under [What planning
+  costs](#what-planning-costs). It would save well under a millisecond in most ticks. It would need rules for
+  cancelling, for exceptions and for checking the site again.
 - **No cheap look at the ground before a plan** (also decided by Hendrik). It takes five samples, the middle and four
   points at the anchor's reach, and skips a candidate when they differ by over 1.5 times the anchor's
   `MaxHeightVariation`. That skipped 86 % of the bad candidates and 0.1 % of the good ones, and cost no job its site.
@@ -616,8 +616,8 @@ engine clears trees is in [grids](grids.md).
 - **The `Loose` profile of the example keeps a `MaxSlope` of 12°.** It was lowered from 15° because a truck broke on a
   slope of 14.3°. That reason was wrong, as a tree stood there. Hendrik decided to keep 12°, as it is example content
   and more slope would find hardly more sites.
-- **Parts that split off a held piece are not held.** Hendrik decided to leave it, as holding them
-  [made no difference](#parts-that-split-off).
+- **Parts that split off a held piece are not held.** Hendrik decided to leave it, as holding them [made no
+  difference](#parts-that-split-off).
 - **The 100,000 samples of a piece are a constant,** no setting. It is a guard against a mistyped footprint.
-- **The steps in a line of pieces stay as they are.** Pieces that sink to meet their neighbours in height were tried, and
-  Hendrik dropped it.
+- **The steps in a line of pieces stay as they are.** Pieces that sink to meet their neighbours in height were tried,
+  and Hendrik dropped it.

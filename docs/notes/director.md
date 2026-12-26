@@ -1,8 +1,8 @@
 # The director
 
 What the director needs of the game, how it takes its turn in a tick, and what was measured and tried for it. What it
-does and why is in the design, under [Director loop](../Scrapyard-Reimplementation-Design.md#51-director-loop-server) and
-[Choosing a site](../Scrapyard-Reimplementation-Design.md#52-choosing-a-site).
+does and why is in the design, under [Director loop](../Design.md#51-director-loop-server) and [Choosing a
+site](../Design.md#52-choosing-a-site).
 
 *Read* means read in the decompiled game. *Tested* means seen in a case on the dedicated test server, on EarthLike and
 with no player. The version of the game wasn't noted.
@@ -116,8 +116,8 @@ were on the sheet. Hendrik reported no difference from the sheet, no more. The t
     that was unloaded keeps what it had (tested).
 - **A deleted planet still answers.** In the tick of the close its ground is as before. One tick later every query gives
   the origin of the world, without an exception (tested; `MyPlanet.BeforeDelete` and `MyEntity.Delete`). `PlanetTerrain`
-  still has the centre it kept, so a truck planned on such a planet was accepted, at the origin. See
-  [Left on purpose](#left-on-purpose).
+  still has the centre it kept, so a truck planned on such a planet was accepted, at the origin. See [Left on
+  purpose](#left-on-purpose).
 - **A planet's entity id is stable** over save, load and *Save As*. After a save and a reload it was the same (tested).
   - A planet that is made with a world gets a new id: `MyWorldGenerator.CreatePlanet` sets `EntityId` to 0, and
     `MyEntity.Init` then calls `MyEntityIdentifier.AllocateId`. A planet from a prefab takes the id of the prefab
@@ -128,7 +128,7 @@ were on the sheet. Hendrik reported no difference from the sheet, no more. The t
 
 ## Whose turn it is
 
-The rules are in [the design](../Scrapyard-Reimplementation-Design.md#51-director-loop-server). Hendrik decided that spawns are distributed fairly
+The rules are in [the design](../Design.md#51-director-loop-server). Hendrik decided that spawns are distributed fairly
 among all players, that a player gets no new attempt for a while after a landing, and that records are kept by identity.
 
 **Simpler rules were tried in simulated runs of the director, not in a game.** Each went wrong:
@@ -140,9 +140,9 @@ among all players, that a player gets no new attempt for a while after a landing
 - **Those who wait go first for the whole run.** With 40 players, two notes of the same player's place came 2800 ticks
   apart. So they go first only while a slot is free, which is asked again before each evaluation. After that the run
   goes on by the evaluation tick.
-- **Of equal waits, the player seen first.** With 3 slots and 16 players, the ten seen first got 166 jobs and the
-  last six 139. So the one whose last job is the earlier goes first. It is compared by the number of the job (`LastJob`)
-  and not by its tick, as the jobs of one run begin in the same tick and the tie would stay.
+- **Of equal waits, the player seen first.** With 3 slots and 16 players, the ten seen first got 166 jobs and the last
+  six 139. So the one whose last job is the earlier goes first. It is compared by the number of the job (`LastJob`) and
+  not by its tick, as the jobs of one run begin in the same tick and the tie would stay.
 
 The unit tests `SixteenPlayersGetTheSlotInTurn` and `SixteenPlayersAndThreeSlotsGetTheSlotsInTurn` hold the result.
 
@@ -173,16 +173,16 @@ straight line. For any distance that matters here it is the same. What follows w
     this seems to block the player until they relog.
 - **The engine differs from both on purpose.** Each player has one free first pass in a session. The record stays in
   memory for the whole session, so a relog gives no free pass and a restart does. The point moves with a landing or with
-  a chance roll that says no. Another planet counts as travelled far enough. The rules are in
-  [the design](../Scrapyard-Reimplementation-Design.md#51-director-loop-server).
+  a chance roll that says no. Another planet counts as travelled far enough. The rules are in [the
+  design](../Design.md#51-director-loop-server).
 
 ## The checks of a site
 
 The two checks of the engine and the two of the game's side are in `SiteChecks.cs`, `GridsCheck` and `SafeZonesCheck`.
 What the game says about safe zones is in the notes on [planning](planning.md).
 
-**Grids near a place** are found with `MyGamePruningStructure.GetAllTopMostEntitiesInSphere(ref sphere, list,
-MyEntityQueryType.Both)`:
+**Grids near a place** are found with
+`MyGamePruningStructure.GetAllTopMostEntitiesInSphere(ref sphere, list, MyEntityQueryType.Both)`:
 
 - It tests the sphere against the stored box of each entity and allocates nothing. It returns voxel maps, characters,
   floating objects, safe zones and grids, also grids without physics. None of it depends on a player being near (read).
@@ -220,7 +220,7 @@ first version.
 
 ## The search for a site
 
-How candidates are drawn, compared and taken is in [the design](../Scrapyard-Reimplementation-Design.md#52-choosing-a-site). Why candidates fail,
+How candidates are drawn, compared and taken is in [the design](../Design.md#52-choosing-a-site). Why candidates fail,
 and what more of them bring, is in the notes on [planning](planning.md).
 
 **What the best of four sites gains, by theme** (`Director.PlansPerJob`; the four were decided by Hendrik). It was
@@ -278,7 +278,7 @@ of lines that found no room, by the number of sites with a plan that were compar
 
 Measured by the case `director-measured` on the dedicated test server, on EarthLike, with the example content, an empty
 server and made-up players. **It was measured on an earlier state:** with 24 candidates for a job and the first site
-with a plan taken. The figures since then are in [the design](../Scrapyard-Reimplementation-Design.md#10-performance-budgets). These say where the
+with a plan taken. The figures since then are in [the design](../Design.md#10-performance-budgets). These say where the
 time goes.
 
 - **The ticks of a spawn,** from the hand-over to its end: Farm 8 at the first use and 5 after it, Paddock 12 and 8,
@@ -311,9 +311,9 @@ time goes.
 
 ## Left on purpose
 
-- **The site that is kept while a job compares isn't reserved.** Nothing can take it only because
-  `MaxSpawnsInFlight` is 1. This has to be settled before that number is raised. So has the distance of two jobs at
-  once, see [the design](../Scrapyard-Reimplementation-Design.md#52-choosing-a-site).
+- **The site that is kept while a job compares isn't reserved.** Nothing can take it only because `MaxSpawnsInFlight` is 1.
+  This has to be settled before that number is raised. So has the distance of two jobs at once, see [the
+  design](../Design.md#52-choosing-a-site).
 - **If the last check refuses the best plan, the next best isn't tried.** All plans would have to be kept for that. The
   check can refuse for a player or a grid that came by. It can also refuse because the plan reaches higher than the
   level circle its candidate was checked with, which can bring a tall piece too near to a player. For a tower of 60 m

@@ -1,11 +1,11 @@
 # Commands, settings, logs and reports
 
-What was learned about the chat commands and their way over the network, the world settings and their file, the logs
-and the reports. What an admin types, sees and has to do is in the [admin guide](../Admin-Guide.md). Why it is so is in
-[the design](../Scrapyard-Reimplementation-Design.md#9-configuration-and-admin).
+What was learned about the chat commands and their way over the network, the world settings and their file, the logs and
+the reports. What an admin types, sees and has to do is in the [admin guide](../Admin-Guide.md). Why it is so is in [the
+design](../Design.md#9-configuration-and-admin).
 
-What is said of the game was read in version 01_211_019 for the chat sender and its time, the HUD notification,
-coloured chat, `IsUserAdmin` and the files in world storage. For the rest the version wasn't noted.
+What is said of the game was read in version 01_211_019 for the chat sender and its time, the HUD notification, coloured
+chat, `IsUserAdmin` and the files in world storage. For the rest the version wasn't noted.
 
 - [The way of a command](#the-way-of-a-command)
   - [Ticket and packet](#ticket-and-packet)
@@ -79,10 +79,10 @@ coloured chat, `IsUserAdmin` and the files in world storage. For the rest the ve
 
 A message is a ticket, a line break and the text, as UTF-8 (`CommandWire`).
 
-- **The ticket** is a random number that the client makes up for its session. The server sends it back with each
-  message of an answer, except the fixed refusal.
-- **`fromServer` is not enough.** By the game's code a client's `SendMessageToOthers` is passed on by the server, and the
-  other clients' handlers get it with `fromServer` true. Without the ticket a changed client could make every other
+- **The ticket** is a random number that the client makes up for its session. The server sends it back with each message
+  of an answer, except the fixed refusal.
+- **`fromServer` is not enough.** By the game's code a client's `SendMessageToOthers` is passed on by the server, and
+  the other clients' handlers get it with `fromServer` true. Without the ticket a changed client could make every other
   client show any text as the engine's.
 - **The ticket is two draws of one `Random`,** so 32 bits at most, not the 64 that its 16 characters suggest.
 - **The ticket ends at the first line break.** `TryUnpack` keeps the later ones, so an answer of several lines needs no
@@ -94,10 +94,10 @@ A message is a ticket, a line break and the text, as UTF-8 (`CommandWire`).
 ### Who may
 
 - **`IMySession.IsUserAdmin(sender)` is asked on the server before anything of the message is read.** The game asks for
-  the level Admin or above. In an offline world each player with an id other than zero is Owner, and so is the host of an
-  online one (read in `MySession.GetUserPromoteLevel`).
-- **The local sender of a dedicated server is zero.** It has no promotion, so its real request is refused
-  (tested in the case `signal-session`).
+  the level Admin or above. In an offline world each player with an id other than zero is Owner, and so is the host of
+  an online one (read in `MySession.GetUserPromoteLevel`).
+- **The local sender of a dedicated server is zero.** It has no promotion, so its real request is refused (tested in the
+  case `signal-session`).
 - **A refusal comes once per sender and server session,** as one line in chat and one in the log. Later requests stay
   silent, also after a reconnect (`_refused`, `FirstRefusal`). The reports use the same list, so a player is refused
   once, whichever way they ask.
@@ -127,8 +127,8 @@ the message's ticket. Anyone else gets nothing. No test covers this, as the case
 - **The parser cuts a wrong word to 40 UTF-16 units** (`AdminCommands.Echo`) when it repeats it. A pasted word of 1900
   characters would otherwise make the error longer than a packet.
 - **An id of content is repeated whole,** typed or from a record. A cut at 200 units was built and taken out again. Two
-  records whose keys differ only after it got the same error. And the `…` is up to two bytes longer than the character it
-  replaces, so it could cost a complete answer the end of a listed key.
+  records whose keys differ only after it got the same error. And the `…` is up to two bytes longer than the character
+  it replaces, so it could cost a complete answer the end of a listed key.
 - **A smaller limit than 1983 bytes is no good either.** With 1900, answers of 1901 to 1983 bytes were cut that had
   arrived whole before.
 - **A ticket that isn't 16 ASCII characters can still pass the limit.** The engine's client makes no such ticket.
@@ -161,8 +161,8 @@ Hendrik approved this rule. It decides whether an answer starts with `ERROR` or 
 - **The kind comes from the code that knows the outcome,** never from searching the text of the answer.
 - **One outcome gives one label and at most one alert.** An error goes before a warning.
 - **Only the first message of an answer has the label.** Its bytes count towards the 1983.
-- **A first row from content or a name that looks like a label gets `Info` in front** (`CommandWire.FirstRow`). The client
-  reads the kind from the beginning of the message, so such a name could set off the alert.
+- **A first row from content or a name that looks like a label gets `Info` in front** (`CommandWire.FirstRow`). The
+  client reads the kind from the beginning of the message, so such a name could set off the alert.
 - **An error keeps its remedy and says what is still kept.** It never claims that a pin was copied.
 - **What is silent on purpose stays silent:** ignored packets and repeated refusals.
 - **A drawing that is hidden for a while,** because the client lacks the grids, changes only its label. An alert would
@@ -171,11 +171,12 @@ Hendrik approved this rule. It decides whether an answer starts with `ERROR` or 
 
 ### What the game's chat offers
 
-- **`ShowMessage` is the only way that is private and local.** `MyAPIUtilities.ShowMessage` passes the sender and the text
-  to `MyHud.Chat.ShowMessage`.
-- **The time in front of a message can't be left out for one message.** `MyHudControlChat` reads `ShowChatTimestamp` once
-  for the whole list, draws the time when it is on, and adds the separator after the sender itself. `/timestamp off` and
-  `/timestamp on` (`MyChatCommands`) save it for all chat of that player. No scripted way skips the time.
+- **`ShowMessage` is the only way that is private and local.** `MyAPIUtilities.ShowMessage` passes the sender and the
+  text to `MyHud.Chat.ShowMessage`.
+- **The time in front of a message can't be left out for one message.** `MyHudControlChat` reads `ShowChatTimestamp`
+  once for the whole list, draws the time when it is on, and adds the separator after the sender itself.
+  `/timestamp off` and `/timestamp on` (`MyChatCommands`) save it for all chat of that player. No scripted way skips the
+  time.
 - **One call with `\n` in it gives one sender and one time.** The chat control draws both once per item, then
   `MyRichLabel.Append` splits the body into lines. The label breaks a line at LF and CRLF, not at U+2028 or U+2029.
 - **Coloured and scripted chat is not private.** `MyVisualScriptLogicProvider.SendChatMessage` and
@@ -185,8 +186,8 @@ Hendrik approved this rule. It decides whether an answer starts with `ERROR` or 
 - **`IMyUtilities.SendMessage` sends to global chat** in multiplayer and would show private replies to all.
 - **`MyVisualScriptLogicProvider.ShowNotification` goes to one player only.**
 - **From a Steam id to a player:** `IMyPlayerCollection.TryGetIdentityId`, or `GetPlayers` with a filter.
-  `TryGetIdentityId(steamId)` looks the id up with serial 0, in a table that also holds players who are not connected. It
-  gives 0 when it finds none, as for the server itself (read).
+  `TryGetIdentityId(steamId)` looks the id up with serial 0, in a table that also holds players who are not connected.
+  It gives 0 when it finds none, as for the server itself (read).
 
 ### The alert on the screen
 
@@ -199,14 +200,14 @@ An error or a warning in a reply also shows a short caption for 180 ticks (`Comm
   preview and of the game's own reminder to paste.
 - **It reserves its rectangle for the frame** (`AlertBounds`), so that the labels of a preview make room.
 - **It is hidden with the minimal HUD, and its time runs on.** The row in chat stays.
-- **It costs no memory per frame.** 20,000 draws each for idle, error, warning and hidden HUD allocated nothing. That was
-  measured with a simulated game API. What the drawing costs on a real client wasn't measured.
+- **It costs no memory per frame.** 20,000 draws each for idle, error, warning and hidden HUD allocated nothing. That
+  was measured with a simulated game API. What the drawing costs on a real client wasn't measured.
 
 `MyAPIGateway.Utilities.ShowNotification` is only for what a player can miss: the white reminder to paste after a copy,
 for five seconds, once. The game shows it at (0.5, 0.66) of the screen, in the middle below the crosshair
 (`MyNotificationConstants`). With the HUD set to minimal the game doesn't draw it at all, and the mod isn't told
-(`MyHudNotifications.IsDrawn`). A notification from the mod API has the level `Normal`, so nothing exempts it. So errors,
-refusals, warnings and saved changes go to chat.
+(`MyHudNotifications.IsDrawn`). A notification from the mod API has the level `Normal`, so nothing exempts it. So
+errors, refusals, warnings and saved changes go to chat.
 
 ## The command catalogue
 
@@ -223,31 +224,31 @@ server and the help use the same catalogue. It is meant for the reference of the
   tests, for double names and aliases too.
 - **A form with `Copy` goes the way of the reports.** The form that matched decides it, not the command. So
   `/sy settings Director` is a copy and `/sy settings Director.Enabled` isn't.
-- **The word `at` is needed before the catalogue is.** After an unquoted `at` the split into words has to know a GPS entry
-  already ([GPS entries](#gps-entries)). So its word is the constant `PlaceWord`, and `Problems()` holds the catalogue to
-  it.
+- **The word `at` is needed before the catalogue is.** After an unquoted `at` the split into words has to know a GPS
+  entry already ([GPS entries](#gps-entries)). So its word is the constant `PlaceWord`, and `Problems()` holds the
+  catalogue to it.
 - **Quoting turns a keyword into a value.** Content that is called `here`, `seed` or `at` needs double quotes.
 
 ## Places, ids and bearings
 
 ### Where a cluster goes
 
-- **Ahead of the player** (`SpawnPlace.Ahead`) starts at `IMyPlayer.GetPosition()` and goes the way the controlled entity
-  faces, along the ground. The distance is what the anchor's box reaches from its pivot plus 10 m, so the anchor stays
-  10 m away whichever way the planner turns it. Other pieces of a theme can still lie around the player.
+- **Ahead of the player** (`SpawnPlace.Ahead`) starts at `IMyPlayer.GetPosition()` and goes the way the controlled
+  entity faces, along the ground. The distance is what the anchor's box reaches from its pivot plus 10 m, so the anchor
+  stays 10 m away whichever way the planner turns it. Other pieces of a theme can still lie around the player.
 - **Hendrik decided that.** At first the anchor came exactly where the player stood, where it couldn't be looked at.
 - **What the player controls counts,** their character or the seat they sit in, not their spectator camera. For a player
   who controls nothing the game gives the position zero.
-- **The planet** is what `MyGamePruningStructure.GetClosestPlanet` gives: the nearest centre among the planets whose voxel
-  box holds the place. The place must be within 1000 m over that planet's highest ground (`MostOverPlanet`).
+- **The planet** is what `MyGamePruningStructure.GetClosestPlanet` gives: the nearest centre among the planets whose
+  voxel box holds the place. The place must be within 1000 m over that planet's highest ground (`MostOverPlanet`).
 - **The director chooses differently, and it stays so,** as Hendrik decided. Of the planets whose gravity reaches the
   player it takes the one with the smallest distance to the centre less the average radius. The two differ only where a
   small body hangs so low that its voxel box reaches the ground of a larger one. For a moon of 19 km diameter its centre
-  must be less than 16 km (along an axis of the box) to 28 km (towards a corner) over the ground. On the moon itself both
-  agree. Under such a body the command normally answers that the place is on no planet, as it is more than 1000 m over the
-  highest ground of the small one. So nothing is placed on the wrong planet.
-- **The site is used as given.** The reply writes it with 17 digits (`"G17"`). `"R"` does not always give a number back as
-  it was on .NET Framework, about one coordinate in 180,000.
+  must be less than 16 km (along an axis of the box) to 28 km (towards a corner) over the ground. On the moon itself
+  both agree. Under such a body the command normally answers that the place is on no planet, as it is more than 1000 m
+  over the highest ground of the small one. So nothing is placed on the wrong planet.
+- **The site is used as given.** The reply writes it with 17 digits (`"G17"`). `"R"` does not always give a number back
+  as it was on .NET Framework, about one coordinate in 180,000.
 
 ### GPS entries
 
@@ -272,39 +273,38 @@ server and the help use the same catalogue. It is meant for the reference of the
 
 **As the engine reads them** (`AdminCommands.Words`, `Gps`): that, and nothing looser.
 
-- **An entry must begin the word after `at`.** The game's pattern finds one anywhere in a text, so
-  `GPS:GPS:a:1:2:3:` is an entry for the game and an error here. Elsewhere than after `at`, `GPS:` starts a word like any
-  other.
-- **A name with spaces.** The chat line is split at white space, which would tear such a name apart. So after an unquoted
-  `at`, a word that starts with `GPS:` and has a colon within 32 characters runs to that colon, spaces and tabs included.
-  From there it goes to the next white space, as any word does. An entry in quotes is read too.
+- **An entry must begin the word after `at`.** The game's pattern finds one anywhere in a text, so `GPS:GPS:a:1:2:3:` is
+  an entry for the game and an error here. Elsewhere than after `at`, `GPS:` starts a word like any other.
+- **A name with spaces.** The chat line is split at white space, which would tear such a name apart. So after an
+  unquoted `at`, a word that starts with `GPS:` and has a colon within 32 characters runs to that colon, spaces and tabs
+  included. From there it goes to the next white space, as any word does. An entry in quotes is read too.
 - **The coordinates** are digits, points and minus signs, and are parsed as the game parses them
   (`NumberStyles.Float | AllowThousands`, invariant). A number too large for a double is refused, as `TryParse` on .NET
   Framework gives false for it (run in Windows PowerShell). They aren't rounded.
-- **What is glued to the end of an entry is part of its word and isn't read,** as with the game. So
-  `…:#FF75C9F1:seed 5` takes no seed and `…:3:here` is no `here`.
+- **What is glued to the end of an entry is part of its word and isn't read,** as with the game. So `…:#FF75C9F1:seed 5`
+  takes no seed and `…:3:here` is no `here`.
 - **The error for a name that is too long doesn't quote the word.** The word ends at the name's first space then.
 
-Seen by a player: Hendrik used `here` and pasted a GPS entry into the game's chat, and both worked. Typing coordinates for
-a repeat had been a nuisance before, which is where both come from.
+Seen by a player: Hendrik used `here` and pasted a GPS entry into the game's chat, and both worked. Typing coordinates
+for a repeat had been a nuisance before, which is where both come from.
 
 ### Ids and names
 
 - **An id nothing has gets the content log's error for it,** if a definition with that id was written and isn't used,
   such as a theme whose faction is missing (`ContentLookup.WhyUnused`). Else it gets the list of what there is, at most
   ten keys. A pool that was made from a slot's entries has no id that can be typed, so it isn't listed.
-- **A structure alone** (`ClusterRoll.RollStructure`) is the anchor of a cluster without a theme. Its grids belong to the
-  faction that the `Defaults` of its mod name as `Owner`. Without one the command is refused, as the grids would have no
-  faction.
+- **A structure alone** (`ClusterRoll.RollStructure`) is the anchor of a cluster without a theme. Its grids belong to
+  the faction that the `Defaults` of its mod name as `Owner`. Without one the command is refused, as the grids would
+  have no faction.
 
 ### Bearings
 
 `/sy clusters` gives one of eight points of the compass (`ClusterList.Bearing`): the direction to the cluster's centre
 along the ground at the player's place, clockwise from north. `up` is away from the centre of the nearest planet.
 
-- **Every planet's axis is the world's Y.** The game does not turn planets. From the world to a planet's own frame is the
-  shift `MyVoxelCoordSystems.WorldPositionToLocalPosition(PositionLeftBottomCorner, …)` alone. The game shows no compass
-  and names neither pole north.
+- **Every planet's axis is the world's Y.** The game does not turn planets. From the world to a planet's own frame is
+  the shift `MyVoxelCoordSystems.WorldPositionToLocalPosition(PositionLeftBottomCorner, …)` alone. The game shows no
+  compass and names neither pole north.
 - **North is the pole at world -Y, by choice.** There the mod HUD Compass (Steam Workshop 1469072169) puts its N, and
   players read their bearings off it. With north at +Y the list said SE for a cluster that the compass showed to the NW.
   Hendrik saw both: first the wrong bearing, and later that the corrected one agrees with the compass.
@@ -314,9 +314,9 @@ along the ground at the player's place, clockwise from north. `up` is away from 
     `d (a·d) - a |d|²`: along the ground, away from the +Y pole.
   - It turns the player's forward and that direction by `CreateRotationFromTwoVectors(up, (0, 1, 0))` and takes
     `Vector3.GetAzimuthAndElevation` of both. The azimuth counts from -Z and grows towards -X.
-  - It draws the letters at `Compass = (forward - north)/π - 1` plus each letter's offset, N at -1 and E at -0.5. So N is
-    in the middle when the player faces that direction, and E a quarter turn to the right of it. Its E is the right of one
-    who faces its N (`Forward × Up`), as the list's east is.
+  - It draws the letters at `Compass = (forward - north)/π - 1` plus each letter's offset, N at -1 and E at -0.5. So N
+    is in the middle when the player faces that direction, and E a quarter turn to the right of it. Its E is the right
+    of one who faces its N (`Forward × Up`), as the list's east is.
   - A unit test does the mod's arithmetic for four places on two planets and compares it with the list
     (`TheBearingIsThePointHudCompassShowsAheadOfOneWhoLooksThatWay`).
 - **The game's own latitude counts the other way.** For material rules it is the Y of the direction from the centre
@@ -326,11 +326,11 @@ along the ground at the player's place, clockwise from north. `up` is away from 
   `ComputeSurfaceProperties` takes `(-Gravity.X, -Gravity.Z)` normalised and gives its second part, or 2 minus it where
   `Gravity.X` is below 0. At +X the list's east is +Z, so the longitude falls towards the list's east. Latitude and
   longitude were read, not run. The game shows neither to a player.
-- **The engine's own map frame** (`MapFrame`) has no north. Its forward is `CalculatePerpendicularVector(up)`, which is of
-  no use to a player.
+- **The engine's own map frame** (`MapFrame`) has no north. Its forward is `CalculatePerpendicularVector(up)`, which is
+  of no use to a player.
 - **No bearing is given** at a pole, where the sine of the angle between up and the axis is below 1e-6 (about 6 cm from
-  the pole of a planet of 60 km). Nor with no planet, for a centre less than 1 m away along the ground, or for a place or
-  an up that isn't a number. The row then has the distance alone.
+  the pole of a planet of 60 km). Nor with no planet, for a centre less than 1 m away along the ground, or for a place
+  or an up that isn't a number. The row then has the distance alone.
 
 ### Lists and repeats
 
@@ -340,9 +340,10 @@ along the ground at the player's place, clockwise from north. `up` is away from 
   `2.25`, and with an exponent only below 0.0001 or from 1e15 on (run on .NET Framework).
 - **`[loot due]` stands before the name,** as a row that is too long is cut at its end, and a name has no bound.
 - **A repeat takes the keys of the record.** They are full keys (`Mod/Id`), which the lookup takes as they are.
-- **A damaged record is refused, with `here` or `at` too.** Only a damaged or edited save gives one without a theme and a
-  structure, or with a site or centre that isn't a finite number, as `TableText` reads both. The planner is never given
-  such a site. The admin learns that the record is damaged, and can still give the theme or structure and the seed.
+- **A damaged record is refused, with `here` or `at` too.** Only a damaged or edited save gives one without a theme and
+  a structure, or with a site or centre that isn't a finite number, as `TableText` reads both. The planner is never
+  given such a site. The admin learns that the record is damaged, and can still give the theme or structure and the
+  seed.
 - **A repeat at the site of a cluster that still stands goes into the old one.** That is what was asked for.
 
 ### Director status
@@ -350,10 +351,11 @@ along the ground at the player's place, clockwise from north. `up` is away from 
 - **`/sy director` and `/sy diagnostics` share their calculation** (`DirectorStatus`). `Summary` gives the switch, the
   number of jobs and one line for the player who asked. `Lines` gives all jobs, players and themes, without a limit. Its
   1900 bytes (`MostLineBytes`) only say where the list of themes goes on in a new line.
-- **The status only reads.** It makes no record, draws no number and reads the players once. The switch doesn't read them
-  at all. The reads for a report don't change the director's own lists either (`ReadPlayers`, `ReadPlanet` with `false`).
-- **Metres are rounded down, but never below a trigger that is reached** (`Progress`). A trigger with a fraction keeps it.
-  Seconds are rounded up.
+- **The status only reads.** It makes no record, draws no number and reads the players once. The switch doesn't read
+  them at all. The reads for a report don't change the director's own lists either (`ReadPlayers`, `ReadPlanet` with
+  `false`).
+- **Metres are rounded down, but never below a trigger that is reached** (`Progress`). A trigger with a fraction keeps
+  it. Seconds are rounded up.
 - **`spawned, finishing` and `failed, finishing`** show in the tick in which the runner has ended the spawn and the
   director has not yet taken the job out.
 - **A theme counts as attempted while a running job has picked it.** The director adds the landing when the anchor is in
@@ -381,7 +383,7 @@ entry in `SettingsCatalogue.Build`. The rest follows from that entry. Then look 
 
 - Take the default from the field or constant that the engine uses anyway.
 - Leave the time of a change at the next world load, unless every user of the value can take a change while running. See
-  [the design](../Scrapyard-Reimplementation-Design.md#9-configuration-and-admin).
+  [the design](../Design.md#9-configuration-and-admin).
 - The description may not contain `--`, as it stands in an XML comment. A test checks it.
 - `CatalogueCoversEveryTypedFieldAndConstantOnce` and `EveryPlainFieldIsChangedByOneSetting` fail for a field without an
   entry.
@@ -396,10 +398,10 @@ entry in `SettingsCatalogue.Build`. The rest follows from that entry. Then look 
 - **`Spawn.StaticBurial` must be above 0,** so that a static piece always goes into the terrain. Above 2.5 m, one large
   block, there is a warning, as buildings may vanish in the ground.
 - **`Tracking.OwnSplitFrames` is 1 to 60.** The loot of a cluster waits until the window is over, and a split inside it
-  counts as our own. 60, one second, bounds both. 0 was allowed at first. It left no frame in which a split counts as our
-  own, as our own parts come one frame after the piece.
-- **`Director.MaxSpawnsInFlight` takes only 1.** Two reservations may overlap in their clearance, see
-  [the design](../Scrapyard-Reimplementation-Design.md#52-choosing-a-site).
+  counts as our own. 60, one second, bounds both. 0 was allowed at first. It left no frame in which a split counts as
+  our own, as our own parts come one frame after the piece.
+- **`Director.MaxSpawnsInFlight` takes only 1.** Two reservations may overlap in their clearance, see [the
+  design](../Design.md#52-choosing-a-site).
 - **A zero that means something.** `EvaluationIntervalTicks` evaluates in each run. `RetryDelayTicks` and
   `SpawnCooldownTicks` switch the wait off. `HeadingLifeTicks` keeps a heading for one evaluation only.
   `MaxClustersPerArea` stops all attempts, with a warning. `ContainersPerTick` stops the loot.
@@ -410,26 +412,26 @@ entry in `SettingsCatalogue.Build`. The rest follows from that entry. Then look 
 
 `WorldSettingsReader.Read` takes the text and a deserializer for `SettingsRoot`, which has nothing but the root.
 
-- **Null text means that the file is not there.** Only then (`Missing`) may a template be written. An empty file can be a
-  write that was cut off.
+- **Null text means that the file is not there.** Only then (`Missing`) may a template be written. An empty file can be
+  a write that was cut off.
 - **Three steps, on purpose.** First a plain search refuses `<!DOCTYPE`, before any XML reader sees the text. Then the
   game's serializer checks that the XML is well-formed. Then an own scan gives the values and checks the whole document,
   as a serializer may stop at the root's closing tag.
 - **The scan starts each match at the next `<`** and never searches further from there. An opener that is never closed
-  would otherwise be searched for again and again through the rest of the file. Four files of 64 KiB with repeated openers
-  of comments or processing instructions took 1 to 12 ms each in a unit run, the setup of the test included.
+  would otherwise be searched for again and again through the rest of the file. Four files of 64 KiB with repeated
+  openers of comments or processing instructions took 1 to 12 ms each in a unit run, the setup of the test included.
 - **`SettingsResolution` keeps three things apart:** the text that was given, the value that was selected, and where it
   comes from. A default that is written in the file counts as set by the admin.
-- **The spawn distances and the signal durations fall back as a pair,** each to the built-in defaults of both. Other valid
-  settings survive. In chat an edit or a reset that would force this is refused instead, so that it doesn't silently
-  change the partner.
+- **The spawn distances and the signal durations fall back as a pair,** each to the built-in defaults of both. Other
+  valid settings survive. In chat an edit or a reset that would force this is refused instead, so that it doesn't
+  silently change the partner.
 - **`CanWrite` is false** for a file that can't be read as a whole, for a setting or group that is there twice, and for
   markup inside a value. `Editable` also needs a file without errors and without a pair that fell back.
 
 ### Changing a setting in chat
 
-- **`SettingsService` makes one edit after another on the game thread.** A question needs no file access. It answers from
-  the file as it was last accepted.
+- **`SettingsService` makes one edit after another on the game thread.** A question needs no file access. It answers
+  from the file as it was last accepted.
 - **Three states are kept:** what was read at the start, what runs, and the file as last checked. A row in chat or in a
   report compares them (`Row`), for the value and for its source. So an override that equals the default gives
   `(default, pending source world)`, and a reset before the reload clears that.
@@ -454,8 +456,8 @@ if any other setting got another text or source by it.
   example that somebody changed, or that shows an older default, is an ordinary comment to it. The edit then adds a new
   block with its own description at the end of the group.
 - **The same example twice** makes the edit fail, for the first write as for a reset, as it can't tell which one to use.
-- **A reset puts the example back** in the place of the setting. If the example is still there beside it, only the setting
-  is removed, and all spaces around it stay, on purpose.
+- **A reset puts the example back** in the place of the setting. If the example is still there beside it, only the
+  setting is removed, and all spaces around it stay, on purpose.
 - **The limit of 64 KiB counts the byte order mark.**
 
 ### Saving safely
@@ -479,8 +481,8 @@ threw. A failed read of the main file is tried once more. What the file holds de
 - **A write of the backup that fails leaves the main file untouched,** but `.bak` can be incomplete. Never take a backup
   for usable without checking it.
 - **A file that can't be read or is missing gets another reply than one with other bytes.**
-- **A file counts as missing only if three signs agree:** the check says no, the open fails with `FileNotFoundException`,
-  and a second check says no.
+- **A file counts as missing only if three signs agree:** the check says no, the open fails with
+  `FileNotFoundException`, and a second check says no.
 
 These paths are tested with faults that the unit tests inject. No physical write was interrupted on a server.
 
@@ -489,17 +491,17 @@ These paths are tested with faults that the unit tests inject. No physical write
 The table of what the server does with the three files is in the [admin guide](../Admin-Guide.md). Hendrik decided that
 only a partial write that is certain is restored.
 
-Recovery and the check after a write use the same test for a complete file. A file is complete if it is within 64 KiB, is
-strict UTF-8, is well-formed and is one whole `ScrapyardSettings` document up to its last character. That comes before the
-check of the version and the values. So a file with a wrong `Version`, an unknown key or a bad pair is complete, though
-chat can't edit it, and it is never replaced by the backup.
+Recovery and the check after a write use the same test for a complete file. A file is complete if it is within 64 KiB,
+is strict UTF-8, is well-formed and is one whole `ScrapyardSettings` document up to its last character. That comes
+before the check of the version and the values. So a file with a wrong `Version`, an unknown key or a bad pair is
+complete, though chat can't edit it, and it is never replaced by the backup.
 
 - A cut-off file is a real beginning of the other file, byte for byte, that fails this test. Zero bytes, half a UTF-8
   character and a cut inside a comment after the root can all be that.
 - A file that lost only its last line break is still complete.
 - A missing file is never a cut-off one.
-- A wrong root, a DOCTYPE, another encoding or a file over the limit fails the test, but is not cut off by us. It is kept
-  for the admin. Nothing is restored over it, and `.pending` is not removed because of it.
+- A wrong root, a DOCTYPE, another encoding or a file over the limit fails the test, but is not cut off by us. It is
+  kept for the admin. Nothing is restored over it, and `.pending` is not removed because of it.
 
 ### Where a content value comes from
 
@@ -523,8 +525,8 @@ the console of a dedicated server. The world log is a file of our own (`SessionL
 - **`Important` writes to both logs, always.** The session uses it for the start, the settings, the content, the
   commands, the tracker and the guards.
 - **`Service` sorts by how a line begins.** The runner, the pieces, the director, the loot and the signals use it.
-  `Scrapyard: error:` and `Scrapyard: warning:` go to both logs. **Every other line goes to the world log alone, and only
-  with `Logging.Debug` on.** A new warning with another beginning disappears without a trace on a normal server.
+  `Scrapyard: error:` and `Scrapyard: warning:` go to both logs. **Every other line goes to the world log alone, and
+  only with `Logging.Debug` on.** A new warning with another beginning disappears without a trace on a normal server.
 - **`Important` also takes `Scrapyard: ERROR ` and `Scrapyard: settings: ERROR ` as errors,** the form of the messages
   about content and settings. Only errors may use the last 512 KiB of the world log, and only they are flushed at once.
 - **`/sy diagnostics` keeps the last 32 lines with `Scrapyard: warning:`** of the session, 512 bytes of each. Warnings
@@ -541,8 +543,8 @@ the console of a dedicated server. The world log is a file of our own (`SessionL
   there are two files that take turns.
 - **The writer stays open for the session.** It buffers. While it is open the file can't be opened a second time for
   writing.
-- **Each file starts with a counter and the time of the start.** The mod reads both headers first. It takes a file that is
-  missing, else one with a damaged header, else the older one. So the newest readable log is never the one that is
+- **Each file starts with a counter and the time of the start.** The mod reads both headers first. It takes a file that
+  is missing, else one with a damaged header, else the older one. So the newest readable log is never the one that is
   overwritten.
 - **It writes no world log and touches neither file** if it can't put the two in order: a file can't be read, both have
   the same counter, both headers are damaged, or a file turns up after the game said it isn't there. A counter at the
@@ -577,8 +579,8 @@ is the fixed sentence.
   `the structure '<key>'`, and `without pieces,` for a plan without pieces. A plan is
   `the theme '<key>' with seed <n> at <x> <y> <z>`.
 - **The arrival gives the placeholder back first,** before anything that can throw, so it is given back once.
-  `PlaceholderPool.Return` frees a placeholder before it empties it, so one whose emptying threw would not stay taken for
-  the session. The emptying, `MyPrefabDefinition.Unload`, only clears fields (read).
+  `PlaceholderPool.Return` frees a placeholder before it empties it, so one whose emptying threw would not stay taken
+  for the session. The emptying, `MyPrefabDefinition.Unload`, only clears fields (read).
 - **The session catches the update of each part for itself** (`Guard`). It logs the same exception again only when it
   changes or after 3600 updates, then as `failed <n> times since: <exception>`.
 - **The client's chat handler catches what its handling of a line throws,** and logs `taking a line of the chat` in the
@@ -587,23 +589,23 @@ is the fixed sentence.
   finishes the change and calls every other handler that is due. Then the first exception leaves the table's method
   (`Calls.Each`).
 - **The runner, the factory and a piece write a line after the state it reports has changed,** and through a guard
-  (`Calls.Log`). A log that throws loses its line and changes nothing else (tested in `clusters-tracked`, with a log that
-  throws for every line).
+  (`Calls.Log`). A log that throws loses its line and changes nothing else (tested in `clusters-tracked`, with a log
+  that throws for every line).
 
 ## Reports
 
 ### The way of a report
 
 - **Reports use the secure channel 21341.** A request has the connection's key, a fresh id, a rising number and the
-  operation. Every reply repeats them, and an incoming part must match the request that waits. There is no operation that
-  writes, so no report can change a setting.
+  operation. Every reply repeats them, and an incoming part must match the request that waits. There is no operation
+  that writes, so no report can change a setting.
 - **The connection is that of the signals.** The first confirmed signal registration makes the report peer, also with
   signals off. A reconnect starts a new one. See [signals](signals.md).
 - **The server checks the names, ids and numbers of a request again,** and asks for admin rights before it renders and
-  before each part. It draws at most one report and sends at most eight parts in an update, and queues up to eight. Of one
-  player only the newest request counts, and one in a tick.
-- **A report has at most 64 parts of 3840 bytes,** so 240 KiB. The client joins them before it decodes the text as strict
-  UTF-8. A request expires after 600 updates on both sides.
+  before each part. It draws at most one report and sends at most eight parts in an update, and queues up to eight. Of
+  one player only the newest request counts, and one in a tick.
+- **A report has at most 64 parts of 3840 bytes,** so 240 KiB. The client joins them before it decodes the text as
+  strict UTF-8. A request expires after 600 updates on both sides.
 - **The largest report took 4.91 ms to build and hand over,** in eight updates that ran one after the other in one test
   call on the dev server, on an earlier state. That includes the test's loop and the joining, but no network and no
   clipboard. It took 36.46 ms with repeated regular expressions. `ReportText.Safe` goes over the text once instead.
@@ -619,19 +621,20 @@ is the fixed sentence.
 Admins paste reports in public places. So a report has no account ids, no connection keys, no raw log and no text of an
 exception.
 
-- **An exception is replaced by a fixed sentence** such as `Spawn failed. Check the server log.` The full text is only in
-  the server's log. The jobs and the travel records carry the safe text separately (`ReportFailure`, `ReportOutcome`).
+- **An exception is replaced by a fixed sentence** such as `Spawn failed. Check the server log.` The full text is only
+  in the server's log. The jobs and the travel records carry the safe text separately (`ReportFailure`,
+  `ReportOutcome`).
 - **A value with a path becomes `[path withheld]`,** the whole value and not only the path. That is any drive, network,
   rooted or `..` path, a URL or a backslash. `Mod/Id`, a file inside the mod and `/sy` are let through. The test is
-  coarse: a slash passes only right after an ASCII letter, a digit, `_` or `-` (`UnsafeSlash`). So a label
-  such as `Fuel / Water` or `Café/Bar` is withheld too.
+  coarse: a slash passes only right after an ASCII letter, a digit, `_` or `-` (`UnsafeSlash`). So a label such as
+  `Fuel / Water` or `Café/Bar` is withheld too.
 - **Control characters and most invisible ones become spaces.**
 - **File names go through `ReportText.File` or `FileLine`, all other text through `Safe`.** Don't check a finished row
   as a whole. A legitimate file or folder name would then hide the row.
 - **A folder name in a mod can still have a character that looks blank,** such as U+2800. It is a legal path inside the
   mod. In other text the same character in front of a rooted path hides the value.
-- **An author can see `[path withheld]` for a label or name of their own** that has such a path in it. That is no fault of
-  the content.
+- **An author can see `[path withheld]` for a label or name of their own** that has such a path in it. That is no fault
+  of the content.
 - **The game's log and the world log keep the original message.** Only the report rewrites it into problem and remedy
   (`Detail`, `Remedy`, `Input` of `ContentMessage`).
 
@@ -641,23 +644,23 @@ exception.
   the client shows it only if a request is waiting and the player isn't an admin on this side either, once per
   connection.
 - **The request is noted before it is sent, and a failed send only counts if the same request still waits**
-  (`!Send(data) && _pending == request`). On a host the game runs the receiving handler inside the send. The answer can be
-  there, or a callback can have started the next request, before the send returns or throws.
+  (`!Send(data) && _pending == request`). On a host the game runs the receiving handler inside the send. The answer can
+  be there, or a callback can have started the next request, before the send returns or throws.
 - **Switching signals must not stop a report.** The report peer belongs to the connection, not to the confirmed signal
   state that a switch resets.
 
 ### The notice on joining
 
-- **The client asks, the server doesn't just send.** A confirmed signal registration doesn't prove that the client listens
-  for reports yet. The client sends `Ready` at once, then after 120, 240 and 480 ticks and from then on every 1800, until
-  it has an answer.
+- **The client asks, the server doesn't just send.** A confirmed signal registration doesn't prove that the client
+  listens for reports yet. The client sends `Ready` at once, then after 120, 240 and 480 ticks and from then on every
+  1800, until it has an answer.
 - **The server doesn't answer before the content is checked.** After that it answers at most once in 60 ticks per
   connection.
-- **`Ready` can arrive before the signal registration is confirmed.** The server keeps that as one flag on the unconfirmed
-  registration, and answers when it is confirmed.
+- **`Ready` can arrive before the signal registration is confirmed.** The server keeps that as one flag on the
+  unconfirmed registration, and answers when it is confirmed.
 - **The decision holds for the connection.** Once it is "nothing to say", as the player is no admin or there are no
-  errors, it stays. A player who is made an admin later gets no notice until they join again. `/sy errors` works for them
-  at once. The other way round, a notice is no longer sent to somebody who lost their admin rights.
+  errors, it stays. A player who is made an admin later gets no notice until they join again. `/sy errors` works for
+  them at once. The other way round, a notice is no longer sent to somebody who lost their admin rights.
 - **Warnings alone never cause a notice.**
 
 ## Left on purpose
@@ -666,16 +669,17 @@ exception.
   with an unknown id of 2800 characters made a message of 2827 bytes. Ids of 80, 320 and 720 characters got through.
   Hendrik left it, as such a line is an error in any case.
 - **No player has seen an answer that was cut to fit.** Hendrik counts it as covered by the automated tests.
-- **Ahead of the player is measured from the block they control, not from its grid.** From the cockpit of a large ship the
-  anchor can come inside that ship. `at` with a place avoids it.
+- **Ahead of the player is measured from the block they control, not from its grid.** From the cockpit of a large ship
+  the anchor can come inside that ship. `at` with a place avoids it.
 - **Some ids with a double quote can't be typed:** those that also have a space, or that begin with the quote. Quotes
   group a word, and there is no escape. Inside a word without spaces a quote is a character like any other.
 - **A player who was refused once and rejoins the same server hears nothing.** Else asking again would fill the log and
   the network.
-- **Another program can still write the settings file between the last comparison and our write.** The API has no lock and
-  no atomic replace. So edit by hand only while the world is stopped.
+- **Another program can still write the settings file between the last comparison and our write.** The API has no lock
+  and no atomic replace. So edit by hand only while the world is stopped.
 - **A missing file can't be told from one that the game keeps saying is missing.** The storage API hides an access error
   behind the same answer.
 - **No case shows a cut `spawned … : <failure>` line or a cut line from a caught error.** Both go through the same
   fitting. To make them long, something would have to be broken on purpose.
-- **Two damaged world logs switch the world log off.** The mod can't tell which is the older one, and overwrites neither.
+- **Two damaged world logs switch the world log off.** The mod can't tell which is the older one, and overwrites
+  neither.
