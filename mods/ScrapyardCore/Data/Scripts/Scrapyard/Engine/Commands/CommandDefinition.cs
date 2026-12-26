@@ -116,13 +116,13 @@ namespace Scrapyard.Engine.Commands
         public readonly CommandKind Kind;
         public readonly string Name, Purpose, Effect, HelpNote, Alias;
         public readonly int HelpRank;
-        public readonly bool Bare, AnyOptionOrder;
+        public readonly bool Bare, AnyOptionOrder, ForAuthors;
         private readonly List<CommandForm> _forms;
         private readonly List<string> _examples;
 
         public CommandDefinition(CommandKind kind, string name, int helpRank, string purpose, string effect,
             CommandGroup[] groups, string[] examples, string helpNote = null, bool bare = false, bool anyOptionOrder = false,
-            CommandForm[] alternatives = null, bool copy = false, string alias = null)
+            CommandForm[] alternatives = null, bool copy = false, string alias = null, bool forAuthors = false)
         {
             Kind = kind;
             Name = name;
@@ -136,6 +136,7 @@ namespace Scrapyard.Engine.Commands
             HelpNote = helpNote;
             Bare = bare;
             AnyOptionOrder = anyOptionOrder;
+            ForAuthors = forAuthors;
         }
 
         public string Permission { get { return "Server admin"; } }

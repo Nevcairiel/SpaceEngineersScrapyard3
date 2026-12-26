@@ -50,17 +50,18 @@ namespace Scrapyard.UnitTests.Commands
                 + "/sy settings [group] (clipboard)\n"
                 + "/sy settings <key> [value]\n"
                 + "/sy settings reset <key>\n"
-                + "/sy diagnostics (clipboard, alias /sy diag)\n"
+                + "/sy diagnostics (clipboard, or /sy diag)\n"
                 + "/sy content (clipboard)\n"
                 + "/sy errors (clipboard)\n"
+                + "/sy debug (on | off) (more detail in the log, saved)\n"
+                + "For authors of content:\n"
                 + "/sy show (theme | structure | pool) <id> (clipboard)\n"
                 + "/sy show slot theme <id> (anchor | <number>) (clipboard)\n"
                 + "/sy show slot structure <id> <number> (clipboard)\n"
-                + "/sy debug (on | off) (saved)\n"
+                + "/sy tool (then G > Character Tools. Reload changes the tool, and the screen shows its buttons)\n"
                 + "/sy measure parent [as <structure>]\n"
-                + "/sy measure [ground | fixed] [as <structure>] (clipboard if exportable)\n"
+                + "/sy measure [ground | fixed] [as <structure>] (clipboard, if it gives a pin)\n"
                 + "/sy measure clear\n"
-                + "/sy tool (G > Character Tools. Reload cycles tools. LMB acts. RMB changes mode or clears Ground.)\n"
                 + "/sy ground [metres]\n"
                 + "/sy ground copy (clipboard)\n"
                 + "/sy ground clear\n"
@@ -68,9 +69,11 @@ namespace Scrapyard.UnitTests.Commands
                 + "/sy loot preview [rules]\n"
                 + "/sy loot overlaps [rules]\n"
                 + "/sy loot clear\n"
-                + "Spawn ahead. Repeat defaults to original site.\n"
-                + "Quote IDs with spaces. Mod/Id for duplicates.\n"
-                + "Place = x y z or pasted GPS.";
+                + "How to write it:\n"
+                + "<id> is in the list of /sy content. Write Mod/Id if two mods have the same one.\n"
+                + "Put it in \"quotes\" if it has a space or is a word such as here, seed or at.\n"
+                + "<place> is x y z, or a GPS that you copied in the game.\n"
+                + "Without a place: ahead of you, like here. /sy repeat uses the old place, even if the cluster still stands there.";
             var previous = CultureInfo.CurrentCulture;
             try
             {

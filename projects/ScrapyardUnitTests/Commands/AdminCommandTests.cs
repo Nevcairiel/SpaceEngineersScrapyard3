@@ -213,7 +213,7 @@ namespace Scrapyard.UnitTests.Commands
             var catalogue = CommandCatalogue.Default;
             Assert.Contains("/sy [help]", catalogue.HelpTopic);
             string[] lines = catalogue.HelpLines().ToArray();
-            Assert.Equal(29, lines.Length);
+            Assert.Equal(32, lines.Length);
             Assert.Contains("/sy loot inspect (clipboard)", lines);
             Assert.Contains("/sy loot preview [rules]", lines);
             Assert.Contains("/sy loot overlaps [rules]", lines);
@@ -222,13 +222,26 @@ namespace Scrapyard.UnitTests.Commands
             Assert.Contains("/sy ground copy (clipboard)", lines);
             Assert.Contains("/sy ground clear", lines);
             Assert.Contains("/sy measure parent [as <structure>]", lines);
-            Assert.Contains("/sy measure [ground | fixed] [as <structure>] (clipboard if exportable)", lines);
+            Assert.Contains("/sy measure [ground | fixed] [as <structure>] (clipboard, if it gives a pin)", lines);
             Assert.Contains("/sy measure clear", lines);
             Assert.Contains("/sy theme <id> [seed <n>] [here | at <place>]", lines);
             Assert.Contains("/sy structure <id> [seed <n>] [here | at <place>]", lines);
             Assert.Contains("/sy clusters [within <metres>] (default 10000 m)", lines);
             Assert.Contains("/sy repeat <cluster id> [here | at <place>]", lines);
             Assert.Contains("/sy director [on | off] (until restart)", lines);
+        }
+
+        // What an admin needs stands before the line, what only an author needs behind it.
+        [Fact]
+        public void TheHelpNamesTheCommandsForAuthorsLast()
+        {
+            string[] lines = CommandCatalogue.Default.HelpLines().ToArray();
+            int authors = System.Array.IndexOf(lines, "For authors of content:"), end = System.Array.IndexOf(lines, "How to write it:");
+            Assert.InRange(authors, 1, end - 1);
+            string Name(string line) => line.Split(' ')[1];
+            Assert.Equal(new[] { "theme", "structure", "repeat", "clusters", "director", "settings", "diagnostics", "content", "errors", "debug" },
+                lines.Take(authors).Select(Name).Distinct());
+            Assert.Equal(new[] { "show", "tool", "measure", "ground", "loot" }, lines.Skip(authors + 1).Take(end - authors - 1).Select(Name).Distinct());
         }
 
         [Fact]
@@ -242,7 +255,7 @@ namespace Scrapyard.UnitTests.Commands
         [Fact]
         public void TheHelpSaysBothFormsOfAPlace()
         {
-            Assert.Contains("Place = x y z or pasted GPS.", CommandCatalogue.Default.HelpLines());
+            Assert.Contains("<place> is x y z, or a GPS that you copied in the game.", CommandCatalogue.Default.HelpLines());
         }
 
         [Fact]

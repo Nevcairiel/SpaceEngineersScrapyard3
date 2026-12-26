@@ -448,7 +448,7 @@ namespace Scrapyard.UnitTests.Commands
             Assert.NotEmpty(new CommandCatalogue(new[] { Catalogue.Find(null), def }).Problems());
             Assert.NotEmpty(new CommandCatalogue(new[] { def, Catalogue.Find(null) }).Problems());
             Assert.Same(Catalogue.Find("diagnostics"), Catalogue.Find("DiAg"));
-            Assert.Single(Catalogue.HelpLines(), line => line.Contains("alias /sy diag"));
+            Assert.Single(Catalogue.HelpLines(), line => line.Contains("or /sy diag"));
         }
 
         [Fact]

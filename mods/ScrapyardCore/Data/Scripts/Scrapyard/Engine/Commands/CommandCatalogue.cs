@@ -66,17 +66,22 @@ namespace Scrapyard.Engine.Commands
         {
             var ordered = new List<CommandDefinition>(_commands);
             ordered.Sort((a, b) => a.HelpRank.CompareTo(b.HelpRank));
-            bool ids = false, places = false, repeat = false;
+            bool ids = false, places = false, repeat = false, authors = false;
             foreach (var command in ordered)
             {
                 if (command.Bare)
                     continue;
+                if (command.ForAuthors && !authors)
+                {
+                    authors = true;
+                    yield return "For authors of content:";
+                }
                 foreach (var form in command.Forms)
                 {
                     string note = form.Copy ? (command.Kind == CommandKind.Measure
-                        ? "clipboard if exportable" : "clipboard") : command.HelpNote;
+                        ? "clipboard, if it gives a pin" : "clipboard") : command.HelpNote;
                     if (command.Alias != null)
-                        note = (note == null ? "" : note + ", ") + "alias " + Prefix + " " + command.Alias;
+                        note = (note == null ? "" : note + ", ") + "or " + Prefix + " " + command.Alias;
                     yield return command.Syntax(form) + (note == null ? "" : " (" + note + ")");
                     foreach (var group in form.Groups)
                         foreach (var choice in group.Choices)
@@ -88,12 +93,17 @@ namespace Scrapyard.Engine.Commands
                 }
             }
 
-            if (places && repeat)
-                yield return "Spawn ahead. Repeat defaults to original site.";
+            if (ids || places)
+                yield return "How to write it:";
             if (ids)
-                yield return "Quote IDs with spaces. Mod/Id for duplicates.";
+            {
+                yield return "<id> is in the list of /sy content. Write Mod/Id if two mods have the same one.";
+                yield return "Put it in \"quotes\" if it has a space or is a word such as here, seed or at.";
+            }
             if (places)
-                yield return "Place = x y z or pasted GPS.";
+                yield return "<place> is x y z, or a GPS that you copied in the game.";
+            if (places && repeat)
+                yield return "Without a place: ahead of you, like here. /sy repeat uses the old place, even if the cluster still stands there.";
         }
 
         // Run explicitly in checks. Neither client nor server validates or parses examples on startup.
@@ -228,7 +238,7 @@ namespace Scrapyard.Engine.Commands
             var structure = Keyword(CommandField.Structure, "structure", "A structure.");
             var slot = new CommandGroup("slot", null, Keyword(CommandField.Slot, "slot", "Inspect a slot of its owner."));
             var number = new CommandArgument(CommandField.Number, null, "number", "One-based resolved slot number.", null, CommandValue.SlotNumber);
-            yield return new CommandDefinition(CommandKind.Show, "show", 10, "Inspect a definition or slot.",
+            yield return new CommandDefinition(CommandKind.Show, "show", 11, "Inspect a definition or slot.",
                 "Copy resolved values, sources, overrides and owned slots.",
                 new[] { new CommandGroup("kind", null, theme, structure, Keyword(CommandField.Pool, "pool", "A named pool.")), id },
                 new[] { "/sy show theme Farm", "/sy show structure Shed", "/sy show pool Clutter",
@@ -237,24 +247,25 @@ namespace Scrapyard.Engine.Commands
                     new CommandForm(true, slot, new CommandGroup("owner", null, theme), id,
                         new CommandGroup("index", null, Keyword(CommandField.Anchor, "anchor", "The theme anchor."), number)),
                     new CommandForm(true, slot, new CommandGroup("owner", null, structure), id, new CommandGroup("index", null, number))
-                }, copy: true);
-            yield return new CommandDefinition(CommandKind.Debug, "debug", 11, "Switch detailed logging.",
+                }, copy: true, forAuthors: true);
+            yield return new CommandDefinition(CommandKind.Debug, "debug", 10, "Switch detailed logging.",
                 "Saves Logging.Debug and applies immediately.", new[] { new CommandGroup("state", null,
                     Keyword(CommandField.On, "on", "Enable detailed logging."), Keyword(CommandField.Off, "off", "Disable detailed logging.")) },
-                new[] { "/sy debug on", "/sy debug off" }, "saved");
+                new[] { "/sy debug on", "/sy debug off" }, "more detail in the log, saved");
             var use = new CommandGroup("frame", "Use the tracked definition or the live build",
                 new CommandArgument(CommandField.As, "as", "structure", "Apply this structure's frame overrides.", null, CommandValue.ContentId));
             var mode = new CommandGroup("placement", "Check static grids and support",
                 Keyword(CommandField.Ground, "ground", "Measure on the ground map."),
                 Keyword(CommandField.Fixed, "fixed", "Keep the exact relative pose."));
-            yield return new CommandDefinition(CommandKind.Measure, "measure", 12, "Measure from a selected parent.",
+            yield return new CommandDefinition(CommandKind.Measure, "measure", 13, "Measure from a selected parent.",
                 "Select a parent, measure a child or clear. Copy one pin only when both roles are exportable.",
                 new[] { new CommandGroup("select", null, Keyword(CommandField.From, "parent", "Select the parent.")), use },
                 new[] { "/sy measure parent", "/sy measure", "/sy measure fixed as A/B", "/sy measure ground", "/sy measure clear" },
                 alternatives: new[] { new CommandForm(true, mode, use),
-                    new CommandForm(new CommandGroup("clear", null, Keyword(CommandField.Clear, "clear", "Forget the parent."))) });
-            yield return new CommandDefinition(CommandKind.Tool, "tool", 13, "Get the SY Authoring Tool.",
-                "Add one tool to your character inventory.", new CommandGroup[0], new[] { "/sy tool" }, "G > Character Tools. Reload cycles tools. LMB acts. RMB changes mode or clears Ground.");
+                    new CommandForm(new CommandGroup("clear", null, Keyword(CommandField.Clear, "clear", "Forget the parent."))) }, forAuthors: true);
+            yield return new CommandDefinition(CommandKind.Tool, "tool", 12, "Get the SY Authoring Tool.",
+                "Add one tool to your character inventory.", new CommandGroup[0], new[] { "/sy tool" },
+                "then G > Character Tools. Reload changes the tool, and the screen shows its buttons", forAuthors: true);
             yield return new CommandDefinition(CommandKind.Ground, "ground", 14, "Inspect a terrain placement.",
                 "Preview an absolute offset, verify and copy GroundOffset, or clear this trial.",
                 new[] { new CommandGroup("offset", "Use the effective ground offset",
@@ -262,7 +273,7 @@ namespace Scrapyard.Engine.Commands
                 new[] { "/sy ground", "/sy ground -1.75", "/sy ground copy", "/sy ground clear" },
                 alternatives: new[] {
                     new CommandForm(true, new CommandGroup("copy", null, Keyword(CommandField.Copy, "copy", "Verify and copy the displayed offset."))),
-                    new CommandForm(new CommandGroup("clear", null, Keyword(CommandField.Clear, "clear", "Forget the Ground trial."))) });
+                    new CommandForm(new CommandGroup("clear", null, Keyword(CommandField.Clear, "clear", "Forget the Ground trial."))) }, forAuthors: true);
             var rules = new CommandGroup("rules", "Use the tracked grid's effective set",
                 new CommandArgument(CommandField.ContentId, null, "rules", "Loot rule set for a paste.", null, CommandValue.ContentId));
             yield return new CommandDefinition(CommandKind.Loot, "loot", 15, "Inspect inventory blocks and preview loot rules.",
@@ -273,7 +284,7 @@ namespace Scrapyard.Engine.Commands
                     new CommandForm(new CommandGroup("preview", null, Keyword(CommandField.Preview, "preview", "Show all candidates.")), rules),
                     new CommandForm(new CommandGroup("overlaps", null, Keyword(CommandField.Overlaps, "overlaps", "Show multiple matches.")), rules),
                     new CommandForm(new CommandGroup("clear", null, Keyword(CommandField.Clear, "clear", "Forget the Loot preview."))) },
-                copy: true);
+                copy: true, forAuthors: true);
             yield return new CommandDefinition(CommandKind.Help, "help", 0, "List command syntax.",
                 "Shows the private command reference.", new CommandGroup[0], new[] { "/sy", "/sy help" }, bare: true);
         }
