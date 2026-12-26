@@ -84,21 +84,6 @@ namespace is whitelisted for mods (`MySpaceGameDefaultIlChecker` allows the name
 **Cost.** Per visible marker and frame: one projection, one sprite draw and one or two text
 draws.
 
-## Script mod constraints (design §3)
-
-- The game compiles mod scripts against the script whitelist (`MySpaceGameDefaultIlChecker`).
-  No reflection, no file system access outside the ModAPI, no threads except
-  `MyAPIGateway.Parallel`.
-- **Iterators.** The game's profiling rewriter wraps a mod's iterator methods to count
-  their calls. Its counts go wrong when an enumerator is disposed while it waits at a
-  `yield`. So an own enumerator is never disposed before it has ended, which also means no
-  `foreach` over an own iterator that is left early (`foreach` disposes). A `yield` is only
-  written in a method, not in a property.
-  An exception thrown inside an own iterator and caught by its caller is fine: the
-  planner's work, made to throw from its terrain (phase 7 task 6), left nothing in the game
-  log, and the plans after it ran (run). The thrown enumerator is dropped, not disposed.
-- Server check: `MyAPIGateway.Multiplayer.IsServer` (true in single-player and on a local host).
-
 ## Grid ownership and tracking (design §5.1, §8)
 
 - **How the game tracks what it spawned** (read, 2026-12-11). None of its spawners marks a
@@ -1413,45 +1398,6 @@ the dev server, 2026-12-13, two runs; "read" is the decompiled game).
   definition file of the core is not in the test world unless it lies in that folder or
   gets a link of its own. A file for a storage GUID would have been the first such file;
   there is none, since the engine uses no mod storage.
-
-## Background work (design §10)
-
-- `MyAPIGateway.Parallel` only for pure data work (copying and processing builders). Never game
-  state, voxel queries or `GenerateContent`.
-- `Parallel.Start(action, completion)`: the completion runs on the thread that **started**
-  the task, when that thread next runs its callbacks. So tasks are started from the update
-  thread. The update thread runs them at the start of `MySession.Update`, before the
-  session components.
-- An exception in the action is logged by the game and nothing else: the completion still
-  runs and is not told. The action catches for itself and leaves a flag (`PieceHandle`).
-- At session unload the game waits for `Start` tasks and runs their completions before the
-  mods' `UnloadData`. `StartBackground` work is not waited for and can outlive the session.
-- **Order in a frame:** `Parallel.RunCallbacks`, every BeforeSimulation component, the
-  simulation, every AfterSimulation component. Within a phase components run by priority;
-  `MySector`, which updates the entities, has 800 and a mod's component 1000 by default, so
-  the engine's update comes after the entities' of the same phase. Grids from `SpawnPrefab`
-  arrive in the callbacks, before the engine's update of that frame.
-- **When nothing runs.** A dedicated server with `PauseGameWhenEmpty` (default off;
-  `MyAPIGateway.Utilities.ConfigDedicated.PauseGameWhenEmpty`) and no client skips the
-  whole session update: no component, no callback, no clock. In paused single-player the
-  components are not updated but callbacks still run. A multiplayer server can't be paused.
-- **Clocks.** `IMySession.GameplayFrameCounter` and `ElapsedPlayTime` start at 0 in every
-  session and are not saved. The clock that is saved with the world is
-  `MySession.ElapsedGameTime`, which a mod reads as `IMySession.GameDateTime` (2081-01-01
-  plus that time); it advances on simulated frames only.
-  - Read: all of them advance a fixed 16 ms per update, not 16.67, whatever the real time
-    was. `GameDateTime` has a setter open to every mod, and the admin menu's time-of-day
-    slider sets the clock to "its value when the slider was first used in this session,
-    plus the slider's minutes" (`MyTimeOfDayHelper.UpdateTimeOfDayServer`): moved again
-    later, it sets the clock back. The sun reads this clock. MES times everything it saves
-    by it and takes the jumps.
-  - The game's own spawners use none of these for what they save: each counts updates
-    (*Grid ownership and tracking*). The engine does the same (*Persistence*).
-  - Run: a session component updated before simulation was updated once per frame of
-    `GameplayFrameCounter` (150 in 150).
-- Nearby grid query per candidate: `MyGamePruningStructure.GetAllTopMostEntitiesInSphere`,
-  run in phase 8, task 1 (*Director*). (Until then this line named
-  `MyAPIGateway.Entities.GetTopMostEntitiesInBox`, which was never tried.)
 
 ## Datapad leads (design §14)
 
@@ -4965,10 +4911,6 @@ gets identity 0. A faction with no founder identity silently produces unowned gr
 uses `faction.FounderId`. Check the identity, not only the faction.
 
 
-**Threading.** LiteNPCSpawner locks its request list and loads prefab files on a background task
-one at a time; MES runs its placement search with `MyAPIGateway.Parallel.Start`. Both call planet
-surface queries off the game thread. Session unload must stop the worker (`sessionRunning` flag)
-and clear the queue.
 
 **Placement search differences worth knowing.**
 - MES walks outward along 3 (or 6) directions in fixed steps and takes the first valid point, so
