@@ -111,13 +111,19 @@ namespace Scrapyard.Tests.Cases
                 return xml.Offset.y == null && xml.Yaw != null &&
                     (Headings.Direction(Headings.FromDegrees(pin.Yaw)) - Headings.Direction(measured.YawRadians)).Length() <= 1e-5;
 
-            if (xml.Forward == null || xml.Up == null) return false;
+            double limit = 0.005 * Math.PI / 180;
+            // Up to 1 degree of tilt the copy is level and has a Yaw. How far the cart sags isn't fixed.
+            if (measured.Up.Y >= Math.Cos(Math.PI / 180))
+                return xml.Yaw != null && xml.Forward == null && xml.Up == null && (PlanJob.Local(pin).Up - Vector3D.Up).Length() < 1e-6 &&
+                    (Headings.Direction(Headings.FromDegrees(pin.Yaw)) - Headings.Direction(PlanJob.PinnedTurn(
+                        MatrixD.CreateWorld(Vector3D.Zero, measured.Forward, measured.Up)))).Length() <= limit + 1e-6;
+
+            if (xml.Yaw != null || xml.Forward == null || xml.Up == null) return false;
             var expected = MatrixD.CreateWorld(Vector3D.Zero, measured.Forward, measured.Up);
             var actual = PlanJob.Local(pin);
             // The trace of the relative rotation is 1 + 2 cos(angle).
             double trace = Vector3D.Dot(expected.Right, actual.Right) + Vector3D.Dot(expected.Up, actual.Up)
                 + Vector3D.Dot(expected.Forward, actual.Forward);
-            double limit = 0.005 * Math.PI / 180;
             double turn = PlanJob.PinnedTurn(actual) - PlanJob.PinnedTurn(expected);
             return (trace - 1) / 2 >= Math.Cos(limit) && Math.Cos(turn) >= Math.Cos(limit);
         }
@@ -135,7 +141,7 @@ namespace Scrapyard.Tests.Cases
             bool valid = !broadcast && _errors.Count == 0 && _last != null && _notifications == _copies;
             if (expected == SelectionOutcome.Exportable)
                 valid &= _copies == before + 1 && _client.Last?.Outcome == expected &&
-                    (xml != null ? MatchesPin(xml) : _clipboard.StartsWith("<Pinned>"));
+                    (xml != null ? MatchesPin(xml) : _clipboard.StartsWith("<Pinned"));
             else
             {
                 valid &= _copies == before && marker == _clipboard;

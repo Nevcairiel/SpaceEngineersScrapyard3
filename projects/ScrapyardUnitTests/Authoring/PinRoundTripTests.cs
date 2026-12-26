@@ -179,6 +179,18 @@ namespace Scrapyard.UnitTests.Authoring
         }
 
         [Fact]
+        public void ATiltedPinThatMissesTheMillimetreIsCopiedExactly()
+        {
+            // The float boundary from above, with a tilt that keeps its axes when rounded to four decimals.
+            var pose = MatrixD.CreateWorld(new Vector3D(16384.000501, 2, -1.23456789e-7), Vector3D.Forward, new Vector3D(0.6, 0.8, 0));
+            string xml = new Clipboard().Copy(pose, out string exact);
+            Assert.Contains("<Forward ", exact);
+            Assert.Equal(exact, xml);
+            pose.Translation = new Vector3D(1.000501, 2, -1.23456789e-7);
+            Assert.StartsWith("<Pinned>\n  <Offset x=\"1.001\" y=\"2\" z=\"0\" />\n", new Clipboard().Copy(pose, out _));
+        }
+
+        [Fact]
         public void GroundClipboardReloadsWithWrappedYawAndNoHeight()
         {
             var pose = MatrixD.CreateRotationY(0.0000006) * MatrixD.CreateTranslation(23.00036, 4, -17.00022);
