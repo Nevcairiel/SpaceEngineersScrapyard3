@@ -3,7 +3,7 @@
 What was learned about the authoring tool as an item in the game, about measuring one piece from another, about finding
 what a build stands on, and about the tool's previews, panels and modes, with Ground and Loot. How an author uses all
 this is in the [author guide](../Content-XML.md#measure-an-original-build), what it is for in the
-[design](../Design.md#9-configuration-and-admin).
+[design](../Design.md#10-configuration-and-admin).
 
 What was read in the game or seen by a player was so in version 01_211_019 for the tool's item, the delivery of results
 and everything from [Previews of a measurement](#previews-of-a-measurement) on. For the other facts about the game the
@@ -1054,7 +1054,7 @@ pick (seen by a player).
 
 Ground tries a `GroundOffset` on one piece without moving it. It shows where the planner would put the piece on the
 terrain. Why the client works out steps itself and falls back to the server is in the
-[design](../Design.md#9-configuration-and-admin). Below, **C** means that the client has the fit and works out steps
+[design](../Design.md#10-configuration-and-admin). Below, **C** means that the client has the fit and works out steps
 itself, **B** that the server answers each step.
 
 ### What a trial is

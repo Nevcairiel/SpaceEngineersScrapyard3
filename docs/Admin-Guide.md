@@ -86,7 +86,7 @@ them under `Director` in [the settings](#the-settings-file).
 - **Where it comes:** mostly ahead of a player who travels, at most 10 km away, and at least 2.5 km from every player
   and 300 m from other grids. It keeps out of safe zones.
 - **How many:** no new one comes for a player with 10 clusters within 15 km (`Director.MaxClustersPerArea` and
-  `Director.AreaRadius`).
+  `Director.AreaRadius`). Players who travel together share this number, and each gets attempts until the area is full.
 - **Who doesn't get one:** a player who is dead, off the planet or in a safe zone. Sitting in a seat makes no
   difference.
 - **After a cluster came for a player they get no new one for two minutes** (`Director.SpawnCooldownTicks`). This is for

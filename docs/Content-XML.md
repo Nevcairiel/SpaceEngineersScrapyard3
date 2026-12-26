@@ -449,12 +449,15 @@ A fence, a road or a train. The first piece starts the line, and each further on
 - **Where it starts:** `Distance` puts the first piece somewhere around the owner, `Offset` at a fixed spot on the
   ground.
 - **`Direction`** is where it runs, in degrees clockwise from the front of the first piece: 0 is ahead, 90 to its right.
+  To copy a fence that stands in the game, measure its first panel on the ground for the `Offset` and `Yaw`, and choose
+  `Direction` and `Gap` yourself.
 - **`Gap`** is the open ground between two pieces, 0 if left out. So pieces of different length still join.
 - **All pieces look the way the first one does.** `Yaw` and `FaceParent` turn the first. Without either it faces
   anywhere, and the line runs in any direction, also with an `Offset`. `Yaw="0"` makes it face as its owner does.
 - **`NothingWeight`** in the pool leaves holes on purpose, as long as the piece before. The first piece is never
   nothing.
-- The line is straight and follows the ground up and down. Every piece stands on the ground of its own spot.
+- The line is straight and follows the ground up and down. Every piece stands on the ground of its own spot. On uneven
+  ground a loose piece can lean into the one before it and is then left out.
 
 **When a line finds no room.** Each piece has one place and one try there. One that finds no room, mostly because the
 ground is too uneven, leaves a hole, and the line goes on behind it. No place is moved or added to make up for it. The
@@ -474,7 +477,8 @@ counts, also between a piece and its owner.
 - **If `Spacing` is larger than the largest `Distance`, the piece never finds room,** and nothing warns you at the load.
   Make the distance larger.
 - Pinned pieces, and the first piece of a line with an `Offset`, stand where you put them. They only must not overlap
-  others. What is placed after them does keep its distance. Write `Spacing="0"` on the pinned slot if it needn't.
+  others. What is placed after them does keep its distance, but for the rest of such a line: it keeps no `Spacing` from
+  the owner. Write `Spacing="0"` on the pinned slot if it needn't.
 - The pieces of one line keep no `Spacing` from each other.
 - **A scattered slot on a piece that is itself pinned inside a building** finds no room either, unless its `Distance`
   reaches outside the building. Pin it, or give the slot to the building.
@@ -527,6 +531,7 @@ A wrecked car can come up on its wheels at one time and on its side at another. 
 - `Weight` says how likely a pose is among the poses, not how often the piece itself comes. One with 0 is left out with
   a warning.
 - The poses of a structure replace all of its profile's. A single `<Pose />` is the piece as built.
+- `/sy structure` names the pose that came, such as `Truck, pose 2`, counted in the order you wrote them.
 - Every pose is measured when the content loads, with a box of its own. A tipped car stands on its side, not half in the
   ground.
 - Poses that turn the piece can't go together with a `Footprint`, a `Pivot`, a pinned slot or a `Line` with an `Offset`

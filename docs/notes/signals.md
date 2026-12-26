@@ -2,7 +2,7 @@
 
 What the game does with things a mod draws on the HUD and with the messages a mod sends, and how the engine shows, sends
 and removes the markers of clusters. What a signal is and why it behaves as it does is in the
-[design](../Design.md#8a-signals-hud-markers).
+[design](../Design.md#9-signals).
 
 What is said of the game was read or seen in version 01_211_019. For the general points on drawing, the coordinates and
 the UI scale no version was noted, but markers drawn this way were seen on 01_211_019.
@@ -234,7 +234,7 @@ commands (`CommandWire`) was left with the first way.
 
 `SignalLink` connects a session with the network. `SignalServer` holds the registrations and what each client got last.
 `SignalClient` holds one connection. The times, the order of a switch and the overflow are described in the
-[design](../Design.md#8a-signals-hud-markers). Only the server has content, so each marker carries its label.
+[design](../Design.md#9-signals). Only the server has content, so each marker carries its label.
 
 ### Layout of the messages
 
@@ -352,7 +352,7 @@ of players.
 ## Discovery
 
 `SignalScan` runs with the server's first update and then every 120 ticks, after `UpdateEngine`. Which players count and
-how the distance is taken is in the [design](../Design.md#8a-signals-hud-markers).
+how the distance is taken is in the [design](../Design.md#9-signals).
 
 - **The scan first reads all players, then sets the first flag.** A read that fails leaves all records as they are, and
   the next try comes at the normal interval. Discovery is finished for all before a marker is selected for anybody, so

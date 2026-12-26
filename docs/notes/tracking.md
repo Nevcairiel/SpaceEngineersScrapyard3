@@ -29,7 +29,7 @@ file (01_211_019). For all else here it wasn't.
   not. `BigOwners` has those with the most working blocks (read, `MyCubeGridOwnershipManager`).
 - Both are null before the grid has its ownership manager (read).
 - The tracker asks `SmallOwners` only. A single block that a player owns is a claim
-  ([design](../Design.md#51-director-loop-server)).
+  ([design](../Design.md#51-director-loop)).
 - `IMyCubeGrid.OnBlockOwnershipChanged` is raised at the end of a recalculation of the owners. It doesn't say what
   changed, and it also comes when nothing did (read).
 - `MyCubeBlock.ChangeOwner(identity, share)` works from a mod, also for an identity id that nothing has. `SmallOwners`
@@ -463,8 +463,7 @@ the [admin guide](../Admin-Guide.md).
 - **A table cut exactly between two lines reads as a valid, shorter one.** The text has no count of its lines, so the
   clusters after the cut are lost without a message. A cut in the middle of a line is refused.
 - **The director's records of players are not saved.** Hendrik wants a first attempt for everyone after a restart
-  ([design](../Design.md#51-director-loop-server)). Saving them had been built and was taken out. Should it ever come
-  back:
+  ([design](../Design.md#51-director-loop)). Saving them had been built and was taken out. Should it ever come back:
   - Nothing of the game carries a mod's data for an identity or a player. `IMyIdentity`, `IMyPlayer` and
     `MyObjectBuilder_Identity` have no storage. A character can have mod storage, but a respawn makes a new character
     (read).

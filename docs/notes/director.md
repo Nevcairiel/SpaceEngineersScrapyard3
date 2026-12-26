@@ -1,7 +1,7 @@
 # The director
 
 What the director needs of the game, how it takes its turn in a tick, and what was measured and tried for it. What it
-does and why is in the design, under [Director loop](../Design.md#51-director-loop-server) and [Choosing a
+does and why is in the design, under [Director loop](../Design.md#51-director-loop) and [Choosing a
 site](../Design.md#52-choosing-a-site).
 
 *Read* means read in the decompiled game. *Tested* means seen in a case on the dedicated test server, on EarthLike and
@@ -128,8 +128,8 @@ were on the sheet. Hendrik reported no difference from the sheet, no more. The t
 
 ## Whose turn it is
 
-The rules are in [the design](../Design.md#51-director-loop-server). Hendrik decided that spawns are distributed fairly
-among all players, that a player gets no new attempt for a while after a landing, and that records are kept by identity.
+The rules are in [the design](../Design.md#51-director-loop). Hendrik decided that spawns are distributed fairly among
+all players, that a player gets no new attempt for a while after a landing, and that records are kept by identity.
 
 **Simpler rules were tried in simulated runs of the director, not in a game.** Each went wrong:
 
@@ -174,7 +174,7 @@ straight line. For any distance that matters here it is the same. What follows w
 - **The engine differs from both on purpose.** Each player has one free first pass in a session. The record stays in
   memory for the whole session, so a relog gives no free pass and a restart does. The point moves with a landing or with
   a chance roll that says no. Another planet counts as travelled far enough. The rules are in [the
-  design](../Design.md#51-director-loop-server).
+  design](../Design.md#51-director-loop).
 
 ## The checks of a site
 
@@ -278,7 +278,7 @@ of lines that found no room, by the number of sites with a plan that were compar
 
 Measured by the case `director-measured` on the dedicated test server, on EarthLike, with the example content, an empty
 server and made-up players. **It was measured on an earlier state:** with 24 candidates for a job and the first site
-with a plan taken. The figures since then are in [the design](../Design.md#10-performance-budgets). These say where the
+with a plan taken. The figures since then are in [the design](../Design.md#11-performance-budgets). These say where the
 time goes.
 
 - **The ticks of a spawn,** from the hand-over to its end: Farm 8 at the first use and 5 after it, Paddock 12 and 8,
@@ -322,4 +322,5 @@ time goes.
   twice to leave it: a job lasts some ticks, and an admin deletes planets while setting up a world, not in play.
 - **The grid query that is a frame behind** is left as it is. It matters only for a grid that grows into the clearance
   in the very frame of the check, and only by the width of the new block.
+- **A failed attempt waits a whole minute** (`RetryDelayTicks`). It was asked whether it should be less, and left.
 - **When several players arrive in the same run,** the order in which the world lists them decides who is first.

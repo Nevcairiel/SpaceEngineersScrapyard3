@@ -85,8 +85,8 @@ and how to prove a save. The [checks](notes/testing.md#checks-with-a-player) are
 ## Workshop
 
 There are three test items: the core, the example and the signal probe. Their ids are in the [test item
-registry](../tools/WorkshopTestItems.json). They are separate from any release item. An item may keep an
-older build that was tested, so don't expect the newest code in it.
+registry](../tools/WorkshopTestItems.json). They are separate from any release item. An item may keep an older build
+that was tested, so don't expect the newest code in it.
 
 ### Rules
 

@@ -345,7 +345,7 @@ purpose](#left-on-purpose).
   evaluation after it comes 15 s later.
 
 Not covered by these figures: other planets, a player who moves, content whose required slots fail often, and players,
-grids or clusters in the way. What the director's updates cost is in the [design](../Design.md#10-performance-budgets).
+grids or clusters in the way. What the director's updates cost is in the [design](../Design.md#11-performance-budgets).
 
 ### The best of several sites
 
@@ -594,8 +594,8 @@ engine clears trees is in [grids](grids.md).
 
 - **Pieces that stand a few decimetres in the ground on steep slopes,** and on the Moon and Triton from moderate slopes
   on. The query can't see the surface detail. Accepted, as authors keep it small with `MaxSlope`.
-- **Ground that players dug, water, voxel material and boulders are not looked at.** The
-  [design](../Design.md#52-choosing-a-site) says why.
+- **Ground that players dug isn't looked at.** The [design](../Design.md#52-choosing-a-site) says why. Neither are the
+  material of the ground and boulders. Water is [planned](../Design.md#12-not-built).
 - **No thread of its own for planning.** Hendrik decided this with the figures under [What planning
   costs](#what-planning-costs). It would save well under a millisecond in most ticks. It would need rules for
   cancelling, for exceptions and for checking the site again.

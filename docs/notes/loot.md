@@ -1,8 +1,8 @@
 # Loot
 
 How loot is rolled and put into the blocks of a cluster, and what the game does with inventories, container types and
-datapads. What loot does and why is in the design, under [After spawning](../Design.md#7-after-spawning) and *Loot rule
-set* and *Datapad set* in [Definition types](../Design.md#42-definition-types).
+datapads. What loot does and why is in the design, under [After spawning](../Design.md#7-after-spawning) and [Loot
+rules](../Design.md#loot-rules).
 
 *Read* means read in the decompiled game. *Tested* means seen in a case on the dedicated test server, with no client.
 The version of the game wasn't noted for either. Where 1.211.019 is named, the point was read in that version.
@@ -197,11 +197,12 @@ builder.
   item slots, so an inventory with a `MaxItemCount` can still refuse. Afterwards the engine looks whether
   `GetItemAmount` rose by one. That counts every datapad, whatever its text.
 - **Two datapads with the same title and text become one item of amount 2** (read: `CanStack` compares both).
-- **A datapad takes 0.4 L.**
+- **A datapad takes 0.4 L.** One that finds no room is left out. It isn't given to another block, and its text counts as
+  used in the cluster.
 - **The builder's setters throw for a null title or text** (read). The content never gives one.
 - **A GPS in the text.** When the text has a GPS string (`GPS:name:x:y:z:`), the game's datapad screen
   (`MyGuiDatapadEditScreen`) shows a button that creates the GPS. It uses `MyGpsCollection.ParseOneGPS` (read). The
-  [planned datapad leads](../Design.md#14-planned-feature-datapad-leads-and-deferred-sites) rest on this.
+  [planned datapad leads](../Design.md#15-planned-datapad-leads-and-deferred-sites) rest on this.
 
 ### The limits of title and text
 

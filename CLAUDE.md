@@ -75,8 +75,22 @@ Opus owns the documents under `docs/`. While work is under way, the
 
 ## Documents
 
+- **Each thing stands in one place,** and the others link to its file and
+  heading:
+  - What an author of content writes and sees:
+    [Content-XML.md](docs/Content-XML.md). What an admin or a player does
+    and sees: [Admin-Guide.md](docs/Admin-Guide.md). Both are only for
+    their readers: nothing about this project, its code or its history.
+  - Why the engine works as it does and how it works inside:
+    [Design.md](docs/Design.md).
+  - What the game does, what was measured, traps, and what was left on
+    purpose: [docs/notes](docs/notes), by topic.
+  - What a single element, setting or command takes: the code, from which
+    `Scrapyard.xsd`, the settings file and `/sy help` are made.
+  - How to run tests and uploads: [Testing.md](docs/Testing.md). What is
+    open: the [handoff](docs/Handoff.md).
 - **What describes a change goes into the commit of that change:** the
-  design, the author guide and the notes on how it works.
+  design, the guides and the notes.
 - **One closing `docs` commit per plan,** after its last review. It has
   the results with their run ids, the outcome of the reviews, the plan's
   status and the handoff. Don't commit them one by one before that,

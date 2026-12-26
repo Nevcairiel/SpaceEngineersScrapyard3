@@ -2,7 +2,7 @@
 
 What was learned about the chat commands and their way over the network, the world settings and their file, the logs and
 the reports. What an admin types, sees and has to do is in the [admin guide](../Admin-Guide.md). Why it is so is in [the
-design](../Design.md#9-configuration-and-admin).
+design](../Design.md#10-configuration-and-admin).
 
 What is said of the game was read in version 01_211_019 for the chat sender and its time, the HUD notification, coloured
 chat, `IsUserAdmin` and the files in world storage. For the rest the version wasn't noted.
@@ -383,7 +383,7 @@ entry in `SettingsCatalogue.Build`. The rest follows from that entry. Then look 
 
 - Take the default from the field or constant that the engine uses anyway.
 - Leave the time of a change at the next world load, unless every user of the value can take a change while running. See
-  [the design](../Design.md#9-configuration-and-admin).
+  [the design](../Design.md#10-configuration-and-admin).
 - The description may not contain `--`, as it stands in an XML comment. A test checks it.
 - `CatalogueCoversEveryTypedFieldAndConstantOnce` and `EveryPlainFieldIsChangedByOneSetting` fail for a field without an
   entry.
