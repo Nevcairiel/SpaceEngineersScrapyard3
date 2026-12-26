@@ -66,7 +66,9 @@ namespace Scrapyard.UnitTests.Wiki
                 return;
             }
 
-            var elements = XElement.Parse("<r>" + text + "</r>").Elements().ToList();
+            var root = XElement.Parse("<r>" + text + "</r>");
+            Assert.Empty(root.Nodes().OfType<XText>());
+            var elements = root.Elements().ToList();
             // Definitions stand side by side in a file. Two slots or pins are two ways to write one thing.
             if (Definitions.Contains(first)) AssertLoads(Manifest("MyMod", true), Surround(elements).ToString());
             else foreach (var element in elements) AssertLoads(Manifest("MyMod", true), Surround(new List<XElement> { element }).ToString());
@@ -122,7 +124,8 @@ namespace Scrapyard.UnitTests.Wiki
             // What is named and not there. Another mod's things come with that mod.
             foreach (string id in Missing(file, "Ref", "Structure", "Pool"))
                 file.Add(new XElement("Structure", new XAttribute("Prefab", id)));
-            foreach (string id in Missing(file, "Profile", "StructureProfile", "SlotProfile"))
+            // An example that brings a profile means that one, so another name in it is a mistake.
+            foreach (string id in elements.Any(e => e.Name == "StructureProfile") ? new List<string>() : Missing(file, "Profile", "StructureProfile", "SlotProfile"))
                 file.Add(new XElement("StructureProfile", new XAttribute("Id", id), new XAttribute("MaxSlope", "8")));
             foreach (string id in Missing(file, "From", "DatapadSet"))
                 file.Add(new XElement("DatapadSet", new XAttribute("Id", id), new XElement("Datapad", new XAttribute("Title", "Test"), "Text")));
