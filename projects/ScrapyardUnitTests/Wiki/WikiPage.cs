@@ -79,6 +79,14 @@ namespace Scrapyard.UnitTests.Wiki
                 : WebUtility.HtmlDecode(Regex.Replace(part.Replace("**", ""), @"\\(\W|_)", "$1"))));
         }
 
+        /// <summary>Every code in the text, also one that wraps, and every line of the code blocks.</summary>
+        public IEnumerable<string> Code()
+        {
+            foreach (string line in Sections.SelectMany(s => s.Blocks).SelectMany(b => b.Value.Split('\n'))) yield return line.Trim();
+            foreach (Match code in Regex.Matches(Regex.Replace(Text, "```.*?```", "", RegexOptions.Singleline), "`([^`]*)`"))
+                yield return Regex.Replace(code.Groups[1].Value, @"\s+", " ");
+        }
+
         /// <summary>The text without its code, comments and escaped characters.</summary>
         public string WithoutCode() =>
             Regex.Replace(Regex.Replace(Text, "```.*?```|`[^`]*`|<!--.*?-->", "", RegexOptions.Singleline), @"\\.", "");

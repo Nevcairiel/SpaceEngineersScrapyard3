@@ -1,6 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Scrapyard.Authoring;
+using Scrapyard.Engine.Commands;
+using Scrapyard.Engine.Settings;
 using Xunit;
 
 namespace Scrapyard.UnitTests.Wiki
@@ -42,5 +45,41 @@ namespace Scrapyard.UnitTests.Wiki
         [Theory]
         [MemberData(nameof(Pages))]
         public void NoTextLooksLikeATag(string name) => Assert.DoesNotContain("<", new WikiPage(name).WithoutCode());
+
+        // A command alone, such as /sy theme, only names it. What has more words and no placeholder can be typed as it is.
+        [Fact]
+        public void EveryCommandExists()
+        {
+            var wrong = new List<string>();
+            int typed = 0;
+            foreach (var page in WikiPage.All.Select(name => new WikiPage(name)))
+                foreach (string command in page.Code().Where(c => Regex.IsMatch(c, "^/sy", RegexOptions.IgnoreCase)))
+                {
+                    string[] words = command.Split(' ');
+                    bool right = words[0] == CommandCatalogue.Prefix;
+                    if (right && words.Length > 1 && command.IndexOfAny(new[] { '<', '[', '(', '|' }) < 0 || command.Contains("\"("))
+                    {
+                        AdminCommand result;
+                        string error;
+                        right = words.Length == 2 && CommandCatalogue.Default.Find(words[1]) != null
+                            || AdminCommands.TryParse(command, out result, out error);
+                        typed++;
+                    }
+                    else if (right && words.Length > 1 && words[1] != "[help]") right = CommandCatalogue.Default.Find(words[1]) != null;
+                    if (!right) wrong.Add(page.Name + ": " + command);
+                }
+            Assert.Empty(wrong);
+            Assert.InRange(typed, 80, int.MaxValue);
+        }
+
+        [Fact]
+        public void EverySettingExists()
+        {
+            string groups = string.Join("|", SettingsCatalogue.All.Select(s => s.Group).Distinct());
+            var named = WikiPage.All.SelectMany(name => Regex.Matches(new WikiPage(name).Text, @"\b(" + groups + @")\.(?!md\b)\w+").Cast<Match>()
+                .Select(m => new { Page = name, Key = m.Value })).ToList();
+            Assert.DoesNotContain(named, n => SettingsCatalogue.Find(n.Key) == null);
+            Assert.InRange(named.Count(n => n.Page != "All-settings"), 40, int.MaxValue);
+        }
     }
 }

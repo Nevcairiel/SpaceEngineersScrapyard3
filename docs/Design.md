@@ -1,13 +1,13 @@
 # Scrapyard: design
 
 This is why the engine works as it does, and how it works inside. What an author of content sees and writes is in the
-[author guide](Content-XML.md), and what an admin or a player sees is in the [admin guide](Admin-Guide.md). A rule from
+[author guide](Content-XML.md), and what an admin or a player sees is in the [wiki](../wiki/Home.md). A rule from
 them is named here only as far as its reason needs it. What the game does, and what was measured, is in the
 [notes](notes), sorted by topic. What is still open is in the [handoff](Handoff.md).
 
-**A piece** is one placed structure with all its grids. The guides and the messages call it *a grid* and what hangs on
-it *subgrids*, as players do. Here, in the notes and in the code the word stays, as one piece can have many grids and
-the difference matters: tracking, claiming and splits go by the single grid.
+**A piece** is one placed structure with all its grids. The author guide, the wiki and the messages call it *a grid* and
+what hangs on it *subgrids*, as players do. Here, in the notes and in the code the word stays, as one piece can have
+many grids and the difference matters: tracking, claiming and splits go by the single grid.
 
 - [1. Intent](#1-intent)
 - [2. Goals, non-goals, anti-goals](#2-goals-non-goals-anti-goals)
@@ -449,9 +449,9 @@ already gets the theme and the candidate. It could stand only on a theme.
 
 ## 5. Spawning
 
-What players and admins see of this is in the admin guide under [Where and when clusters
-appear](Admin-Guide.md#where-and-when-clusters-appear). Every setting is described in the settings file. A tick is 1/60
-s at full simulation speed.
+What players and admins see of this is in the wiki under [Where and when clusters
+appear](../wiki/Where-clusters-appear-and-how-long-they-stay.md#where-and-when-clusters-appear). Every setting is
+described in the settings file. A tick is 1/60 s at full simulation speed.
 
 ### 5.1 Director loop
 
@@ -502,8 +502,9 @@ alive.
 **What counts in the area,** whoever placed it:
 
 - A live cluster counts once, however many grids it has, as long as one of them counts.
-- Whether [a player owns a block of it](Admin-Guide.md#how-long-clusters-stay) is asked again whenever the owners of a
-  grid change, in the next tick. So a grid can count again while its cluster lives.
+- Whether [a player owns a block of it](../wiki/Where-clusters-appear-and-how-long-they-stay.md#how-long-clusters-stay)
+  is asked again whenever the owners of a grid change, in the next tick. So a grid can count again while its cluster
+  lives.
 - A grid that **had an owner and has none left** stops counting for good. Such a hulk would otherwise hold the place of
   its cluster until somebody repairs and claims it. A grid that was never seen with an owner in this session is left
   alone, as in a world that was loaded with its ownership reset.
@@ -523,8 +524,9 @@ alive.
   means nothing.
 - *The chance said no.* That is a decision and not a failure.
 
-A travel point on another planet [counts as far enough](Admin-Guide.md#where-and-when-clusters-appear), as distance
-along the surface means nothing between two planets. So does having none.
+A travel point on another planet [counts as far
+enough](../wiki/Where-clusters-appear-and-how-long-they-stay.md#where-and-when-clusters-appear), as distance along the
+surface means nothing between two planets. So does having none.
 
 **An attempt stays open until it has an outcome.** Once a player has passed the travel check and the roll, the attempt
 is theirs until a cluster lands, wherever they go. The free first attempt is used up only when a cluster lands.
@@ -681,7 +683,7 @@ spot.
 ### 5.4 Ended-cluster memory
 
 When a cluster ends, a small entry of its centre, radius and time stays in the world's save. What ends a cluster is in
-the admin guide under [How long clusters stay](Admin-Guide.md#how-long-clusters-stay).
+the wiki under [How long clusters stay](../wiki/Where-clusters-appear-and-how-long-they-stay.md#how-long-clusters-stay).
 
 - It keeps a new cluster off the place of one that was just removed.
 - It counts toward the limit of the area, so a claimed or cleaned-up area doesn't refill at once.
@@ -769,8 +771,9 @@ together.
 What this gains is in the [notes](notes/grids.md#what-loading-costs).
 
 **Trees.** A dynamic piece set on a tree is thrown and loses blocks, so the engine clears the trees where the pieces of
-a cluster stand. What an author and an admin see of it is in their guides
-([author](Content-XML.md#what-happens-when-a-grid-appears), [admin](Admin-Guide.md#trees-at-a-cluster)).
+a cluster stand. What an author and an admin see of it is in the author guide and the wiki
+([author](Content-XML.md#what-happens-when-a-grid-appears),
+[admin](../wiki/Where-clusters-appear-and-how-long-they-stay.md#trees-at-a-cluster)).
 
 - *Which:* trees with their foot in the box of one of a piece's grids, seen from above in its own frame, or within 2.5 m
   of it, and up to 10 m below or above it.
@@ -925,7 +928,7 @@ here.
 ## 9. Signals
 
 A signal is a marker on the HUD for a cluster that nobody has visited. What a player sees and what removes a marker is
-in the admin guide under [Signals](Admin-Guide.md#signals), and what a theme can say about it in the author guide under
+in the wiki under [Signals](../wiki/Signals.md), and what a theme can say about it in the author guide under
 [The marker of a theme](Content-XML.md#the-marker-of-a-theme).
 
 **The model**
@@ -969,7 +972,7 @@ are in the notes under [The markers on the client](notes/signals.md#the-markers-
 
 ## 10. Configuration and admin
 
-How an admin uses all this is in the [admin guide](Admin-Guide.md). Here are the decisions behind it.
+How an admin uses all this is in the [wiki](../wiki/Home.md). Here are the decisions behind it.
 
 ### 10.1 Settings
 
@@ -995,8 +998,8 @@ How an admin uses all this is in the [admin guide](Admin-Guide.md). Here are the
 - **Nothing is reloaded.** There is no command for it and nothing watches the file (Hendrik's decision). There is no
   command either that writes over a file changed by hand.
 - The file has no id of the world in it, so that an admin can copy it to another save as it is.
-- **Game setup.** Four settings of the game matter ([Set up the world](Admin-Guide.md#set-up-the-world)). The engine
-  warns at the load and changes none of them, as they belong to the admin.
+- **Game setup.** Four settings of the game matter ([Set up the world](../wiki/Install-and-set-up.md#set-up-the-world)).
+  The engine warns at the load and changes none of them, as they belong to the admin.
 
 ### 10.2 Commands
 

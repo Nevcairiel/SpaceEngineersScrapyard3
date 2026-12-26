@@ -420,7 +420,7 @@ in 01_211_019.
 ## Game settings that matter
 
 `GameSetup.Warnings` writes a warning at load, on the server, for each of the first four. What an admin should do is in
-the [admin guide](../Admin-Guide.md).
+the wiki under [Set up the world](../../wiki/Install-and-set-up.md#set-up-the-world).
 
 - **Trash removal (`TrashRemovalEnabled`).** The rest of the trash logic was not read.
   - By the settings' defaults (`TrashFlags` 7706, `BlockCountThreshold` 20, `PlayerDistanceThreshold` 500, where a flag

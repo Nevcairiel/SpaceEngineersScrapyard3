@@ -990,7 +990,7 @@ belongs to it. Both take more words:
 ```
 
 The place is on a planet, either three numbers `<x> <y> <z>` or a GPS entry that you copied in the game and paste there.
-More about both commands is in the [guide for admins](Admin-Guide.md#place-a-cluster).
+More about both commands is in the wiki under [Place a cluster](../wiki/Commands.md#place-a-cluster).
 
 - **For `/sy structure` your mod needs an `Owner` in `Defaults`,** as a structure without a theme has no other source
   for its faction.

@@ -78,7 +78,7 @@ Opus owns the documents under `docs/`. While work is under way, the
   heading:
   - What an author of content writes and sees:
     [Content-XML.md](docs/Content-XML.md). What an admin or a player does
-    and sees: [Admin-Guide.md](docs/Admin-Guide.md). Both are only for
+    and sees: the pages of the [wiki](wiki/Home.md). Both are only for
     their readers: nothing about this project, its code or its history.
   - Why the engine works as it does and how it works inside:
     [Design.md](docs/Design.md).
@@ -89,7 +89,8 @@ Opus owns the documents under `docs/`. While work is under way, the
   - How to run tests and uploads: [Testing.md](docs/Testing.md). What is
     open: the [handoff](docs/Handoff.md).
 - **What describes a change goes into the commit of that change:** the
-  design, the guides and the notes. So does what was learned on the way.
+  design, the wiki, the guide and the notes. So does what was learned on
+  the way.
 - **The notes are by topic and hold no history.** They say what holds now,
   without run ids, commits, tasks or the outcome of reviews.
 - **`docs/plans` has only plans of work under way.** One closing `docs`

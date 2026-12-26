@@ -1,7 +1,7 @@
 # Commands, settings, logs and reports
 
 What was learned about the chat commands and their way over the network, the world settings and their file, the logs and
-the reports. What an admin types, sees and has to do is in the [admin guide](../Admin-Guide.md). Why it is so is in [the
+the reports. What an admin types, sees and has to do is in the [wiki](../../wiki/Home.md). Why it is so is in [the
 design](../Design.md#10-configuration-and-admin).
 
 What is said of the game was read in version 01_211_019 for the chat sender and its time, the HUD notification, coloured
@@ -490,9 +490,9 @@ These paths are tested with faults that the unit tests inject. No physical write
 
 ### Recovery at the start
 
-What an admin has to do is in the [admin guide](../Admin-Guide.md#repair-the-settings). Hendrik decided that only a
-partial write that is certain is restored. What the server does with the three files, where the first row that fits
-counts:
+What an admin has to do is in the wiki under [Repair the settings](../../wiki/Settings.md#repair-the-settings).
+Hendrik decided that only a partial write that is certain is restored. What the server does with the three files, where
+the first row that fits counts:
 
 | `ScrapyardSettings.xml` | `.pending` | What happens |
 | --- | --- | --- |
