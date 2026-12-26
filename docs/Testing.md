@@ -125,4 +125,10 @@ saved output.
     python tools/Check-Links.py
 
 After a change to a document, a heading or a file that one links to. It checks every link in this repository and in
-SY-Content.
+SY-Content, and the rules for the pages in `wiki`.
+
+**The wiki is published by a GitHub Action,** `.github/workflows/wiki.yml`, after each push to `master` that changes
+`wiki`. It checks nothing, so run the link check and the unit tests before. What was edited in the browser is lost, as
+the wiki becomes what the folder is. To see the result before a push, clone the wiki and run:
+
+    python tools/Publish-Wiki.py wiki <the clone>

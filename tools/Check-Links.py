@@ -8,6 +8,10 @@ its file and line, and the exit code is then 1. A target has to be in git and wr
 same case, as GitHub asks for both. Links to other websites are not followed, but
 those to a file of the two repositories on GitHub are looked up in the working copies.
 SY-Content is expected next to this repository.
+
+The pages in the folder wiki have rules of their own, as the wiki shows them without this
+repository around them: they link only to each other, each one starts with its file name as
+its title, and the sidebar has them all. tools/Publish-Wiki.py publishes them.
 """
 import os
 import re
@@ -18,6 +22,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPOS = {"SY": ROOT, "SY-Content": os.path.join(os.path.dirname(ROOT), "SY-Content")}
 # Their names on GitHub.
 HOSTED = {"SpaceEngineersScrapyard3": "SY", "SpaceEngineersScrapyard3Conversion": "SY-Content"}
+WIKI = "wiki/"
+SIDEBAR = WIKI + "_Sidebar.md"
 
 
 def files(repo):
@@ -41,6 +47,16 @@ def read(path):
         return file.read()
 
 
+def without_code(text):
+    """Blanks out the examples, and keeps the lines."""
+    return re.sub(r"```.*?```|`[^`\n]*`", lambda m: re.sub(r"[^\n]", "x", m[0]), text, flags=re.S)
+
+
+def anchor_of(heading):
+    name = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading.strip()).lower()
+    return re.sub(r"[^\w\- ]", "", name).replace(" ", "-")
+
+
 def anchors(text):
     """The anchors GitHub makes for the headings. The second of the same name gets -1."""
     found, count, fence = set(), {}, False
@@ -49,17 +65,44 @@ def anchors(text):
             fence = not fence
         heading = None if fence else re.match(r"#{1,6} (.*)", line)
         if heading:
-            name = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading[1].strip()).lower()
-            name = re.sub(r"[^\w\- ]", "", name).replace(" ", "-")
+            name = anchor_of(heading[1])
             number = count.get(name, 0)
             count[name] = number + 1
             found.add("%s-%d" % (name, number) if number else name)
     return found
 
 
+def title(path):
+    """What the wiki shows as the title of a page: its file name."""
+    return path[len(WIKI):-3].replace("-", " ")
+
+
+def page_faults(pages):
+    """What is wrong with the pages of the wiki besides their links, as path, line and fault."""
+    listed, sidebar = {}, read(os.path.join(ROOT, SIDEBAR))
+    for path in pages:
+        same = listed.setdefault(path.lower(), path)
+        if same != path:
+            yield path, 1, "differs from %s only in case" % same
+        if "/" in path[len(WIKI):]:
+            yield path, 1, "in a subfolder, the wiki has none"
+        text = read(os.path.join(ROOT, path))
+        plain = without_code(text)
+        for found in re.finditer(r"\[\[", plain):
+            yield path, plain.count("\n", 0, found.start()) + 1, "[[ makes a link of its own in the wiki"
+        if path == SIDEBAR:
+            continue
+        if text.split("\n")[0] != "# " + title(path):
+            yield path, 1, "the first line isn't the title '# %s'" % title(path)
+        if anchor_of(title(path)) + "-1" in anchors(text):
+            yield path, 1, "a heading is the same as the title"
+        if "](%s)" % path[len(WIKI):] not in sidebar:
+            yield path, 1, "not in the sidebar"
+
+
 def fault(repo, path, target, known):
     """Why the link leads nowhere, "" if it doesn't, None if it isn't one to check."""
-    hosted = re.match(r"https://github\.com/[^/]+/([^/]+)/blob/master/([^#]*)#?(.*)", target)
+    source, hosted = repo, re.match(r"https://github\.com/[^/]+/([^/]+)/blob/master/([^#]*)#?(.*)", target)
     if hosted and hosted[1] in HOSTED:
         repo, wanted, anchor = HOSTED[hosted[1]], hosted[2], hosted[3]
     elif re.match(r"\w+:", target):
@@ -72,6 +115,13 @@ def fault(repo, path, target, known):
         return "outside the repository, link it on GitHub"
     if wanted not in known[repo]:
         return "no file"
+    from_wiki, to_wiki = path.startswith(WIKI) and source == "SY", wanted.startswith(WIKI) and repo == "SY"
+    if from_wiki and not to_wiki:
+        return "outside the wiki"
+    if from_wiki and hosted:
+        return "write the name of the page only"
+    if to_wiki and anchor and anchor == anchor_of(title(wanted)):
+        return "the title has no heading in the wiki, link the page"
     full = os.path.join(REPOS[repo], wanted)
     return "no heading" if anchor and full.endswith(".md") and anchor not in anchors(read(full)) else ""
 
@@ -84,8 +134,7 @@ def main():
     for repo in REPOS:
         for path in (path for path in listed[repo] if path.endswith(".md")):
             text = read(os.path.join(REPOS[repo], path))
-            # Blank out the examples, and keep the lines.
-            text = re.sub(r"```.*?```|`[^`\n]*`", lambda m: re.sub(r"[^\n]", "x", m[0]), text, flags=re.S)
+            text = without_code(text)
             for link in re.finditer(r"\]\(([^)\n]*)\)?", text):
                 plain = re.fullmatch(r"\]\([^)\s<>]+\)", link[0])
                 why = fault(repo, path, link[1], known) if plain else "not a plain target"
@@ -93,6 +142,9 @@ def main():
                 if why:
                     broken += 1
                     print("%s/%s:%d %s: %s" % (repo, path, text.count("\n", 0, link.start()) + 1, why, link[1]))
+    for path, line, why in page_faults([p for p in listed["SY"] if p.startswith(WIKI) and p.endswith(".md")]):
+        broken += 1
+        print("SY/%s:%d %s" % (path, line, why))
     print("%d links, %d broken" % (checked, broken))
     return 1 if broken or not checked else 0
 

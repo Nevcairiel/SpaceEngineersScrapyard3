@@ -1,0 +1,47 @@
+# Publishes the folder wiki to the wiki of this repository. What was edited there in the
+# browser is overwritten.
+name: Wiki
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - wiki/**
+      - tools/Publish-Wiki.py
+      - .github/workflows/wiki.yml
+  workflow_dispatch:
+
+# The wiki belongs to the same repository, so its token may write there.
+permissions:
+  contents: write
+
+concurrency:
+  group: wiki
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Always the newest pages, also when an old run is repeated.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          path: pages
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository }}.wiki
+          path: published
+      - run: python3 pages/tools/Publish-Wiki.py pages/wiki published
+      - working-directory: published
+        run: |
+          git add --all
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --quiet --message "Publish $(git -C ../pages rev-parse --short HEAD)"
+          git push

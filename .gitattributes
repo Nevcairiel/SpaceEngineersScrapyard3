@@ -5,3 +5,5 @@ tests/worlds/** -text
 tests/settings/SecondStart.xml -text
 # Prefabs are copies; they keep the line endings they came with.
 mods/*/Data/Prefabs/** -text
+# The pages of the wiki. Those made from the code are compared byte for byte.
+wiki/*.md text eol=lf
