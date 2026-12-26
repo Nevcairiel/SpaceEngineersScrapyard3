@@ -1,4 +1,4 @@
-# Where clusters appear and how long they stay
+# Clusters
 
 ## Where and when clusters appear
 

@@ -44,7 +44,7 @@ A page is a file in `wiki`, without subfolders. The file name is the title, with
 | `Home` | New: what Scrapyard is, where to begin as an admin and as an author, and the words that both guides explain at their start |
 | `_Sidebar` | New: all pages in the four groups of the outline |
 | `Install-and-set-up` | Admin: Install it, Set up the world |
-| `Where-clusters-appear-and-how-long-they-stay` | Admin: Where and when clusters appear, How long clusters stay, Factions and block limits |
+| `Clusters` | Admin: Where and when clusters appear, How long clusters stay, Factions and block limits |
 | `Signals` | Admin: Signals |
 | `Settings` | Admin: The settings file, Change settings in chat, Repair the settings, Settings worth knowing |
 | `Commands` | Admin: Commands, Place a cluster, List and repeat clusters, Remove a cluster, Read the director's status, Reports in the clipboard, Who can use the SY Authoring Tool |

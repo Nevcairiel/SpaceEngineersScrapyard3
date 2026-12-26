@@ -6,9 +6,8 @@ who travel there. What it places comes from content mods, which anyone can write
 ## Where to begin
 
 - **You run a world, or play alone:** [Install and set up](Install-and-set-up.md) brings Scrapyard into your world and
-  checks that it works. Then [Where clusters appear and how long they
-  stay](Where-clusters-appear-and-how-long-they-stay.md) says what to expect, and [Commands](Commands.md) how to place
-  one yourself.
+  checks that it works. Then [Clusters](Clusters.md) says where clusters appear and how long they stay, and
+  [Commands](Commands.md) how to place one yourself.
 - **You make content of your own:** you have your prefabs and write XML files that say how they stand together.
   Scrapyard needs no script from you. [Start a content mod](Start-a-content-mod.md) begins with a small farm, and [Try
   your content](Try-your-content.md) shows how to see it in the game. [Content elements](Content-elements.md) lists

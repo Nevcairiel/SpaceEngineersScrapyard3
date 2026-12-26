@@ -452,8 +452,8 @@ already gets the theme and the candidate. It could stand only on a theme.
 ## 5. Spawning
 
 What players and admins see of this is in the wiki under [Where and when clusters
-appear](../wiki/Where-clusters-appear-and-how-long-they-stay.md#where-and-when-clusters-appear). Every setting is
-described in the settings file. A tick is 1/60 s at full simulation speed.
+appear](../wiki/Clusters.md#where-and-when-clusters-appear). Every setting is described in the settings file. A tick is
+1/60 s at full simulation speed.
 
 ### 5.1 Director loop
 
@@ -504,9 +504,8 @@ alive.
 **What counts in the area,** whoever placed it:
 
 - A live cluster counts once, however many grids it has, as long as one of them counts.
-- Whether [a player owns a block of it](../wiki/Where-clusters-appear-and-how-long-they-stay.md#how-long-clusters-stay)
-  is asked again whenever the owners of a grid change, in the next tick. So a grid can count again while its cluster
-  lives.
+- Whether [a player owns a block of it](../wiki/Clusters.md#how-long-clusters-stay) is asked again whenever the owners
+  of a grid change, in the next tick. So a grid can count again while its cluster lives.
 - A grid that **had an owner and has none left** stops counting for good. Such a hulk would otherwise hold the place of
   its cluster until somebody repairs and claims it. A grid that was never seen with an owner in this session is left
   alone, as in a world that was loaded with its ownership reset.
@@ -526,9 +525,8 @@ alive.
   means nothing.
 - *The chance said no.* That is a decision and not a failure.
 
-A travel point on another planet [counts as far
-enough](../wiki/Where-clusters-appear-and-how-long-they-stay.md#where-and-when-clusters-appear), as distance along the
-surface means nothing between two planets. So does having none.
+A travel point on another planet [counts as far enough](../wiki/Clusters.md#where-and-when-clusters-appear), as distance
+along the surface means nothing between two planets. So does having none.
 
 **An attempt stays open until it has an outcome.** Once a player has passed the travel check and the roll, the attempt
 is theirs until a cluster lands, wherever they go. The free first attempt is used up only when a cluster lands.
@@ -685,7 +683,7 @@ spot.
 ### 5.4 Ended-cluster memory
 
 When a cluster ends, a small entry of its centre, radius and time stays in the world's save. What ends a cluster is in
-the wiki under [How long clusters stay](../wiki/Where-clusters-appear-and-how-long-they-stay.md#how-long-clusters-stay).
+the wiki under [How long clusters stay](../wiki/Clusters.md#how-long-clusters-stay).
 
 - It keeps a new cluster off the place of one that was just removed.
 - It counts toward the limit of the area, so a claimed or cleaned-up area doesn't refill at once.
@@ -774,8 +772,7 @@ What this gains is in the [notes](notes/grids.md#what-loading-costs).
 
 **Trees.** A dynamic piece set on a tree is thrown and loses blocks, so the engine clears the trees where the pieces of
 a cluster stand. What an author and an admin see of it is in the wiki
-([author](../wiki/Structures.md#what-happens-when-a-grid-appears),
-[admin](../wiki/Where-clusters-appear-and-how-long-they-stay.md#trees-at-a-cluster)).
+([author](../wiki/Structures.md#what-happens-when-a-grid-appears), [admin](../wiki/Clusters.md#trees-at-a-cluster)).
 
 - *Which:* trees with their foot in the box of one of a piece's grids, seen from above in its own frame, or within 2.5 m
   of it, and up to 10 m below or above it.
