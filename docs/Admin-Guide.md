@@ -539,7 +539,7 @@ text.
 - **`Reports busy`** means that the server has other reports to do. Repeat the command a little later.
 - **`Reports unavailable. Retry once connected.`** can come right after joining. Wait a few seconds. If it stays,
   Scrapyard failed to start. The log of the server says why.
-- **`/sy errors` without errors** says `No errors or warnings.` in the chat and copies nothing.
+- **`/sy errors` with nothing to list** says `No errors or warnings.` in the chat and copies nothing.
 - **`Report exceeds 240 KiB`** means that you get nothing of it. Ask for less, for example one group of settings, or
   look into the log of the server.
 

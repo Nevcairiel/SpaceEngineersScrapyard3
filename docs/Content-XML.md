@@ -310,8 +310,8 @@ hinges, pistons or wheels stays loose. A vehicle has no static grid.
   all others hang by rotors, hinges, pistons or wheels.
 - **`ForceStatic: the prefab has … grids that no other grid holds`:** a grid that stands on locked landing gear, or
   hangs on a connector or merge block, counts as a grid of its own. A train car parked on a bridge is one. Then
-  Scrapyard can't tell which grid is the base. Make the base grid a station in the prefab itself and leave `ForceStatic`
-  out.
+  Scrapyard can't tell which grid is the base. A processing rule that removes a rotor or hinge can cause it too. Make
+  the base grid a station in the prefab itself and leave `ForceStatic` out.
 - A small grid can't be static.
 - **Loose parts of a building must be above the ground.** The game pushes a loose grid out of the ground, which can
   break it. As a building is sunk by 0.5 m at least, a small grid of it has to start 0.45 m or more above the bottom of
@@ -553,10 +553,11 @@ blocks lie elsewhere in every pose. Put `Poses="false"` on the `Anchor` if the p
 - **`Owner`** is the tag of [the faction](#ship-a-faction-for-your-clusters). Mostly it stands in `Defaults`.
 - **`Loot`** is the loot for its pieces, and also mostly in `Defaults`.
 - **`Anchor`** is like a slot, but it has no placement and no `Yaw`: it stands at the chosen place, facing anywhere. It
-  always comes, so its pool must have no `NothingWeight`, and neither may a pool below that.
-- **An anchor can be a line,** `<Anchor Ref="Tracks" Count="10-20"><Line /></Anchor>`, without a `Distance` or an
-  `Offset`. The first piece then is the middle of the cluster, and the other slots stand around that end of the line.
-  Here `NothingWeight` is allowed and leaves holes.
+  always comes, so its pool must have no `NothingWeight`, and neither may a pool below that. A `Chance` below 1 or a
+  `Count` that starts at 0 is refused too, also when it comes from a profile.
+- **An anchor can be a line,** `<Anchor Ref="Tracks" Count="10-20"><Line /></Anchor>`, without a `Distance`, `Offset`,
+  `Yaw` or `FaceParent`. The first piece then is the middle of the cluster, and the other slots stand around that end of
+  the line. Here `NothingWeight` is allowed and leaves holes.
 
 ### Where a theme may appear
 
@@ -787,10 +788,13 @@ the first element of each file:
     xsi:noNamespaceSchemaLocation="Scrapyard.xsd">
 ```
 
-- Write `xsi` exactly so. Never list the file in a `File` element. Your content works without all this.
+- Write `xsi` exactly so. With another prefix `/sy errors` lists the attribute as unknown. For a file in a subfolder
+  write the way to the schema, such as `../Scrapyard.xsd`.
+- Never list the schema in a `File` element. Your content works without all this.
+- Give no element an `xmlns` of its own.
 - To inherit a value, leave the attribute out. Don't use `xsi:nil`.
 - Keep comments outside elements that hold text, such as `File`, `Atmosphere` and `Datapad`. A comment inside can cost
-  the whole file.
+  the datapad, and in the other two the whole file.
 
 **The editor doesn't find everything.** Whether a prefab, another mod or a referenced id exists, and what a profile
 brings in, shows only when the world loads. A range such as `5-2` passes the editor, and `/sy errors` names it. The
@@ -801,8 +805,8 @@ other way round, the editor can mark something that the game only warns about.
 ### Inspect a loaded world
 
 After the world loads, `/sy errors` lists what was wrong, and `/sy content` everything that is in use. Both are for
-admins, and put their text into the clipboard, so paste it into an editor. If there are no errors, the command says so
-in chat.
+admins, and put their text into the clipboard, so paste it into an editor. If there is nothing to list, `/sy errors`
+says `No errors or warnings.` in the chat.
 
 - **Each error names the mod, the file and what to do.** An error in an addition to another mod's pool names the mod
   that adds.
@@ -951,7 +955,8 @@ place or turned.
 - **[RMB] Correct the parent** (or **the child**) means that the advice is about the other one. Right-click first, then
   use Shift + left-click there. Correct the parent before you measure its children, and measure those again that you had
   measured already.
-- **Different grid** means that you aimed at another build. Nothing was copied or changed.
+- **Different grid** means that you aimed at another build. Nothing was copied or changed. Let go of Shift to measure
+  that build instead.
 - The advice for a child ends with its result after about 20 seconds. Click the child again to get it back.
 - **In chat** name the definition with `as`: `/sy measure parent as "MyMod/My Hangar"`, or
   `/sy measure ground as "MyMod/My Fence"`. Put names with spaces in double quotes, and also a name that is a word of
@@ -1099,8 +1104,8 @@ and run `/sy measure fixed`. Save the blueprint at the same stop. Either order w
 
 - **Small differences in the height of the suspension are normal.** The tool warns if the saved vehicle and the one you
   measure differ by more than 20 mm.
-- With a fixed pin, a wheel that has turned about its axle makes no difference. Steering, suspension travel, an
-  off-centre axle or blocks attached to the spinning part do.
+- With a fixed pin, a wheel that has turned about its axle makes no difference, neither on the parent nor on the child.
+  Steering, suspension travel, an off-centre axle or blocks attached to the spinning part do.
 - The outline can change as the wheels turn, as it shows the room of whole blocks.
 - **Leave room above it.** Even a correctly placed rover can bounce as the suspension settles. With large 3×3 wheels one
   rose by up to 0.5 m on a low floor.
@@ -1133,8 +1138,8 @@ the bottom would be, before the piece settles. Faint dashes run through terrain 
 lines connect matching corners.
 
 - **Draft** is the offset you try, **Effective** the one in use now.
-- **Bottom shift** is how far the bottom moves at the centre, positive upwards. **Effective bottom shift** appears when
-  the box of the definition differs from the grey one.
+- **Bottom shift** is how far the bottom moves at the centre, positive upwards. A full panel leaves it out. **Effective
+  bottom shift** appears when the box of the definition differs from the grey one.
 - On a static grid the amber rectangle can stand still through several steps down, as the piece is sunk that deep
   anyway.
 - Dots show where the terrain was sampled. **Low** and **High** are heights relative to the terrain at the pivot. A deck
@@ -1180,10 +1185,11 @@ Switch to **Preview**. Aim at any block on the build, including armour.
 
 - **A piece that Scrapyard has placed:** left-click. It is checked with its own rules, and parts that split off belong
   to it. The panel says how many grids were left out since a player has claimed them. The mouse wheel can't choose other
-  rules here.
+  rules here, and in chat another set is refused.
 - **Any other build:** scroll to choose the **Loot rules**. Wait for the name to appear, then left-click. Scrolling
-  alone never scans. The result is what would happen: it covers only the group you aim at and takes no block out by
-  processing.
+  alone never scans. The result is what would happen: it covers only the group you aim at, as if no player owned it, and
+  takes no block out by processing. So a rule with `Count` or `Fraction` can choose from more blocks than it has on a
+  spawned copy.
 
 While a scan shows, click again to use its rules once more on the same build. To use them on another build, scroll **one
 notch** in either direction, then click. Further notches change the set. Going once through Inspect cancels the choice
@@ -1214,10 +1220,12 @@ Right-click from Preview to **Overlaps** to show just the diamonds. The totals s
   view rolls loot, reads items or changes an inventory.
 - **Cluster loot pending at scan** means that the containers of the cluster weren't all filled at that moment.
 - At most eight rows of rules and 48 markers fit in a result. **Omitted** says how many are missing. Use the totals for
-  large builds. If markers are missing on a server, move closer and scan again.
+  large builds. If markers are missing on a server, move closer and scan again. A marker also stays away when it would
+  lie behind a panel, at the edge of the screen or too close to another.
 - Inspect allows up to 8,192 blocks and 1,000,000 cells in the box of the grid. A scan shares those limits across up to
   64 grids. There are limits for the rule set too, such as 256 rules. `Preview limit exceeded` names the one that was
   hit. The game has none of these limits, so the set still works.
 
-Putting the tool away hides the controls and leaves the result. After about a minute hidden it clears by itself.
-`/sy loot clear` forgets the scan and leaves the other tools and the clipboard alone.
+Adding or removing a block on the build ends the scan. Putting the tool away hides the controls and leaves the result.
+After about a minute hidden it clears by itself. `/sy loot clear` forgets the scan and leaves the other tools and the
+clipboard alone.
