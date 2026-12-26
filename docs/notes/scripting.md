@@ -65,7 +65,7 @@ These are not allowed:
   its number, as in `3856055120.sbm_Scrapyard`.
 - The folder for files that a mod writes has the same name. `WriteFileInLocalStorage` puts it under
   `%AppData%\SpaceEngineers\Storage`, on a server under `<instance>\Storage` (seen). Files of a world are in the notes
-  on [tracking](../Scrapyard-Implementation-Notes.md).
+  on [tracking](tracking.md).
 - The script loader follows a directory junction inside `Data\Scripts` (seen in a game). The testing mod links the
   core's source this way, and the game compiles both into one assembly.
 
@@ -163,7 +163,7 @@ iterator can upset its counters.
   (`MyTimeOfDayHelper.UpdateTimeOfDayServer`). When it is moved again later, that sets the clock back. The sun follows
   this clock. MES times everything it saves by it and accepts the jumps.
 - **So the engine counts its own updates,** and saves the count with its table of clusters. The game's own spawners do
-  the same for what they save. See [the notes on tracking](../Scrapyard-Implementation-Notes.md) and
+  the same for what they save. See [the notes on tracking](tracking.md) and
   [the design](../Scrapyard-Reimplementation-Design.md#54-ended-cluster-memory).
 - A session component that is updated before the simulation was updated once for each frame of `GameplayFrameCounter`,
   150 times in 150 frames (tested).
