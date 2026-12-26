@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Scrapyard.UnitTests.Content
 {
-    /// <summary>The example of design section 4.4, kept in Samples, read into the XML classes.</summary>
+    /// <summary>The complete example in Samples, read into the XML classes.</summary>
     public class XmlClassesTests
     {
         private static string Sample(string name)

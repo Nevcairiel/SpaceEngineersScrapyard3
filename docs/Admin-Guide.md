@@ -648,9 +648,10 @@ text.
 - **`Reports unavailable. Retry once connected.`** can come right after joining. Wait a few seconds. If it stays,
   Scrapyard failed to start. The log of the server [says why](#commands).
 - **`/sy errors` with nothing to list** says `No errors or warnings.` in the chat and copies nothing.
-- **`Report exceeds 240 KiB`** means that you get nothing of it. Of the settings, ask for one group. The errors and
-  warnings are also in the log of the server, from the start of the world. The ids of a mod's content are in its files.
-  If `/sy diagnostics` is too long, only `/sy director` is left, which shows how you stand yourself.
+- **`Report exceeds 240 KiB`** means that you get nothing of it. Of the settings, ask for one group with
+  `/sy settings <group>`, such as `/sy settings Director`. The errors and warnings are also in the log of the server,
+  from the start of the world. The ids of a mod's content are in its files. If `/sy diagnostics` is too long, only
+  `/sy director` is left, which shows how you stand yourself.
 
 **Before you post a report in public:** `/sy diagnostics` has the names of the players, and for those who are offline
 the number of their identity in this world. Take the names out if your players don't want them there. No report has

@@ -142,7 +142,7 @@ Simulated clients and loopback prove none of it.
   block that lost an inventory. It should also see that the block has the inventories of the uncleared one, with their
   limits and constraints, and still takes an item.
 - **Single updates of up to 22 ms** of the runner and the director aren't explained, also with nothing to do
-  ([figures](notes/director.md#what-it-costs)). Time the same stretch around an empty body, to see whether the pauses
+  ([figures](Design.md#11-performance-budgets)). Time the same stretch around an empty body, to see whether the pauses
   are the game's.
 - **Planning time** was not measured again since a job compares up to four sites. It takes 1031 terrain samples instead
   of 667 on average. A tick is still held to 500, so nothing points at a problem. Look at it in the next run that times
@@ -201,8 +201,8 @@ and each `README.txt` explains it.
 
 The evidence can go with the clean-up of the documents. **These are still needed:**
 
-- `SY-Phase10-Work`: `Publisher`, the tool for uploads to the Workshop, and `Workshop`, from which its
-  `PublishProbe.cs` takes the probe.
+- `SY-Phase10-Work`: `Publisher`, the tool for uploads to the Workshop, and `Workshop`, from which its `PublishProbe.cs`
+  takes the probe.
 - `SY-Phase11-Work`: `Task13\Step4\Step4f`, the recordings of the parked rovers. Its scripts also read the three
   `rover-*.txt` and `Leader-Local\SY11 Leader Local\SANDBOX_0_0_0_.sbs` in `Step4d` beside it. And
   `Task10\Feedback\Publish-Feedback03.ps1`, the script around an upload.

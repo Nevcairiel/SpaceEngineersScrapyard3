@@ -1,9 +1,9 @@
 # Scrapyard: design
 
 This is why the engine works as it does, and how it works inside. What an author of content sees and writes is in the
-[author guide](Content-XML.md), and what an admin or a player sees is in the [admin guide](Admin-Guide.md). Neither is
-repeated here. What the game does, and what was measured, is in the [notes](notes), sorted by topic. What is still open
-is in the [handoff](Handoff.md).
+[author guide](Content-XML.md), and what an admin or a player sees is in the [admin guide](Admin-Guide.md). A rule from
+them is named here only as far as its reason needs it. What the game does, and what was measured, is in the
+[notes](notes), sorted by topic. What is still open is in the [handoff](Handoff.md).
 
 - [1. Intent](#1-intent)
 - [2. Goals, non-goals, anti-goals](#2-goals-non-goals-anti-goals)
@@ -99,8 +99,8 @@ follows are in the guide under [Ids and other mods](Content-XML.md#ids-and-other
 - A plain id means the mod's own definition and never falls through to another mod's. If it did, what a reference means
   would depend on which other mods are loaded.
 - Two mods can use the same id, so two add-ons that wrap the same prefab don't get in each other's way.
-- A name in a profile or in `Defaults` belongs to the mod that wrote it, whoever takes the value. It can only mean what
-  its writer could see.
+- [Whose a name in a profile is](Content-XML.md#ids-and-other-mods) follows from what its writer could see: it can't
+  mean anything else.
 - An add-on can only add. It can't change or replace what another mod defines. Loot rules, datapad sets and processing
   rules can't be extended, as they are tailored to their mod. The same mechanism could cover them later.
 - A second mod with a manifest `Id` that is already taken is not used at all, with an error.
@@ -222,10 +222,10 @@ have the same number of pixels on every planet, so the relief of a small one is 
   counted: it would lift a vehicle into the air, or hold ground against a building that it doesn't stand on.
 - A piece takes 100,000 samples at most. A footprint that needs more is a typing error of kilometres and stands nowhere.
 
-**A piece with a static grid** stands upright by gravity and is sunk. Its bottom lies `GroundOffset` under the *highest*
-ground, and further down until it is 0.5 m (`Spawn.StaticBurial`) under the *lowest*.
+**A piece with a static grid** [is sunk](Content-XML.md#how-high-it-stands), by its offset or by what
+`Spawn.StaticBurial` asks for, whichever is deeper.
 
-- So no edge hangs in the air. The 0.5 m allow for terrain between the samples.
+- The 0.5 m of that setting allow for terrain between the samples.
 - The offset counts from the highest ground and not from the ground at the pivot. From the pivot, the high side was
   buried by the offset plus the rise up to it, and the result depended on where the pivot was. Hendrik decided this.
 - The high side is never buried by more than the larger of the offset and the difference in height plus 0.5 m.
@@ -253,8 +253,8 @@ its heading.
 - `MaxSlope` is the tilt of the plane that fits all samples best, so one bump or hole hardly changes it. The default of
   25° is a last check, so that nothing is spawned where it is hard to reach, and it stays under the 30° from which most
   planets add surface detail that the engine doesn't see ([§5.2](#52-choosing-a-site)). Content may set more.
-- `MaxHeightVariation` is the difference between the highest and the lowest sample. For a loose piece it is measured
-  from the slope it lies on, so it says how rough the ground is and not how steep.
+- `MaxHeightVariation` is the difference between the highest and the lowest sample. For a loose piece the samples are
+  first measured from that plane, as [its author is told](Content-XML.md#how-even-the-ground-must-be).
 - Heights are measured along the up at the pivot. So level ground reads as dropping towards the ends of a long piece:
   150 m from the pivot by 0.19 m on a planet of 60 km, and by 1.2 m on a moon of 9.5 km.
 - The curve of the planet is ignored *between* the pieces of a cluster: gaps, overlaps and the steps of a line are
@@ -356,11 +356,11 @@ so pieces of different length join. Each has one place and one try.
 - The line always runs one way from its first piece, also on an anchor. So the centre of the cluster, its signal and the
   theme's other slots are at the start of the line, and the radius covers the whole length from there. That is accepted.
 
-**`Required`** says that the owner can't stand here without the slot. The owner is taken back with everything already
-placed under it, and its spot counts as failed. An owner that finds no other spot is dropped if it is optional, and
-blocks its own owner if it is required. Once a required slot has failed, the owner's later slots aren't tried. Only a
-required slot of the theme or of the anchor rejects the site. A slot that isn't used, because of its `Chance`, its
-conditions or a roll of "nothing", is no failure: that is the content's own choice.
+**When a [required slot](Content-XML.md#slots) fails,** its owner is taken back with everything already placed under it,
+and its spot counts as failed. An owner that finds no other spot is dropped if it is optional, and blocks its own owner
+if it is required. Once a required slot has failed, the owner's later slots aren't tried. Only a required slot of the
+theme or of the anchor rejects the site. A slot that isn't used, because of its `Chance`, its conditions or a roll of
+"nothing", is no failure: that is the content's own choice.
 
 #### Themes
 
@@ -406,9 +406,9 @@ reasons for their limits:
 
 Old content repeated the same values in every file. `Defaults` in the manifest and profiles hold them once.
 
-- **Which value wins:** the item's own, its profile's, the defaults, the built-in one. Profiles don't inherit from each
-  other, so there is never more than one place to look.
-- **Lists replace and don't add.** An empty value means none. If they added, nothing could be taken away.
+- Profiles don't inherit from each other, so for [each step of a value](Content-XML.md#values-that-hold-for-many) there
+  is only one place to look.
+- Lists replace and don't add. If they added, nothing could be taken away.
 - `Defaults` count only within their own mod. A profile that another mod uses gives the values written in it, and
   nothing of the defaults of its mod.
 - Slot values such as `Count` have no default for the mod. A slot profile sets them.
@@ -498,9 +498,8 @@ alive.
 **What counts in the area,** whoever placed it:
 
 - A live cluster counts once, however many grids it has, as long as one of them counts.
-- A grid stops counting once **any** block of it is owned by a player. That is asked again whenever its owners change,
-  in the next tick. While the cluster lives the grid counts again if the blocks are ground off and another block with an
-  owner is left.
+- Whether [a player owns a block of it](Admin-Guide.md#how-long-clusters-stay) is asked again whenever the owners of a
+  grid change, in the next tick. So a grid can count again while its cluster lives.
 - A grid that **had an owner and has none left** stops counting for good. Such a hulk would otherwise hold the place of
   its cluster until somebody repairs and claims it. A grid that was never seen with an owner in this session is left
   alone, as in a world that was loaded with its ownership reset.
@@ -520,8 +519,8 @@ alive.
   means nothing.
 - *The chance said no.* That is a decision and not a failure.
 
-A player without a travel point, or with one on another planet, has travelled far enough. Distance along the surface
-means nothing between two planets.
+A travel point on another planet [counts as far enough](Admin-Guide.md#where-and-when-clusters-appear), as distance
+along the surface means nothing between two planets. So does having none.
 
 **An attempt stays open until it has an outcome.** Once a player has passed the travel check and the roll, the attempt
 is theirs until a cluster lands, wherever they go. The free first attempt is used up only when a cluster lands.
