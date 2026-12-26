@@ -61,8 +61,8 @@ the schema and every command has an entry, and when its examples load without er
 - **The texts of the schema, the settings file and `/sy help`** are to be reworded before the wiki, as Hendrik decided.
   They use other words than the guides (dynamic for loose, footprint for box), and leave some things out: that a tick is
   1/60 s, that the world has to be stopped before the settings file is changed, where the ids come from, what `here`
-  means, which commands are for authors only. `placing` means one thing in `/sy director` and another in `/sy clusters`.
-  Hendrik reviews the new wording before it goes in. The first list is `findings-code.md` in `SY-Docs-Work`.
+  means, which commands are for authors only. Hendrik reviews the new wording before it goes in. It is
+  proposed beside the old one in `texts-proposal.md` in `SY-Texts-Work`.
 
 ## Open player checks
 
@@ -193,3 +193,4 @@ the finished phases was deleted.
   and `read_trial.py`, to try how pieces of track join.
 - `SY-Phase12-Part3-Work`: `Best1` and the three `Closing1` with the scripts beside them, to compare the next runs with.
 - `SY-Docs-Work`: `findings-code.md`, the list of [texts and comments](#for-hendrik-to-decide) to look at.
+- `SY-Texts-Work`: `texts-proposal.md`, the new wording of these texts for Hendrik to review.
