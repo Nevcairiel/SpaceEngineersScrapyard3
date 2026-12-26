@@ -6,7 +6,6 @@ on purpose* of its topic. The rules are in [CLAUDE.md](../CLAUDE.md), how to run
 
 - [Start here](#start-here)
 - [The wiki](#the-wiki)
-- [For Hendrik to decide](#for-hendrik-to-decide)
 - [Open player checks](#open-player-checks)
 - [Small open work](#small-open-work)
 - [Later features](#later-features)
@@ -55,14 +54,6 @@ the schema and every command has an entry, and when its examples load without er
 - A unit test can hold the pages to the code: every name in `KnownNames` has an entry, and every XML example loads.
 - `links.py` in the [archive](#work-folders), under `SY-Docs-Work`, checks every link and heading in both repositories.
   With `common.py` beside it, it runs from a folder in `Work`.
-
-## For Hendrik to decide
-
-- **The texts of the schema, the settings file and `/sy help`** are to be reworded before the wiki, as Hendrik decided.
-  They use other words than the guides (site for cluster, footprint for box), and leave some things out: that a tick is
-  1/60 s, that the world has to be stopped before the settings file is changed, where the ids come from, what `here`
-  means, which commands are for authors only. Hendrik reviews the new wording before it goes in. It is
-  proposed beside the old one in `texts-proposal.md` in `SY-Texts-Work`.
 
 ## Open player checks
 
@@ -192,5 +183,4 @@ the finished phases was deleted.
 - `SY-Phase12-Part2-Work`: `stage_tour.py`, `load.ps1` and `Tour.md`, to make a world to look at, and `make_trial.py`
   and `read_trial.py`, to try how pieces of track join.
 - `SY-Phase12-Part3-Work`: `Best1` and the three `Closing1` with the scripts beside them, to compare the next runs with.
-- `SY-Docs-Work`: `findings-code.md`, the list of [texts and comments](#for-hendrik-to-decide) to look at.
-- `SY-Texts-Work`: `texts-proposal.md`, the new wording of these texts for Hendrik to review.
+- `SY-Docs-Work` and `SY-Texts-Work`: lists for texts and comments that are done. Nothing needs them any more.
