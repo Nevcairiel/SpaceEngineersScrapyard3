@@ -36,7 +36,7 @@
   <Structure Prefab="(NPC-SY) Wheelbarrow" Profile="Loose" />
 
   <!--
-    A piece pinned to a piece that can itself be pinned: a wheelbarrow on the roof of the truck,
+    A grid pinned to a grid that can itself be pinned: a wheelbarrow on the roof of the truck,
     over its rear. It lies there wherever the truck is, in the hangar or out on a slope
   -->
   <Structure Prefab="(NPC-SY) KCLang Truck #03" Profile="Loose">
@@ -55,7 +55,7 @@
 
   <!--
     One time in five a panel is missing. The prefabs were built with the wall running
-    along their forward. Yaw turns the pieces a quarter to the right, so that a panel
+    along their forward. Yaw turns the grids a quarter to the right, so that a panel
     looks across its wall and a line to its right (Direction 90) joins the walls end to end
   -->
   <Pool Id="FencePanels" Profile="Building" NothingWeight="1">
@@ -70,7 +70,7 @@
   <!-- A prefab of the game itself. It has no cockpit or Remote Control, so its own axes say which way is up -->
   <Structure Id="Outpost" Prefab="P24_Alien1" Profile="Building" />
 
-  <!-- Pieces of several grids, joined by rotors and wheels -->
+  <!-- Grids with subgrids, joined by rotors and wheels -->
   <Structure Prefab="(NPC-SY) Tower Crane #04" Profile="Building" />
   <Structure Prefab="(NPC-SY) Rail Bridge 1A" Profile="Building" />
   <Pool Id="Machines" Profile="Loose">
