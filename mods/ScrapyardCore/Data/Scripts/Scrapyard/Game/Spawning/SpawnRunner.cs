@@ -349,7 +349,7 @@ namespace Scrapyard.Game.Spawning
             ClusterPlan plan = run.Plan;
             string what = plan.Theme != null ? "the theme '" + plan.Theme.Key + "'"
                 : plan.Pieces.Count > 0 ? Name(plan.Pieces[0].Structure)
-                : "without pieces,";
+                : "without grids,";
             return "cluster " + run.Job.Cluster.ToString(CultureInfo.InvariantCulture) + ", " + what + " with seed " + plan.Seed.ToString(CultureInfo.InvariantCulture);
         }
 

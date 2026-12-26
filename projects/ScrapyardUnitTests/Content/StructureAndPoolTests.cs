@@ -119,7 +119,7 @@ namespace Scrapyard.UnitTests.Content
         {
             var content = Build("<Structure Prefab=\"A\" Yaw=\"90\">" + inner + "</Structure>");
 
-            Assert.Contains("has both Yaw and <Up> / <Forward>. Yaw turns the piece from the facing its prefab gives, "
+            Assert.Contains("has both Yaw and <Up> / <Forward>. Yaw turns the grid from the facing its prefab gives, "
                 + "the two state the facing outright; write one or the other", TestContent.OnlyError(_log).Text);
             Assert.Empty(content.Structures);
         }

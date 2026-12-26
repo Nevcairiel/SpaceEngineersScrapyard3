@@ -84,7 +84,7 @@ namespace Scrapyard.Engine.Planning
             {
                 standing.Code = StandingFailure.Oversized;
                 standing.Failure = "the ground under it would take " + needed.ToString(CultureInfo.InvariantCulture) + " terrain samples, more than the "
-                    + GroundSamples.MostForOnePiece.ToString(CultureInfo.InvariantCulture) + " one piece may take";
+                    + GroundSamples.MostForOnePiece.ToString(CultureInfo.InvariantCulture) + " one grid may take";
                 return false;
             }
 
@@ -173,7 +173,7 @@ namespace Scrapyard.Engine.Planning
                     if (GroundSamples.Needed(box, terrain.SampleStep) > GroundSamples.MostForOnePiece)
                     {
                         standing.Code = StandingFailure.Oversized;
-                        standing.Failure = "the ground under one of its small grids would take more terrain samples than one piece may take";
+                        standing.Failure = "the ground under one of its small grids would take more terrain samples than allowed";
                         return true;
                     }
                     Start(terrain, box, false, buffer);

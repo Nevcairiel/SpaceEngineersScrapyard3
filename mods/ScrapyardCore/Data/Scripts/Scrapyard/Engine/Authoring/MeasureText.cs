@@ -15,7 +15,7 @@ namespace Scrapyard.Engine.Authoring
         // For a tracked piece that can lie in several poses: in a panel or label, and in the chat.
         internal const string Poses = "Several poses. Use one as built.";
         internal static string PosesOf(string id) => id +
-            " can lie in several poses, and which one this is isn't recorded. The measure is for the piece as built: check that this one is.";
+            " can lie in several poses, and which one this is isn't recorded. The measure is for the grid as built: check that this one is.";
 
         // Leave room for the chat timestamp and sender on the first row.
         private static void Detail(List<string> lines, string text, string detail)

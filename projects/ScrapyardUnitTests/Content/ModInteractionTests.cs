@@ -42,8 +42,8 @@ namespace Scrapyard.UnitTests.Content
         {
             Load("<Pool Id=\"Mine\"><Entry Ref=\"Base/Shed\" /><Entry Ref=\"Nope\" /></Pool><Pool Id=\"Other\"><Entry Ref=\"Base/Shed\" /><Entry Prefab=\"Hut\" MaxSlope=\"x\" /></Pool>");
 
-            Assert.Equal(new[] { "Mine: entry 'Nope' is dropped: no structure or pool has the id 'Nope'", "Mine: none of its entries can be used, so it can never give a piece. It is not used",
-                "Other: none of its entries can be used, so it can never give a piece. It is not used" },
+            Assert.Equal(new[] { "Mine: entry 'Nope' is dropped: no structure or pool has the id 'Nope'", "Mine: none of its entries can be used, so it can never give a grid. It is not used",
+                "Other: none of its entries can be used, so it can never give a grid. It is not used" },
                 Errors.Where(m => m.Kind == "Pool").Select(m => m.Id + ": " + m.Text));
         }
 
@@ -275,7 +275,7 @@ namespace Scrapyard.UnitTests.Content
         {
             Load("<Pool Id=\"P\" /><Pool Id=\"P\" Mode=\"Extend\"><Entry Ref=\"X/S\" /><Entry Prefab=\"Hut\" MaxSlope=\"x\" /></Pool>" + Theme("T", "P"));
 
-            Assert.Contains(Errors, m => m.Kind == "Pool" && m.Text == "none of its entries can be used, so it can never give a piece. It is not used");
+            Assert.Contains(Errors, m => m.Kind == "Pool" && m.Text == "none of its entries can be used, so it can never give a grid. It is not used");
         }
 
         [Theory]
@@ -301,7 +301,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(new[]
             {
                 "entry 'B/Q' is dropped: 'B/Q' is not used: it needs content of mod 'X', which is not loaded",
-                "none of its entries can be used, so it can never give a piece. It is not used",
+                "none of its entries can be used, so it can never give a grid. It is not used",
                 "the anchor can't be placed: 'P' is not used (see its error). A theme can't do without its anchor, so it is not used",
             }, Errors.Where(m => m.Mod == "A").Select(m => m.Text));
             Assert.StartsWith("this mod uses content of mod 'X'", Assert.Single(Errors, m => m.Mod == "B").Text);
@@ -366,7 +366,7 @@ namespace Scrapyard.UnitTests.Content
             Load("<Structure Prefab=\"S\" Processing=\"" + processing + "\" /><Pool Id=\"P\"><Entry Ref=\"S\" /></Pool>" + Theme("T", "P"));
 
             Assert.Contains(Errors, m => m.Text.StartsWith("Processing names 'Nope': no processing rule set has the id 'Nope'"));
-            Assert.Contains(Errors, m => m.Kind == "Pool" && m.Text == "none of its entries can be used, so it can never give a piece. It is not used");
+            Assert.Contains(Errors, m => m.Kind == "Pool" && m.Text == "none of its entries can be used, so it can never give a grid. It is not used");
             Assert.Contains(Errors, m => m.Text.StartsWith("this mod uses content of mod 'Z', which is not loaded, in 1 place: "));
         }
 
@@ -375,7 +375,7 @@ namespace Scrapyard.UnitTests.Content
         {
             Load("<Pool Id=\"P\"><Entry Ref=\"Z/S\" Weight=\"0\" /></Pool>" + Theme("T", "P"));
 
-            Assert.Contains(Errors, m => m.Kind == "Pool" && m.Text == "none of its entries can be used, so it can never give a piece. It is not used");
+            Assert.Contains(Errors, m => m.Kind == "Pool" && m.Text == "none of its entries can be used, so it can never give a grid. It is not used");
         }
 
         [Fact]
@@ -455,9 +455,9 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(new[]
             {
                 "B: the entry 'PA' this extension adds is left out: it closes a reference cycle ('A/Anchors' -> 'PA' -> 'A/Sheds' -> 'A/Anchors'; "
-                    + "it is there only together with what mod 'C' adds to 'A/Sheds'), so a piece would lead back to itself without end",
+                    + "it is there only together with what mod 'C' adds to 'A/Sheds'), so it would lead back to itself without end",
                 "C: the entry 'A/Anchors' this extension adds is left out: it closes a reference cycle ('A/Sheds' -> 'A/Anchors' -> 'B/PA' -> 'A/Sheds'; "
-                    + "it is there only together with what mod 'B' adds to 'A/Anchors'), so a piece would lead back to itself without end",
+                    + "it is there only together with what mod 'B' adds to 'A/Anchors'), so it would lead back to itself without end",
             }, Errors.Select(m => m.Mod + ": " + m.Text).OrderBy(t => t));
             Assert.Single(registry.Pools["A/Anchors"].Entries);
             Assert.Single(registry.Pools["A/Sheds"].Entries);
@@ -468,7 +468,7 @@ namespace Scrapyard.UnitTests.Content
         {
             Load(Silo + "<Pool Id=\"Sheds\"><Entry Ref=\"Silo\" /></Pool>" + Theme("Farm", "Sheds"), "<Pool Id=\"A/Sheds\" Mode=\"Extend\"><Entry Ref=\"A/Sheds\" /></Pool>");
 
-            Assert.Equal("the entry 'A/Sheds' this extension adds is left out: it closes a reference cycle ('A/Sheds' -> 'A/Sheds'), so a piece would lead back to itself without end", Assert.Single(Errors).Text);
+            Assert.Equal("the entry 'A/Sheds' this extension adds is left out: it closes a reference cycle ('A/Sheds' -> 'A/Sheds'), so it would lead back to itself without end", Assert.Single(Errors).Text);
         }
 
         [Fact]

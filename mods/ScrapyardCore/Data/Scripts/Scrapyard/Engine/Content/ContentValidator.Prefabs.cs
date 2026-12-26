@@ -11,8 +11,8 @@ namespace Scrapyard.Engine.Content
     {
         private sealed partial class Validation
         {
-            private const string WhyNoStaticPiece = "A pinned piece touches no terrain, and the game doesn't keep such a grid static; "
-                + "a static piece beside its parent is pinned with OnGround=\"true\"";
+            private const string WhyNoStaticPiece = "A pinned grid touches no terrain, and the game doesn't keep such a grid static; "
+                + "a static grid beside its parent is pinned with OnGround=\"true\"";
 
             // --- pinned slots and static grids ----------------------------------------
 
@@ -223,7 +223,7 @@ namespace Scrapyard.Engine.Content
                         continue;
 
                     _log.Warning(new Where(slot.Mod, slot.File, pinned.Key.Kind, ContentIds.Shown(pinned.Key.Key, slot.Mod)),
-                        "the pinned slot for " + SlotTarget(slot) + ": its Offset puts the piece far outside "
+                        "the pinned slot for " + SlotTarget(slot) + ": its Offset puts the grid far outside "
                         + (theme == null ? "this structure" : parents.Count == 1 ? "the anchor's structure" : "every structure the anchor can be")
                         + ". Check its signs and its axes: y is up and -z is forward");
                 }

@@ -182,7 +182,7 @@ namespace Scrapyard.Engine.Commands
             var spawn = new[] { id, seed, ahead };
 
             yield return new CommandDefinition(CommandKind.Theme, "theme", 1, "Place a cluster from a theme.",
-                "Plans and spawns the theme's pieces.", spawn,
+                "Plans and spawns the theme's grids.", spawn,
                 new[] { "/sy theme Farm", "/sy theme ScrapyardExample/Farm seed +110 here",
                     "/sy theme Farm at 1.5 -2 3e3 seed -7", "/sy theme Farm at GPS:My Base:1:2:3:" }, anyOptionOrder: true);
             yield return new CommandDefinition(CommandKind.Structure, "structure", 2, "Place a structure and its slots.",
@@ -263,7 +263,7 @@ namespace Scrapyard.Engine.Commands
                 alternatives: new[] {
                     new CommandForm(true, new CommandGroup("copy", null, Keyword(CommandField.Copy, "copy", "Verify and copy the displayed offset."))),
                     new CommandForm(new CommandGroup("clear", null, Keyword(CommandField.Clear, "clear", "Forget the Ground trial."))) });
-            var rules = new CommandGroup("rules", "Use the tracked piece's effective set",
+            var rules = new CommandGroup("rules", "Use the tracked grid's effective set",
                 new CommandArgument(CommandField.ContentId, null, "rules", "Loot rule set for a paste.", null, CommandValue.ContentId));
             yield return new CommandDefinition(CommandKind.Loot, "loot", 15, "Inspect inventory blocks and preview loot rules.",
                 "Copy a selector, show initial rule matches or clear your preview. Never fills inventories.",

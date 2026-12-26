@@ -153,7 +153,7 @@ namespace Scrapyard.Engine.Authoring
             var failure = piece.Read(group, use, content, table, suggest);
             if (failure != null) return failure;
             MatrixD world;
-            string poseError = PiecePose.Recover(piece.Pose, "Piece", out world);
+            string poseError = PiecePose.Recover(piece.Pose, "Grid", out world);
             if (poseError != null) return MeasureError.Other(poseError);
             piece.World = world;
             result = piece;

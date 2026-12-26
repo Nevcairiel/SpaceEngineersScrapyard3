@@ -9,8 +9,9 @@ Some words come up again and again:
   world that you play alone it is your own game.
 - **An admin** is a player whose rank in the game is Admin or Owner. If you play alone or host the world, you are the
   Owner.
-- **A cluster** is one place that Scrapyard has put on a planet, with all its buildings and vehicles. **A piece** is one
-  building or vehicle of it.
+- **A cluster** is one place that Scrapyard has put on a planet, with all its buildings and vehicles.
+- **A grid** is one building or vehicle of a cluster, with everything on it. What hangs on it by rotors, hinges, pistons
+  or wheels are its **subgrids**.
 - **The director** is the part of Scrapyard that places clusters by itself while players travel.
 - **A theme** and **a structure** are what a content mod describes: a theme is a whole cluster, a structure one building
   or vehicle with whatever stands around it.
@@ -78,9 +79,9 @@ each one that is wrong.
 
 | Setting of the game | Set it to | Otherwise |
 | --- | --- | --- |
-| Trash removal (`TrashRemovalEnabled`) | off | The game may delete pieces of the clusters. With its default values it takes the small dynamic ones, such as wheelbarrows and barrels: not static, without power, under 20 blocks and more than 500 m from every player. If you need it for what the players leave behind, you can leave it on and accept that loss |
+| Trash removal (`TrashRemovalEnabled`) | off | The game may delete grids of the clusters. With its default values it takes the small dynamic ones, such as wheelbarrows and barrels: not static, without power, under 20 blocks and more than 500 m from every player. If you need it for what the players leave behind, you can leave it on and accept that loss |
 | Unsupported stations (`StationVoxelSupport`) | off | A part that is cut off a building stays hanging in the air |
-| Selective physics updates (`EnableSelectivePhysicsUpdates`) | off | A dedicated server doesn't move grids far from every player. Dynamic pieces settle only when somebody comes near |
+| Selective physics updates (`EnableSelectivePhysicsUpdates`) | off | A dedicated server doesn't move grids far from every player. Dynamic grids settle only when somebody comes near |
 | Reset ownership (`ResetOwnership`) | off | The world loses the owner of every grid while it loads, also of the clusters |
 
 "Reset ownership" works for one load. The game then turns it off by itself, so the warning only tells you what has
@@ -128,11 +129,11 @@ with a theme drawn anew. Small themes find a place more easily, so they are more
 `/sy director` shows [how you stand](#read-the-directors-status), and `/sy diagnostics` how each player stands and why
 the last attempt failed, for example because the area is full.
 
-**How it appears.** The main piece of a cluster comes first and the others follow, mostly within a second. The first use
-of a piece after a start of the server takes longest, and the first cluster can cause one short hitch. That is normal.
-The containers are filled a few ticks after the last piece.
+**How it appears.** The main grid of a cluster comes first and the others follow, mostly within a second. A building or
+vehicle takes longest when it comes for the first time after a start of the server, and the first cluster can cause one
+short hitch. That is normal. The containers are filled a few ticks after the last grid.
 
-**If the server stops while a cluster is being placed,** the missing pieces don't come later. If it stops in the short
+**If the server stops while a cluster is being placed,** the missing grids don't come later. If it stops in the short
 time before the containers are filled, those that are left stay as the author saved them. The same holds if you load a
 save that was made in such a moment. A save while the world goes on does no harm. To stop without this, switch the
 director off with `/sy director off` and wait until `/sy director` shows `0 active jobs`, until each cluster placed by
@@ -143,12 +144,12 @@ the containers of new clusters. What the author saved in them stays there.
 
 ### Trees at a cluster
 
-A dynamic piece that comes down on a tree is thrown and loses blocks. So Scrapyard clears the trees where the pieces of
-a cluster stand, up to 2.5 m beside them. `Spawn.ClearTrees` turns that off.
+A dynamic grid that comes down on a tree is thrown and loses blocks. So Scrapyard clears the trees where the grids of a
+cluster stand, up to 2.5 m beside them. `Spawn.ClearTrees` turns that off.
 
 - They stay gone, also after a save. Turning the setting off doesn't bring them back.
 - Only trees go. Bushes, wild crops and boulders stay.
-- A building without a dynamic piece near it can keep a tree inside, as trees are cleared only where the server has
+- A building without a dynamic grid near it can keep a tree inside, as trees are cleared only where the server has
   loaded the ground. You can only cut it down.
 - **A player who is close by when a cluster appears may still see a cleared tree** and walk through it. It is gone after
   they join again. This happens mostly with clusters placed by command.
@@ -169,6 +170,8 @@ A cluster stays until players have taken it apart or taken it over. Scrapyard ne
 which grids belong to it. When none of them counts any more, the cluster has *ended*: it leaves the list, its
 [signal](#signals) goes, and the grids that are left stay in the world.
 
+Each subgrid is on that list by itself, so all that follows holds for each one alone.
+
 **A grid counts no more as long as a player owns one block of it,** also while that player is offline. If that block is
 ground off while the cluster still lives, the grid counts again, as long as another block of it has an owner. It also
 counts again when the game has given that player a new identity, as the block then belongs to nobody who plays. That can
@@ -183,7 +186,7 @@ take until the next load of the world.
 **Special cases:**
 
 - A pasted copy of a grid belongs to no cluster.
-- Grids that nobody can own, such as fences and road pieces, count only in a cluster that has nothing else. Such a
+- Grids that nobody can own, such as fences and stretches of road, count only in a cluster that has nothing else. Such a
   cluster can't be claimed. It ends when its grids are removed or cut apart.
 - To get rid of a cluster yourself see [Remove a cluster](#remove-a-cluster).
 
@@ -415,13 +418,13 @@ The settings file describes each setting. For some it helps to know what they co
 - **`Director.MaxCandidatesPerJob` (96)** is how many places are looked at for a cluster. Raise it, for example to 200,
   if clusters often find [no place](#messages-about-the-search-for-a-place). The search then takes longer but is no
   heavier for the server. Until it ends no other cluster is started.
-- **`Director.PlansPerJob` (4)** is how many good places are compared when some pieces of a cluster find no room. Raise
-  it to 8 if pieces of long lines, such as the wagons of a train, are often missing. With 1 the first good place is
+- **`Director.PlansPerJob` (4)** is how many good places are compared when some grids of a cluster find no room. Raise
+  it to 8 if grids of long lines, such as the wagons of a train, are often missing. With 1 the first good place is
   taken, which saves some work and leaves more gaps.
 - **`Spawn.StaticBurial` (0.5 m)** is how deep buildings are sunk at least under the lowest ground below them. A higher
   value hides more of a building, and the ground can then come up through its floor. Keep it well below 2.5 m, the
   height of one large block.
-- **`Spawn.PieceTimeoutTicks` (600)** is how long a piece may take to appear. Raise it on a slow server if the log often
+- **`Spawn.PieceTimeoutTicks` (600)** is how long a grid may take to appear. Raise it on a slow server if the log often
   says `gave up on the spawn of …`, or `it was not created in time`. The second one comes only [with debug on](#logs).
 
 ## Commands
@@ -485,17 +488,17 @@ it, for you only.
 `/sy theme` places a whole cluster, `/sy structure` a single structure with what belongs to it. What stands in square
 brackets can be left out.
 
-- **`here`** is ahead of you, in the direction your character or your seat faces, so far that its main piece stays 10 m
+- **`here`** is ahead of you, in the direction your character or your seat faces, so far that its main grid stays 10 m
   away from you. It is the same as naming no place.
 - **`at <place>`** is a place on a planet, see below.
 - **`seed <number>`** repeats the choices made by chance, such as which shed comes and where. Without it they are new
   each time.
 
 **A command looks only at the ground.** Unlike the director it doesn't keep away from players, bases or safe zones, and
-pieces that come up inside something can damage it. Other pieces of a theme can also land around you. So choose a place
+grids that come up inside something can damage it. Other grids of a theme can also land around you. So choose a place
 with a few hundred metres of free ground.
 
-- From the cockpit of a large ship "ahead" counts from the cockpit, so the main piece can come inside the ship. Give a
+- From the cockpit of a large ship "ahead" counts from the cockpit, so the main grid can come inside the ship. Give a
   place instead, or get out first.
 - The camera of a spectator doesn't count, only the character or the seat does.
 
@@ -509,7 +512,7 @@ the copy button in the GPS screen and paste it behind `at`.
 - The name of the entry can have spaces and up to 32 characters. The colour at the end isn't needed.
 - Leave a space behind the entry before you write on. Whatever is glued to it is ignored.
 - The place must be on a planet, at most 1000 m over its highest ground. Its height doesn't matter otherwise, as the
-  pieces are set on the ground.
+  grids are set on the ground.
 
 **The answers.** The first one comes at once and has everything that is needed to place the same cluster again: the id,
 the seed and the place with all its digits. Keep it if you want to do that later. The second one comes when the cluster
@@ -517,18 +520,18 @@ stands:
 
 | Answer | Meaning |
 | --- | --- |
-| `Cluster #7 spawned (16 pieces)` | All pieces that found room are there. 7 is the id of the cluster |
-| `Cluster #7 spawned (15 of 16 pieces)`, as a warning | The game didn't create one of them, though it had room. The next line has the first reason. Try again, and see [the messages about pieces](#messages-about-pieces) if it happens often |
-| `3 left out` | Three pieces found no room on this ground. The answer is a warning then. Try another place or another seed |
-| `Spawned 0 of 16 pieces`, as an error | Nothing was placed. The next line has the reason |
+| `Cluster #7 spawned (16 grids)` | All grids that found room are there. 7 is the id of the cluster |
+| `Cluster #7 spawned (15 of 16 grids)`, as a warning | The game didn't create one of them, though it had room. The next line has the first reason. Try again, and see [the messages about grids](#messages-about-grids) if it happens often |
+| `3 left out` | Three grids found no room on this ground. The answer is a warning then. Try another place or another seed |
+| `Spawned 0 of 16 grids`, as an error | Nothing was placed. The next line has the reason |
 | `not placed: …` | This place doesn't suit the cluster, for the reason given. Try another place |
 
 **When `/sy structure` is refused** and the answer says that no owner is named, the mod of the structure names no
-faction for pieces that are placed alone. Place a theme that uses the structure. If the faction isn't in the world, see
+faction for grids that are placed alone. Place a theme that uses the structure. If the faction isn't in the world, see
 [Factions and block limits](#factions-and-block-limits).
 
 **The same seed, theme and place give the same cluster** as long as the content mods and the ground are the same. The
-place must have all its digits. A GPS entry rounds them, and a piece that only just had room can then stand elsewhere or
+place must have all its digits. A GPS entry rounds them, and a grid that only just had room can then stand elsewhere or
 be missing. Its loot is drawn anew each time.
 
 ## List and repeat clusters
@@ -538,17 +541,19 @@ be missing. Its loot is drawn anew each time.
 further ones, go nearer to them and ask again. A line looks like this:
 
 ```text
-#3: Farm (ScrapyardExample), seed 110, 16 grids, 12 counting, 523 m NE
+#3: Farm (ScrapyardExample), seed 110, 19 grids with subgrids, 12 counting, 523 m NE
 ```
 
 - **`#3`** is the id of the cluster, for `/sy repeat`.
-- **`counting`** is how many of its grids still keep the cluster alive. One that a player has claimed doesn't count any
-  more. When none counts, the cluster has ended and leaves the list.
+- **`19 grids with subgrids`** counts every subgrid too, as players claim each one by itself. So it can be more than the
+  number that `/sy theme` gave for the same cluster.
+- **`counting`** is how many of them still keep the cluster alive. One that a player has claimed doesn't count any more.
+  When none counts, the cluster has ended and leaves the list.
 - **`523 m NE`** is the straight distance to its centre and the direction along the ground. The directions are those of
   the mod HUD Compass from the Workshop, as the game itself has no compass. Without it, go some way in one direction and
   ask again. If the distance falls, you are on the right way.
 - **`[loot due]`** means that its containers are not filled yet. That usually takes a few ticks.
-- **`spawning`** means that its pieces are still being built.
+- **`spawning`** means that its grids are still being built.
 
 The first line of the answer counts the live clusters in this distance, and the ended ones whose place is still
 remembered. If you have no place in the world, for example while you are dead, you get the ten oldest without distances.
@@ -604,7 +609,7 @@ You: 4210/6000 m, cooldown 87 s
   cluster came, the chance said no.
 - **`new to the director`** or **`no travel point`**, with **`first attempt free`**, stands there until your first
   cluster came. That one needs no travel and no chance roll. **`travel point on another planet`** counts as far enough.
-- **`looking for a place`** is about your next cluster. **`spawning`** means that its pieces are being built. Both often
+- **`looking for a place`** is about your next cluster. **`spawning`** means that its grids are being built. Both often
   take less than a second.
 - **`cooldown 87 s`** is the pause after a cluster of yours. **`retry not before 42 s`** is the pause after a failed
   attempt. Both give the earliest time, not the time a cluster comes. The director looks at each player only every 15
@@ -629,7 +634,7 @@ ago, whoever placed them. So it can show in a place where hardly any cluster is 
 If they are live, travel on, or remove some, which then also count for ten minutes more. Or raise
 `Director.MaxClustersPerArea`, which counts from the next load.
 
-**After `off`** a cluster whose pieces are already being built is finished. One that is still looking for a place is
+**After `off`** a cluster whose grids are already being built is finished. One that is still looking for a place is
 given up. The pauses run on. **After `on`** nothing comes at once. Each player's turn comes within 15 seconds.
 
 `the director is not running in this session` means that it failed to start. The log of the server [says
@@ -664,7 +669,7 @@ what to do.
 
 For content and for measuring your own builds see the guide for authors: [Inspect a loaded
 world](Content-XML.md#inspect-a-loaded-world), [the SY Authoring Tool](Content-XML.md#use-the-sy-authoring-tool), [loot
-rules](Content-XML.md#check-loot-rules) and [the ground under a piece](Content-XML.md#preview-a-groundoffset).
+rules](Content-XML.md#check-loot-rules) and [the ground under a grid](Content-XML.md#preview-a-groundoffset).
 
 ## Who can use the SY Authoring Tool
 
@@ -723,18 +728,18 @@ itself stands in two mods. Only the first of the two in the world's mod list is 
 as a local copy and from the Workshop. Take one of them out. If they are different mods, one of the authors has to
 change the id.
 
-### Messages about pieces
+### Messages about grids
 
 `… not spawned: …` and the reasons in it come only with debug on, in the world log. For a cluster placed by command the
 first reason is also in the answer. The other messages always come.
 
 | Message | What it means | What to do |
 | --- | --- | --- |
-| `… not spawned: …` | A piece of a cluster is missing, with what would have stood on it. The rest of the cluster stands | Read the reason behind it. If it is `it was not created in time`, see the next row. Any other is about the piece itself: tell the author of the content |
-| `it was not created in time` | The piece was not in the world within `Spawn.PieceTimeoutTicks` | Nothing, if it is rare. If it comes often, the server is overloaded. Raise the setting |
-| `gave up on the spawn of …` | The same as in the row above, and the game was still busy creating the piece. It is removed as soon as it comes | As above. If pieces go on missing afterwards, restart the server |
+| `… not spawned: …` | A grid of a cluster is missing, with what would have stood on it. The rest of the cluster stands | Read the reason behind it. If it is `it was not created in time`, see the next row. Any other is about the grid itself: tell the author of the content |
+| `it was not created in time` | The grid was not in the world within `Spawn.PieceTimeoutTicks` | Nothing, if it is rare. If it comes often, the server is overloaded. Raise the setting |
+| `gave up on the spawn of …` | The same as in the row above, and the game was still busy creating the grid. It is removed as soon as it comes | As above. If grids go on missing afterwards, restart the server |
 | `… placeholder prefabs are missing (…)`, at the start | Files of the Scrapyard mod are missing | Download the mod again |
-| `let go of … though no ground was found under all of it` | The ground under a dynamic piece was not there after a second. It may sink in or fall | Nothing. Only that piece is affected |
+| `let go of … though no ground was found under all of it` | The ground under a dynamic grid was not there after a second. It may sink in or fall | Nothing. Only that grid is affected |
 | `clearing trees for cluster … failed and is given up` | The trees at this cluster stay | Nothing. Only that cluster is affected |
 
 ### Messages about the search for a place
@@ -752,7 +757,7 @@ In the log they come only with debug on. The first also stands behind `last:` in
     after ten minutes, or let the player travel on.
   - `safezones`: large safe zones lie around the player. Nothing helps but to travel on.
 - `earlier rejections: …, the ground 5, less complete 2`: a place was found, so nothing needs doing. Before it, 5 places
-  failed for the ground, and 2 had room for no more pieces than the one that was built.
+  failed for the ground, and 2 had room for no more grids than the one that was built.
 
 ### Messages about loot
 

@@ -18,7 +18,7 @@ namespace Scrapyard.UnitTests.Loot
         [InlineData(LootOutcome.Gone, null, 1, 1)]
         [InlineData(LootOutcome.Claimed, null, 1, 1)]
         [InlineData(LootOutcome.NoContainerType, "Scrapyard: error: loot: cluster 1: no usable container type 'Loot'", 1, 1)]
-        [InlineData(LootOutcome.Failed, "Scrapyard: error: loot: cluster 1, piece 0, grid 10, block 1000: filling it from 'Loot': it broke halfway", 1, 1)]
+        [InlineData(LootOutcome.Failed, "Scrapyard: error: loot: cluster 1, structure 0, grid 10, block 1000: filling it from 'Loot': it broke halfway", 1, 1)]
         public void EveryAnswerCostsItsUnitIsCountedAndTheNextBlockIsStillDone(LootOutcome outcome, string error, int filled, int left)
         {
             _settings.ContainersPerTick = 1;
@@ -51,7 +51,7 @@ namespace Scrapyard.UnitTests.Loot
             Wait();
             Assert.Equal(new[] { "Blocks 10", "Blocks 11", "Fill 1100 Loot" }, Tick());
             Assert.Equal(2, _lines.Count);
-            Assert.StartsWith("Scrapyard: error: loot: cluster 1, piece 0, grid 10: listing its blocks: System.InvalidOperationException: listing broke here", _lines[0]);
+            Assert.StartsWith("Scrapyard: error: loot: cluster 1, structure 0, grid 10: listing its blocks: System.InvalidOperationException: listing broke here", _lines[0]);
             Assert.DoesNotContain("\n", _lines[0]);
             Assert.DoesNotContain("\r", _lines[0]);
             Assert.Equal(Summary(1, 1, 0, 0), _lines[1]);
@@ -72,9 +72,9 @@ namespace Scrapyard.UnitTests.Loot
             Wait();
             Assert.Equal(new[] { "Blocks 10", "Fill 1000 Loot", "Fill 1001 Loot", "Datapad 1001", "Fill 1002 Plain", "Fill 1003 Plain" }, Tick());
             Assert.Equal(4, _lines.Count);
-            Assert.StartsWith("Scrapyard: error: loot: cluster 1, piece 0, grid 10, block 1000: filling it from 'Loot': System.InvalidOperationException: fill broke", _lines[0]);
-            Assert.StartsWith("Scrapyard: error: loot: cluster 1, piece 0, grid 10, block 1001: adding the datapad '" + _world.Titles[0] + "': System.InvalidOperationException: datapad broke", _lines[1]);
-            Assert.StartsWith("Scrapyard: error: loot: cluster 1, piece 0, grid 10, block 1002: filling it from 'Plain': System.InvalidOperationException: plain fill broke", _lines[2]);
+            Assert.StartsWith("Scrapyard: error: loot: cluster 1, structure 0, grid 10, block 1000: filling it from 'Loot': System.InvalidOperationException: fill broke", _lines[0]);
+            Assert.StartsWith("Scrapyard: error: loot: cluster 1, structure 0, grid 10, block 1001: adding the datapad '" + _world.Titles[0] + "': System.InvalidOperationException: datapad broke", _lines[1]);
+            Assert.StartsWith("Scrapyard: error: loot: cluster 1, structure 0, grid 10, block 1002: filling it from 'Plain': System.InvalidOperationException: plain fill broke", _lines[2]);
             Assert.All(_lines, line => Assert.DoesNotContain("\n", line));
             Assert.Equal(Summary(1, 2, 2, 0) + ", 2 datapads left out", _lines[3]);
         }
@@ -138,7 +138,7 @@ namespace Scrapyard.UnitTests.Loot
             }, Tick());
             Assert.Equal(3, _world.Titles.Distinct().Count());
             Assert.Equal(2, _lines.Count);
-            Assert.StartsWith("Scrapyard: error: loot: cluster 1, piece 0, grid 10, block 1002: adding the datapad '", _lines[0]);
+            Assert.StartsWith("Scrapyard: error: loot: cluster 1, structure 0, grid 10, block 1002: adding the datapad '", _lines[0]);
             Assert.Equal(Summary(1, 4, 3, 1) + ", 4 datapads left out", _lines[1]);
         }
 

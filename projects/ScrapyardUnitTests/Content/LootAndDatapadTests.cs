@@ -839,7 +839,7 @@ namespace Scrapyard.UnitTests.Content
             // A set that has lost a rule would leave blocks in that are meant to go, so the whole set goes.
             Assert.Equal(2, _log.ErrorCount);
             Assert.Contains("rule 1: <RemoveBlocks> needs a Name, a Type or a Subtype", _log.Messages[0].Text);
-            Assert.Equal("this set has an error (see above). With a rule missing, pieces would keep blocks or items they are meant to lose, so the set is not used", _log.Messages[1].Text);
+            Assert.Equal("this set has an error (see above). With a rule missing, grids would keep blocks or items they are meant to lose, so the set is not used", _log.Messages[1].Text);
             Assert.Empty(content.ProcessingRuleSets);
             Assert.True(content.IsRejected("ProcessingRules", "Strip"));
         }
@@ -878,7 +878,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(2, _log.ErrorCount);
             Assert.Equal("rule 2: <ClearInventories> leaves every Name, Type and Subtype it writes empty. Write the block it is for, or none of the three to clear every block",
                 _log.Messages[0].Text);
-            Assert.Equal("this set has an error (see above). With a rule missing, pieces would keep blocks or items they are meant to lose, so the set is not used", _log.Messages[1].Text);
+            Assert.Equal("this set has an error (see above). With a rule missing, grids would keep blocks or items they are meant to lose, so the set is not used", _log.Messages[1].Text);
             Assert.Empty(content.ProcessingRuleSets);
             Assert.True(content.IsRejected("ProcessingRules", "Empty"));
         }

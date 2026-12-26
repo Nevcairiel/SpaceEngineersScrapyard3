@@ -108,7 +108,7 @@ namespace Scrapyard.Engine.Content
                     if (!use.Shared)
                         text += use.Loot
                             ? "It gets no loot from it"
-                            : "Without it the piece would keep blocks or items it is meant to lose, so the structure is not used, and neither is a pool entry for it";
+                            : "Without it the grid would keep blocks or items it is meant to lose, so the structure is not used, and neither is a pool entry for it";
                     else if (use.Users.Count == 0)
                         text += use.Loot ? "What takes it from here gets no loot from it" : "A structure that takes it from here is not used";
                     else

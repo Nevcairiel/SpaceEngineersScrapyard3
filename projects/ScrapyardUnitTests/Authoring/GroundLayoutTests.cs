@@ -80,7 +80,7 @@ namespace Scrapyard.UnitTests.Authoring
 
         private const string PosesRow = " Several poses. Use one as built.";
         private const string PosesChat = " can lie in several poses, and which one this is isn't recorded. " +
-            "The measure is for the piece as built: check that this one is.";
+            "The measure is for the grid as built: check that this one is.";
 
         [Theory]
         [InlineData(true, true)]

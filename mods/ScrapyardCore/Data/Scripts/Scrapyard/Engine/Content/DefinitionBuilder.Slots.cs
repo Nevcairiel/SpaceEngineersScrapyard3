@@ -137,7 +137,7 @@ namespace Scrapyard.Engine.Content
                 pinned.Offset.Y = 0;
                 if (xml.Forward != null || xml.Up != null)
                 {
-                    log.Error(at, which + "with OnGround the piece stands upright by gravity, so <Forward> and <Up> don't apply; turn it with Yaw");
+                    log.Error(at, which + "with OnGround the grid stands upright by gravity, so <Forward> and <Up> don't apply; turn it with Yaw");
                     ok = false;
                 }
 
@@ -177,7 +177,7 @@ namespace Scrapyard.Engine.Content
 
             if (xml.Distance != null && xml.Offset != null)
             {
-                log.Error(at, which + "has both a Distance and an <Offset>; the first piece is placed by one or the other");
+                log.Error(at, which + "has both a Distance and an <Offset>; the first grid is placed by one or the other");
                 ok = false;
             }
             else if (xml.Distance != null)
@@ -272,7 +272,7 @@ namespace Scrapyard.Engine.Content
 
                 if (xml.Anchor == null)
                 {
-                    log.Error(at, "a theme needs an <Anchor>: the pool or structure for its central piece");
+                    log.Error(at, "a theme needs an <Anchor>: the pool or structure for its central grid");
                     ok = false;
                 }
             }

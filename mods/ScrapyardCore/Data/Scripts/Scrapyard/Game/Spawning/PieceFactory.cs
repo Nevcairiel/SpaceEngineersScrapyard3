@@ -73,7 +73,7 @@ namespace Scrapyard.Game.Spawning
                     Exception again = null;
                     try
                     {
-                        handle.Broke("piece creation failed. Check the server log.");
+                        handle.Broke("grid creation failed. Check the server log.");
                     }
                     catch (Exception letGo)
                     {
@@ -81,9 +81,9 @@ namespace Scrapyard.Game.Spawning
                     }
 
                     open = false;
-                    Log("Scrapyard: error: updating a piece of " + handle.Structure + " failed: " + e);
+                    Log("Scrapyard: error: updating a grid of " + handle.Structure + " failed: " + e);
                     if (again != null)
-                        Log("Scrapyard: error: letting go of a piece of " + handle.Structure + " failed: " + again);
+                        Log("Scrapyard: error: letting go of a grid of " + handle.Structure + " failed: " + again);
                 }
 
                 if (open)

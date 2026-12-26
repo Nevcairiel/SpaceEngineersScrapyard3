@@ -75,7 +75,7 @@ namespace Scrapyard.UnitTests.Loot
             Add(1, plan);
 
             RunOut();
-            Assert.StartsWith("Scrapyard: error: loot: cluster 1, piece 0, grid 10, block 1000: filling it from 'Loot': System.InvalidOperationException: thrown from a named method", _lines[0]);
+            Assert.StartsWith("Scrapyard: error: loot: cluster 1, structure 0, grid 10, block 1000: filling it from 'Loot': System.InvalidOperationException: thrown from a named method", _lines[0]);
             Assert.Contains("ThrowFromTheWorldOnPurpose", _lines[0]);
         }
 

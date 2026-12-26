@@ -285,7 +285,7 @@ namespace Scrapyard.Game.Spawning
             }
             catch (Exception e)
             {
-                Broken("the completion of the building of a piece of " + Structure, e);
+                Broken("the completion of the building of a grid of " + Structure, e);
             }
         }
 
@@ -318,7 +318,7 @@ namespace Scrapyard.Game.Spawning
                     _placeholders.Return(_placeholder);
                     Fail("the game could not spawn it. Check the server log.");
                 }
-                Log("Scrapyard: error: spawning a piece of " + Structure + " failed: " + e);
+                Log("Scrapyard: error: spawning a grid of " + Structure + " failed: " + e);
             }
 
             return true;
@@ -338,7 +338,7 @@ namespace Scrapyard.Game.Spawning
                 // before that throws: what throws later finds it given back already, and a
                 // throw in the giving back leaves it free all the same (PlaceholderPool.Return
                 // frees it before anything else). Broke gives back only a waiting piece's.
-                Broken("the arrival of a piece of " + Structure, e);
+                Broken("the arrival of a grid of " + Structure, e);
             }
         }
 
@@ -465,7 +465,7 @@ namespace Scrapyard.Game.Spawning
             Exception again = null;
             try
             {
-                Broke("piece creation failed. Check the server log.");
+                Broke("grid creation failed. Check the server log.");
             }
             catch (Exception letGo)
             {
@@ -474,7 +474,7 @@ namespace Scrapyard.Game.Spawning
 
             Log("Scrapyard: error: " + what + " failed: " + e);
             if (again != null)
-                Log("Scrapyard: error: letting go of a piece of " + Structure + " failed: " + again);
+                Log("Scrapyard: error: letting go of a grid of " + Structure + " failed: " + again);
         }
 
         // The game's completions must throw nothing, so a line the log can't take is lost.
@@ -506,7 +506,7 @@ namespace Scrapyard.Game.Spawning
                 }
                 catch (Exception e)
                 {
-                    Log("Scrapyard: error: closing a grid of a piece of " + Structure + " failed: " + e);
+                    Log("Scrapyard: error: closing a grid of " + Structure + " failed: " + e);
                 }
             }
 

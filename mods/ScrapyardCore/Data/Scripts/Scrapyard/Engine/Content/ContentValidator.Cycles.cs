@@ -50,7 +50,7 @@ namespace Scrapyard.Engine.Content
             {
                 List<string> named = Named(cycle, mod);
                 named.Sort(StringComparer.Ordinal);
-                return "is part of a reference cycle (" + string.Join(", ", named) + "): a piece would lead back to itself without end. None of them is used";
+                return "is part of a reference cycle (" + string.Join(", ", named) + "): it would lead back to itself without end. None of them is used";
             }
 
             // Found first and dropped after: each entry is told the cycle it closes as the
@@ -75,7 +75,7 @@ namespace Scrapyard.Engine.Content
 
                             drops.Add(new KeyValuePair<PoolDef, PoolEntry>(pool, entry));
                             texts.Add("the entry '" + ContentIds.Shown(entry.Ref, entry.Mod) + "' this extension adds is left out: it closes a reference cycle ("
-                                + WayBack(pool, entry, members) + ", so a piece would lead back to itself without end");
+                                + WayBack(pool, entry, members) + ", so it would lead back to itself without end");
                         }
                     }
                 }

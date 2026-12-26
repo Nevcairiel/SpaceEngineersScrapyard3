@@ -134,7 +134,7 @@ namespace Scrapyard.Engine.Content
             // prefab is measured. Up and Forward state the facing outright.
             if (xml.Yaw != null && (xml.Up != null || xml.Forward != null))
             {
-                log.Error(at, "has both Yaw and <Up> / <Forward>. Yaw turns the piece from the facing its prefab gives, the two state the facing outright; write one or the other");
+                log.Error(at, "has both Yaw and <Up> / <Forward>. Yaw turns the grid from the facing its prefab gives, the two state the facing outright; write one or the other");
                 ok = false;
             }
             else if (xml.Yaw != null)

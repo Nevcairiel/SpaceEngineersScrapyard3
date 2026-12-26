@@ -117,7 +117,7 @@ namespace Scrapyard.UnitTests.Loot
 
             Wait();
             Assert.Equal(new[] { "Blocks 10", "Fill 1000 Loot" }, Tick());
-            Assert.Equal(new[] { "Scrapyard: error: loot: cluster 1, piece 0, grid 10, block 1000: filling it from 'Loot': broke" }, _lines);
+            Assert.Equal(new[] { "Scrapyard: error: loot: cluster 1, structure 0, grid 10, block 1000: filling it from 'Loot': broke" }, _lines);
             Assert.Equal(0, _queue.Pending);
             Assert.Empty(Tick());
         }

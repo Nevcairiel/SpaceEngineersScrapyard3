@@ -105,7 +105,7 @@ namespace Scrapyard.Engine.Content
                     }
 
                     _log.Error(theme.At,
-                        "the anchor draws from pool '" + ContentIds.Shown(nothing.Key, theme.Mod) + "', which has a NothingWeight. An anchor must always give a piece, so the theme is not used; "
+                        "the anchor draws from pool '" + ContentIds.Shown(nothing.Key, theme.Mod) + "', which has a NothingWeight. An anchor must always give a grid, so the theme is not used; "
                         + "use a pool without NothingWeight for the anchor");
                     gone.Add(theme);
                 }
@@ -217,7 +217,7 @@ namespace Scrapyard.Engine.Content
                     PoolEntry entry = cuts[i].Value;
                     _log.Error(entry.Mod, entry.File, Kinds.Pool, ContentIds.Shown(pool.Key, entry.Mod),
                         "the entry '" + ContentIds.Shown(entry.Ref, entry.Mod) + "' this extension adds is left out: the anchor of theme '" + ContentIds.Shown(theme.Key, entry.Mod)
-                        + "' draws from this pool, and the entry leads to pool '" + ContentIds.Shown(nothings[i].Key, entry.Mod) + "', which has a NothingWeight. An anchor must always give a piece, "
+                        + "' draws from this pool, and the entry leads to pool '" + ContentIds.Shown(nothings[i].Key, entry.Mod) + "', which has a NothingWeight. An anchor must always give a grid, "
                         + "and any theme may use a pool for its anchor: what is added to another mod's pool must always give one");
                 }
             }
@@ -272,7 +272,7 @@ namespace Scrapyard.Engine.Content
                             _goneFor[pool.Key] = lacked;
                         else if (!pool.Generated)
                             _log.Error(pool.At,
-                                (own > 0 ? "has no entry with a Weight above 0" : pool.LostEntries || lostToAMod ? "none of its entries can be used" : "has no entries") + ", so it can never give a piece. It is not used"
+                                (own > 0 ? "has no entry with a Weight above 0" : pool.LostEntries || lostToAMod ? "none of its entries can be used" : "has no entries") + ", so it can never give a grid. It is not used"
                                 + (otherWeight ? "; what other mods add to it doesn't count, a pool has to work on its own" : ""));
                         RemovePool(pool);
                         changed = true;

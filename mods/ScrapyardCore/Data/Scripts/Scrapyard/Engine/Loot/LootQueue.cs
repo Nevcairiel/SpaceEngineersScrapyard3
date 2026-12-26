@@ -508,19 +508,19 @@ namespace Scrapyard.Engine.Loot
             Log(line);
         }
 
-        // "piece 3"
+        // "structure 3"
         private static string Where(int piece)
         {
-            return "piece " + Wording.Whole(piece);
+            return "structure " + Wording.Whole(piece);
         }
 
-        // "piece 3, grid 10, block 1001"
+        // "structure 3, grid 10, block 1001"
         private static string Where(int piece, LootBlock block)
         {
             return Where(piece) + ", grid " + Wording.Whole(block.Grid) + ", block " + Wording.Whole(block.Block);
         }
 
-        // "Scrapyard: error: loot: cluster 5, piece 3, grid 10, block 1001: filling it from 'X': why", in one line.
+        // "Scrapyard: error: loot: cluster 5, structure 3, grid 10, block 1001: filling it from 'X': why", in one line.
         private void Error(Due due, string where, string what)
         {
             Log("Scrapyard: error: loot: cluster " + Wording.Whole(due.Id) + ", " + where + ": " + Wording.OneLine(what));

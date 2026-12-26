@@ -40,7 +40,7 @@ namespace Scrapyard.UnitTests.Loot
             Assert.Equal(new[] { "Blocks 10", "Fill 1000 Loot", "Fill 1001 Loot", "Blocks 20", "Fill 2000 Loot" }, Tick());
             Assert.Equal(new[]
             {
-                "Scrapyard: error: loot: cluster 1, piece 0, grid 10, block 1000: filling it from 'Loot': broke",
+                "Scrapyard: error: loot: cluster 1, structure 0, grid 10, block 1000: filling it from 'Loot': broke",
                 Summary(1, 1, 1, 0),
                 Summary(2, 1, 0, 0),
             }, tried);
@@ -86,7 +86,7 @@ namespace Scrapyard.UnitTests.Loot
 
             Assert.Equal(new[]
             {
-                "Scrapyard: error: loot: cluster -5, piece 0, grid -10, block -1000: filling it from 'Loot': broke",
+                "Scrapyard: error: loot: cluster -5, structure 0, grid -10, block -1000: filling it from 'Loot': broke",
                 "Scrapyard: loot: cluster -5: 1 filled, 1 left, 0 datapads",
             }, _lines);
         }
@@ -101,7 +101,7 @@ namespace Scrapyard.UnitTests.Loot
             Add(1, plan);
 
             RunOut();
-            Assert.StartsWith("Scrapyard: error: loot: cluster 1, piece 0, grid 10, block 1000: filling it from 'Loot': System.InvalidOperationException: outer ---> System.ArgumentException: inner reason", _lines[0]);
+            Assert.StartsWith("Scrapyard: error: loot: cluster 1, structure 0, grid 10, block 1000: filling it from 'Loot': System.InvalidOperationException: outer ---> System.ArgumentException: inner reason", _lines[0]);
             Assert.Contains("--- End of inner exception stack trace ---", _lines[0]);
             Assert.DoesNotContain("\n", _lines[0]);
         }

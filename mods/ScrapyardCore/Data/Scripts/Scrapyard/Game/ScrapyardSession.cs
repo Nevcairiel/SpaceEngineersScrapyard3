@@ -202,7 +202,7 @@ namespace Scrapyard.Game
                     _startup.Error("Scrapyard", null, "Prefabs", null, "Missing placeholder prefabs. Check the core mod.");
                     Important(LogPrefix + "error: " + _placeholders.Missing + " of the engine's " + PlaceholderPool.Count
                         + " placeholder prefabs are missing (Data/Prefabs/ScrapyardPlaceholders.sbc of the core mod). "
-                        + (_placeholders.Missing == PlaceholderPool.Count ? "Nothing can be spawned" : "Fewer pieces can be spawned at once"));
+                        + (_placeholders.Missing == PlaceholderPool.Count ? "Nothing can be spawned" : "Fewer grids can be spawned at once"));
                 }
 
                 MyObjectBuilder_SessionSettings settings = MyAPIGateway.Session.SessionSettings;

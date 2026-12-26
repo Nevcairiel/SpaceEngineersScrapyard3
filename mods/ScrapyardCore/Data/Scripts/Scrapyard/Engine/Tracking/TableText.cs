@@ -200,7 +200,7 @@ namespace Scrapyard.Engine.Tracking
             if (!Long(fields[1], out grid.EntityId))
                 return "'" + Shown(fields[1]) + "' is not an entity id";
             if (!Int(fields[2], out grid.Piece))
-                return "'" + Shown(fields[2]) + "' is not a piece's index";
+                return "'" + Shown(fields[2]) + "' is not a structure's index";
             if (!Int(fields[3], out grid.Grid))
                 return "'" + Shown(fields[3]) + "' is not a grid's index";
             if (!Unescape(fields[4], out grid.Structure))

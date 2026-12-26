@@ -705,7 +705,7 @@ namespace Scrapyard.Tests.Cases
                 yield break;
             }
 
-            const string failed = "piece creation failed. Check the server log.";
+            const string failed = "grid creation failed. Check the server log.";
             if (calls != 1 || job.State != SpawnState.Failed || job.Failures.Count != 1 || !job.Failures[0].StartsWith(truck.Key + ": " + failed, StringComparison.Ordinal))
             {
                 yield return "a job whose piece's arrival threw is " + job.State + " with the failures '" + string.Join("; ", job.Failures) + "', its callback called " + calls
@@ -724,7 +724,7 @@ namespace Scrapyard.Tests.Cases
             if (left > 0)
                 yield return "the piece whose arrival threw left " + left + " grids in the world";
 
-            yield return Errors(from, "an arrival that throws", "the arrival of a piece of " + truck.Key, "System.NullReferenceException: ");
+            yield return Errors(from, "an arrival that throws", "the arrival of a grid of " + truck.Key, "System.NullReferenceException: ");
         }
 
         // A spawn job whose start of a piece throws, in the step that started the piece
@@ -881,7 +881,7 @@ namespace Scrapyard.Tests.Cases
                 yield break;
             }
 
-            const string failed = "piece creation failed. Check the server log.";
+            const string failed = "grid creation failed. Check the server log.";
             if (calls != 1 || job.State != SpawnState.Failed || job.Failures.Count != 1 || !job.Failures[0].StartsWith(truck.Key + ": " + failed, StringComparison.Ordinal))
             {
                 yield return "a job whose piece's update threw is " + job.State + " with the failures '" + string.Join("; ", job.Failures) + "', its callback called " + calls
@@ -900,7 +900,7 @@ namespace Scrapyard.Tests.Cases
             if (!_log.Exists(line => line.Contains(": not spawned: " + truck.Key + ": " + failed)))
                 yield return "the runner logged no 'not spawned' line for the piece whose update threw";
 
-            yield return Errors(from, "a piece's update that throws", "updating a piece of " + truck.Key, "System.NullReferenceException: ");
+            yield return Errors(from, "a piece's update that throws", "updating a grid of " + truck.Key, "System.NullReferenceException: ");
         }
 
         // The session ends with a live record. The tracker is unloaded first,

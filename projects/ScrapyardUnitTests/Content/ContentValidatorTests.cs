@@ -203,7 +203,7 @@ namespace Scrapyard.UnitTests.Content
             ContentRegistry registry = Load("<Structure Prefab=\"Shed\" /><Structure Prefab=\"Silo\" />" + pool + Farm("Silo", "<Slot Ref=\"P\">" + Scatter + "</Slot><Slot Ref=\"Shed\">" + Scatter + "</Slot>"));
 
             Assert.Equal(2, Errors.Count);
-            Assert.Equal(expected + ", so it can never give a piece. It is not used", Errors[0].Text);
+            Assert.Equal(expected + ", so it can never give a grid. It is not used", Errors[0].Text);
             Assert.Equal("the slot for 'P' is dropped: 'P' is not used (see its error)", Errors[1].Text);
             Assert.Empty(registry.Pools);
             Assert.Single(registry.Themes);
@@ -227,7 +227,7 @@ namespace Scrapyard.UnitTests.Content
             ContentRegistry registry = Load("<Pool Id=\"Sheds\" />" + Farm("Sheds"), "<Pool Id=\"A/Sheds\" Mode=\"Extend\"><Entry Prefab=\"Shed\" /></Pool>");
 
             Assert.Contains(Errors, m => m.Mod == "A" && m.Id == "Sheds"
-                && m.Text == "has no entries, so it can never give a piece. It is not used; what other mods add to it doesn't count, a pool has to work on its own");
+                && m.Text == "has no entries, so it can never give a grid. It is not used; what other mods add to it doesn't count, a pool has to work on its own");
             Assert.Contains(Warnings, m => m.Mod == "B" && m.Text == "this mod's extension is skipped: the pool of mod 'A' it adds to is not used (see its error)");
             Assert.False(registry.Pools.ContainsKey("A/Sheds"));
             Assert.Empty(registry.Themes);
@@ -264,9 +264,9 @@ namespace Scrapyard.UnitTests.Content
 
             Assert.Equal(3, Errors.Count);
             Assert.Equal("Structure", Errors[0].Kind);
-            Assert.Equal("Processing names 'NoRules': no processing rule set has the id 'NoRules'. Without it the piece would keep blocks or items it is meant to lose, so the structure is not used, and neither is a pool entry for it",
+            Assert.Equal("Processing names 'NoRules': no processing rule set has the id 'NoRules'. Without it the grid would keep blocks or items it is meant to lose, so the structure is not used, and neither is a pool entry for it",
                 Errors[0].Text);
-            Assert.StartsWith("none of its entries can be used, so it can never give a piece", Errors[1].Text);
+            Assert.StartsWith("none of its entries can be used, so it can never give a grid", Errors[1].Text);
             Assert.StartsWith("the anchor can't be placed: 'Anchors' is not used (see its error)", Errors[2].Text);
             Assert.Empty(registry.Structures);
             Assert.Empty(registry.Pools);

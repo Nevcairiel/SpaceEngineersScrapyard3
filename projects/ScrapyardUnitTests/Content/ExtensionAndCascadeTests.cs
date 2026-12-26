@@ -145,7 +145,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal("B", message.Mod);
             Assert.Equal("A/Anchors", message.Id);
             Assert.Equal("the entry 'Maybe' this extension adds is left out: the anchor of theme 'A/Farm' draws from this pool, and the entry leads to pool 'Maybe', "
-                + "which has a NothingWeight. An anchor must always give a piece, and any theme may use a pool for its anchor: what is added to another mod's pool must always give one", message.Text);
+                + "which has a NothingWeight. An anchor must always give a grid, and any theme may use a pool for its anchor: what is added to another mod's pool must always give one", message.Text);
             Assert.Equal(new[] { "A/Silo", "B/Barn" }, registry.Pools["A/Anchors"].Entries.Select(e => e.Ref));
             Assert.True(registry.Themes.ContainsKey("A/Farm"));
         }

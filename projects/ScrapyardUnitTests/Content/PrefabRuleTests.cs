@@ -10,7 +10,7 @@ namespace Scrapyard.UnitTests.Content
     /// <summary>What the validator checks once the prefabs are measured: pinned slots and loot.</summary>
     public class PrefabRuleTests : PipelineTestBase
     {
-        private const string Why = "A pinned piece touches no terrain, and the game doesn't keep such a grid static; a static piece beside its parent is pinned with OnGround=\"true\"";
+        private const string Why = "A pinned grid touches no terrain, and the game doesn't keep such a grid static; a static grid beside its parent is pinned with OnGround=\"true\"";
         private const string Theme = "<Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"Hall\" /></Theme>";
         private const string Structures = "<Structure Prefab=\"Shed\" /><Structure Prefab=\"Cart\" />";
 
@@ -228,7 +228,7 @@ namespace Scrapyard.UnitTests.Content
             Load(Hall("Cart", pin: Pin(x)) + Structures + Theme);
 
             Assert.Equal(warns
-                ? new[] { "W A Structure 'Hall': the pinned slot for 'Cart': its Offset puts the piece far outside this structure. Check its signs and its axes: y is up and -z is forward" }
+                ? new[] { "W A Structure 'Hall': the pinned slot for 'Cart': its Offset puts the grid far outside this structure. Check its signs and its axes: y is up and -z is forward" }
                 : new string[0], Said());
         }
 
@@ -256,10 +256,10 @@ namespace Scrapyard.UnitTests.Content
             Assert.Empty(Said());
 
             Load(content + "<Pool Id=\"Anchors\"><Entry Ref=\"Hall\" /><Entry Ref=\"Long\" /></Pool><Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"Anchors\" />" + Slot + Pin(40) + "</Slot></Theme>");
-            Assert.Equal(new[] { "W A Theme 'T': the pinned slot for 'Cart': its Offset puts the piece far outside every structure the anchor can be. Check its signs and its axes: y is up and -z is forward" }, Said());
+            Assert.Equal(new[] { "W A Theme 'T': the pinned slot for 'Cart': its Offset puts the grid far outside every structure the anchor can be. Check its signs and its axes: y is up and -z is forward" }, Said());
 
             Load(Structures + "<Structure Prefab=\"Hall\" /><Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"Hall\" />" + Slot + Pin(10) + "</Slot></Theme>");
-            Assert.Equal(new[] { "W A Theme 'T': the pinned slot for 'Cart': its Offset puts the piece far outside the anchor's structure. Check its signs and its axes: y is up and -z is forward" }, Said());
+            Assert.Equal(new[] { "W A Theme 'T': the pinned slot for 'Cart': its Offset puts the grid far outside the anchor's structure. Check its signs and its axes: y is up and -z is forward" }, Said());
         }
 
         [Fact]

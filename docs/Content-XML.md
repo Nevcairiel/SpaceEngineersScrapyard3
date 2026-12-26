@@ -7,13 +7,14 @@ Scrapyard needs no script from you.
 Some words come up again and again:
 
 - **A prefab** is the game's own file with one or more grids. You make it in the game.
-- **A structure** is a prefab with the rules for how it stands on the ground. A placed structure is called **a piece**.
+- **A structure** is a prefab with the rules for how it stands on the ground. What is placed from it is called **a
+  grid**, with everything on it. What hangs on it by rotors, hinges, pistons or wheels are its **subgrids**.
 - **A pool** is a list of structures from which one is drawn by chance.
-- **A slot** is a place where something else goes, inside or beside a structure. The piece that has the slot is the
+- **A slot** is a place where something else goes, inside or beside a structure. The grid that has the slot is the
   **parent** of what comes there.
-- **A theme** is a whole place, such as a farm. It has an **anchor**, the piece in the middle, and slots around it. A
+- **A theme** is a whole place, such as a farm. It has an **anchor**, the grid in the middle, and slots around it. A
   theme that was placed in the world is **a cluster**.
-- **Static** is a grid that is a station. A piece whose grids are all ships, such as a vehicle, is **dynamic**.
+- **Static** is a grid that is a station, as a building is. All others, such as vehicles, are **dynamic**.
 - **The director** is the part of Scrapyard that places clusters by itself while players travel.
 - **An admin** is a player whose rank in the game is Admin or Owner. If you play alone or host the world, you are one.
   What starts with `/sy` in this guide is a command that an admin types into the game's chat.
@@ -24,11 +25,11 @@ Some words come up again and again:
 - [Structures](#structures)
 - [Pools](#pools)
 - [Slots](#slots)
-- [Let a piece lie in several ways](#let-a-piece-lie-in-several-ways)
+- [Let a grid lie in several ways](#let-a-grid-lie-in-several-ways)
 - [Themes](#themes)
 - [Loot and datapads](#loot-and-datapads)
 - [Processing rules](#processing-rules)
-- [What happens when a piece appears](#what-happens-when-a-piece-appears)
+- [What happens when a grid appears](#what-happens-when-a-grid-appears)
 - [Connect an editor](#connect-an-editor)
 - [Try your content](#try-your-content)
 - [Measure an original build](#measure-an-original-build)
@@ -211,7 +212,7 @@ can't take values from another profile.
 
 - **A list replaces, it doesn't add.** `Processing` on a structure takes the place of all of `Defaults`. Name every set
   you still need, with a comma between them. `Loot=""` and `Processing=""` mean none. Don't leave any other value empty.
-- For `Loot` the theme comes before `Defaults`: see [which loot a piece gets](#which-loot-a-piece-gets).
+- For `Loot` the theme comes before `Defaults`: see [which loot a grid gets](#which-loot-a-grid-gets).
 - **Both ends of a range can come up.** `Count="3-4"` gives 3 or 4. The smaller number stands first.
 - Write numbers with a point and in full: `0.0000001` and not `1E-7`, `2.5` and not `2,5`.
 
@@ -223,7 +224,7 @@ can't take values from another profile.
 
 ### Which way it faces
 
-Every piece has a front and an up. They come from the prefab:
+Every structure has a front and an up. They come from the prefab:
 
 1. **From a cockpit or a Remote Control.** Scrapyard looks at the static grid with the most blocks first, or at the grid
    with the most blocks if none is static. Only if that grid has no such block does it look at all of them. It takes a
@@ -235,15 +236,15 @@ Every piece has a front and an up. They come from the prefab:
    grid's own front, then you need nothing more. In the prefab file that is the side that a block without a
    `<BlockOrientation>` faces.
 
-**To see where the front is,** use the [SY Authoring Tool](#use-the-sy-authoring-tool). Select the piece as the parent,
+**To see where the front is,** use the [SY Authoring Tool](#use-the-sy-authoring-tool). Select the grid as the parent,
 put a small dynamic grid beside it, and measure that. In the `Offset` a negative `z` means that it stands in front of
-the piece, a positive one behind it. A positive `x` is to the right, a negative one to the left.
+the grid, a positive one behind it. A positive `x` is to the right, a negative one to the left.
 
 If the front is wrong, correct it on the structure:
 
 - **`Yaw`** turns the front, in degrees, clockwise seen from above. `Yaw="180"` turns round a vehicle that faces
   backwards. A fence panel whose long side runs from its back to its front gets `Yaw="90"`. Its long side then runs from
-  left to right, and it looks across the fence. In a [line](#line-a-row-of-pieces) such panels stand with
+  left to right, and it looks across the fence. In a [line](#line-a-row-of-grids) such panels stand with
   `Direction="90"`, side by side.
 - **`Up` and `Forward`** state both directions anew. Use them where the prefab lies on its side or its controls
   disagree. Always write both, and not together with `Yaw`. They count along the axes of the grid's blocks, which you
@@ -271,17 +272,17 @@ the first in the file is used, and the message names it. Set `Up` and `Forward` 
 you can also mark the one you mean as the main cockpit or main Remote Control and save the prefab again. A `Yaw` doesn't
 settle it, as it turns from the first.
 
-**The axes** are the game's own. Seen from the piece, `x` is to the right, `y` is up, and `-z` is forward. So `z="-3"`
-is 3 m in front.
+**The axes** are the game's own. Seen from the grid, `x` is to the right, `y` is up, and `-z` is forward. So `z="-3"` is
+3 m in front.
 
 ### The pivot and the box
 
 **The box** goes around all blocks of the prefab, so that of a tower crane covers its jib as well. **The pivot** is the
-point by which the piece is placed: the middle of the bottom of the box. On a bridge with two pillars it is midway
+point by which the grid is placed: the middle of the bottom of the box. On a bridge with two pillars it is midway
 between them, at the level of their feet.
 
 - **`Footprint`** replaces the box, with two corners counted from the pivot. The pivot is then the middle of the bottom
-  of the new box. Use it for a long overhang: a tower crane stands better with a box around its tower only. Other pieces
+  of the new box. Use it for a long overhang: a tower crane stands better with a box around its tower only. Other grids
   may then stand below the overhang. Say the box of a crane is 40 m long, from `x="-20"` to `x="20"`, and its tower
   takes the 5 m at the left end:
 
@@ -299,25 +300,25 @@ between them, at the level of their feet.
 
 ### How high it stands
 
-**A piece with a static grid** stands upright and is always sunk at least 0.5 m under the lowest ground below its box,
-so that no edge hangs in the air. The admin can change the 0.5 m for the whole world (`Spawn.StaticBurial`).
+**A static grid** stands upright and is always sunk at least 0.5 m under the lowest ground below its box, so that no
+edge hangs in the air. The admin can change the 0.5 m for the whole world (`Spawn.StaticBurial`).
 
 - **`GroundOffset`** can sink it deeper. It counts from the highest ground below the box: `-1.5` puts the bottom 1.5 m
-  under that. Values from `0` to `-0.5` change nothing. On uneven ground an offset only shows once it sinks the piece
-  deeper than the 0.5 m under the lowest ground already do. A static piece can't be lifted.
+  under that. Values from `0` to `-0.5` change nothing. On uneven ground an offset only shows once it sinks the grid
+  deeper than the 0.5 m under the lowest ground already do. A static grid can't be lifted.
 - **On uneven ground the high side is buried deeper,** by as much as the ground varies. `MaxHeightVariation` limits
   that.
 - **So build a foundation:** solid blocks below the floor. To keep the floor clear on every side it has to be as high as
   `MaxHeightVariation` plus 0.5 m, or as `GroundOffset` if that is more. A building whose floor is its lowest layer has
   that floor in the ground.
-- The bottom is counted in whole blocks. If the lowest blocks are slopes or half blocks, the piece can stand up to one
-  block high. A deeper `GroundOffset` corrects that for a building. Under a dynamic piece put full blocks at the lowest
+- The bottom is counted in whole blocks. If the lowest blocks are slopes or half blocks, the grid can stand up to one
+  block high. A deeper `GroundOffset` corrects that for a building. Under a dynamic grid put full blocks at the lowest
   points, or accept it.
 - A build with an uneven bottom, such as a bridge with one longer pillar, stands by its lowest point. Its shorter parts
-  can end in the air. Build all of them down to the same level, or sink the piece with a `GroundOffset`.
+  can end in the air. Build all of them down to the same level, or sink the grid with a `GroundOffset`.
 
-**A dynamic piece** lies on the slope with its bottom on the highest ground below it. A positive `GroundOffset` lifts
-it. It can't be sunk.
+**A dynamic grid** lies on the slope with its bottom on the highest ground below it. A positive `GroundOffset` lifts it.
+It can't be sunk.
 
 An example of a `GroundOffset` that does nothing: a building on ground that falls evenly by 2 m over its 20 m is at
 least 2.5 m deep on the high side. A higher offset doesn't lift it. For less burial set a lower `MaxHeightVariation` or
@@ -325,10 +326,10 @@ least 2.5 m deep on the high side. A higher offset doesn't lift it. For less bur
 
 ### How even the ground must be
 
-- **`MaxSlope`** is the steepest ground the piece may stand on, in degrees. It is 25 if you leave it out. `90` switches
+- **`MaxSlope`** is the steepest ground the grid may stand on, in degrees. It is 25 if you leave it out. `90` switches
   the check off.
 - **`MaxHeightVariation`** is how far the ground below the box may go up and down, in metres. It is 3 if you leave it
-  out. For a dynamic piece it counts from the slope it lies on, so it says how rough the ground is and not how steep.
+  out. For a dynamic grid it counts from the slope it lies on, so it says how rough the ground is and not how steep.
 
 For a building set `MaxHeightVariation`, as on a slope the ground under it soon varies too much. For a vehicle set
 `MaxSlope`. The anchor decides whether a place is good at all, so its limits decide how often your theme finds one.
@@ -339,10 +340,10 @@ For a building set `MaxHeightVariation`, as on a slope the ground under it soon 
   0.5 m. A floor 2.5 m over the bottom gives 2 m. With more, ground can come up through the floor.
 - **If a building is too rare,** give its theme more `Weight`, or give the prefab a deeper foundation and then a higher
   limit.
-- **Keep `MaxSlope` below 30°.** On steeper ground most planets add rocks and bumps that Scrapyard can't see, so a piece
+- **Keep `MaxSlope` below 30°.** On steeper ground most planets add rocks and bumps that Scrapyard can't see, so a grid
   can end up a few decimetres in the ground or over it. On the Moon and Triton it can happen on moderate slopes too. For
-  a piece that must not do that, write `MaxSlope="10"`, or [keep it off these planets](#where-a-theme-may-appear).
-- A slope alone does a dynamic piece no harm. A truck stands safely on 15°.
+  a grid that must not do that, write `MaxSlope="10"`, or [keep it off these planets](#where-a-theme-may-appear).
+- A slope alone does a dynamic grid no harm. A truck stands safely on 15°.
 
 ### Static and dynamic grids
 
@@ -358,7 +359,7 @@ hinges, pistons or wheels stays dynamic. A vehicle has no static grid.
 - A small grid can't be static.
 - **Dynamic parts of a building must be above the ground.** The game pushes a dynamic grid out of the ground, which can
   break it. As a building is sunk by 0.5 m at least, a small grid of it has to start 0.5 m or more above the bottom of
-  the piece. Where uneven ground would reach it, the building isn't placed.
+  the building. Where uneven ground would reach it, the building isn't placed.
 - **`a small grid` or `a large dynamic grid of this static structure reaches … m below the ground on flat terrain`:**
   raise the part in the prefab. If a `GroundOffset` below `-0.5` sinks the structure, a smaller depth can help too. A
   small grid is checked again at every place. A large dynamic one isn't, so put it higher: 0.5 m plus
@@ -379,13 +380,13 @@ A pool gives one of its entries, by chance:
 
 - **`Weight`** says how often an entry comes, compared with the others. It is 1 if you leave it out. Here the barrel
   comes three times as often as the dumpster.
-- **`NothingWeight`** is the weight of nothing at all: how often the pool gives no piece.
+- **`NothingWeight`** is the weight of nothing at all: how often the pool gives no grid.
 - **`Entry Prefab`** defines a structure on the spot, with everything a `Structure` can have. You can name it elsewhere
   by its id, like any other. **Write a prefab this way only once in your mod.** In a second pool name it with
   `Entry Ref="Barrel"`, or both are lost. **`Entry Ref`** names a structure or a pool that is defined elsewhere, and
   can't have settings of a structure. Even `Loot=""` on it drops the entry.
 - **An entry that names a pool and has no `Weight`** weighs as much as all entries of that pool together, with its
-  `NothingWeight`. (In an anchor, where something must come, `NothingWeight` is left out of that sum.) Each piece then
+  `NothingWeight`. (In an anchor, where something must come, `NothingWeight` is left out of that sum.) Each of them then
   comes as often as if it stood in the outer pool: beside a shed of weight 1, a pool of three cars weighs 3. Write
   `Weight="1"` on each of several sets that should be equally common, whatever their size.
 - Entries whose [conditions](#where-a-theme-may-appear) don't hold on a planet are taken out there before the draw.
@@ -395,7 +396,7 @@ A pool gives one of its entries, by chance:
 
 A slot stands in a theme, where it counts from the anchor, or in a structure, where it goes with the structure wherever
 that is used. A hangar with a car inside is a structure with a slot, and every theme that uses the hangar gets the car.
-The piece that has the slot is the parent, for a slot of a theme the anchor.
+The grid that has the slot is the parent, for a slot of a theme the anchor.
 
 ```xml
 <Slot Ref="Cars" Count="1-2" Chance="0.7" Spacing="4" Required="true">
@@ -405,8 +406,8 @@ The piece that has the slot is the parent, for a slot of a theme the anchor.
 
 - **`Ref`** names a structure or a pool. Or write `Entry` elements into the slot, as in a pool.
 - **`Count`** is how many, 1 if left out. **`Chance`** from 0 to 1 is whether the slot is used at all.
-- **`Spacing`** is how far its pieces stay away from the other pieces of the cluster, in metres. See
-  [below](#keep-pieces-apart).
+- **`Spacing`** is how far its grids stay away from the other grids of the cluster, in metres. See
+  [below](#keep-grids-apart).
 - **`Conditions`** say on which planets it is used.
 - **One placement** says where: `Scatter`, `Pinned` or `Line`. It can come from a `SlotProfile`.
 
@@ -416,7 +417,7 @@ written first has the first choice of ground.
 **`Required="true"`** means that the parent can't stand here without this slot. The parent then tries another place, or
 is left out. For a slot of the theme or the anchor, the whole place is given up and the next one is tried.
 
-- One piece that stands is enough, whatever the `Count`. If the `Chance` said no or the pool gave nothing, that is no
+- One grid that stands is enough, whatever the `Count`. If the `Chance` said no or the pool gave nothing, that is no
   failure.
 - Write required slots before optional ones, which can take their room.
 - **Don't nest them deep.** Each required `Scatter` has 8 tries, and each level multiplies them: two levels make 64.
@@ -425,9 +426,9 @@ is left out. For a slot of the theme or the anchor, the whole place is given up 
 
 ### Scatter: somewhere around
 
-`<Scatter Distance="5-10" />` puts each piece at a random spot 5 to 10 m from the parent, on the ground there, facing
+`<Scatter Distance="5-10" />` puts each grid at a random spot 5 to 10 m from the parent, on the ground there, facing
 anywhere. The distance is the open ground between the two boxes, seen from above, so it means the same beside a small
-silo and a large hangar. Each piece has 8 tries and is left out if none of them fits.
+silo and a large hangar. Each grid has 8 tries and is left out if none of them fits.
 
 - `Yaw="90"` gives it a fixed heading: a quarter turn to the right from the way the parent faces. All such angles go
   from −360 to 360.
@@ -437,9 +438,9 @@ silo and a large hangar. Each piece has 8 tries and is left out if none of them 
 
 ### Pinned: at a fixed spot
 
-`<Pinned><Offset x="0" y="3" z="5" /></Pinned>` puts the pivot of the piece at this point, counted from the pivot of its
-parent. The piece follows the parent when that is tilted. Use it for what stands inside or on top of something, such as
-a car in a garage. [The authoring tool](#use-the-sy-authoring-tool) measures these numbers for you.
+`<Pinned><Offset x="0" y="3" z="5" /></Pinned>` puts the pivot of the grid at this point, counted from the pivot of its
+parent. The grid follows the parent when that is tilted. Use it for what stands inside or on top of something, such as a
+car in a garage. [The authoring tool](#use-the-sy-authoring-tool) measures these numbers for you.
 
 - **Turn it** with `Yaw`, or with `Forward` and `Up` for any direction. Without either it looks the way its parent does.
   For example, a quarter turn to the right is either of these:
@@ -453,17 +454,17 @@ a car in a garage. [The authoring tool](#use-the-sy-authoring-tool) measures the
     <Up x="0" y="1" z="0" />
   </Pinned>
   ```
-- **Only dynamic pieces.** A static building pinned like this would not stay static. Pin it to the ground instead.
-- It may overlap its parent, and whatever that is pinned to. It may not overlap any other piece. Two pieces that are
+- **Only dynamic grids.** A static building pinned like this would not stay static. Pin it to the ground instead.
+- It may overlap its parent, and whatever that is pinned to. It may not overlap any other grid. Two grids that are
   pinned to the same building can stand on different floors.
 - A `Count` above 1 is an error, as all would stand on the same spot.
 - The slope and the `GroundOffset` don't count for it.
-- **`its Offset puts the piece far outside this structure`:** most often a sign is wrong or two axes are swapped: `y` is
+- **`its Offset puts the grid far outside this structure`:** most often a sign is wrong or two axes are swapped: `y` is
   up and `-z` is forward. The slot is used as written, so if you mean it, leave it.
 
 ### Pinned to the ground: beside its parent
 
-With `OnGround="true"` the piece stands at a fixed spot beside its parent, on the ground there:
+With `OnGround="true"` the grid stands at a fixed spot beside its parent, on the ground there:
 
 ```xml
 <Pinned OnGround="true" Yaw="90">
@@ -474,17 +475,17 @@ With `OnGround="true"` the piece stands at a fixed spot beside its parent, on th
 This is 22 m to the left and 3 m ahead. The ground sets height and tilt, so `y` can be left out, and `Forward` and `Up`
 aren't allowed. `Yaw` turns it from the way its parent faces.
 
-- **Use it for every dynamic piece on the ground beside a building.** A plain pin takes its height from the building. On
-  uneven ground the piece then floats or is buried. It can also fall over, as it appears before the server has loaded
-  the ground under it.
-- The slope and the variation of the ground there have to suit the piece. There is one spot and no second try.
-- **Keep it clear of its parent's blocks yourself.** Scrapyard places the piece also inside the box of its parent, and
-  doesn't check whether a wall or a roof is there. Under a low roof the two get into each other and the piece breaks. A
+- **Use it for every dynamic grid on the ground beside a building.** A plain pin takes its height from the building. On
+  uneven ground the grid then floats or is buried. It can also fall over, as it appears before the server has loaded the
+  ground under it.
+- The slope and the variation of the ground there have to suit the grid. There is one spot and no second try.
+- **Keep it clear of its parent's blocks yourself.** Scrapyard places the grid also inside the box of its parent, and
+  doesn't check whether a wall or a roof is there. Under a low roof the two get into each other and the grid breaks. A
   building is also sunk into the ground, so there is less room below its roof than in the prefab.
 
-### Line: a row of pieces
+### Line: a row of grids
 
-A fence, a road or a train. The first piece starts the line, and each further one stands behind the last:
+A fence, a road or a train. The first grid starts the line, and each further one stands behind the last:
 
 ```xml
 <Slot Ref="FencePanels" Count="4-6"><Line Distance="25-60" Direction="90" FaceParent="true" /></Slot>
@@ -492,52 +493,51 @@ A fence, a road or a train. The first piece starts the line, and each further on
 <Slot Ref="FencePanels" Count="3-4"><Line Yaw="90" Direction="90"><Offset x="24" z="-12" /></Line></Slot>
 ```
 
-- **Where it starts:** `Distance` puts the first piece somewhere around the parent, `Offset` at a fixed spot on the
+- **Where it starts:** `Distance` puts the first grid somewhere around the parent, `Offset` at a fixed spot on the
   ground.
-- **`Direction`** is where it runs, in degrees clockwise from the front of the first piece: 0 is ahead, 90 to its right.
+- **`Direction`** is where it runs, in degrees clockwise from the front of the first grid: 0 is ahead, 90 to its right.
   To copy a fence that stands in the game, measure its first panel with the [authoring
   tool](#measure-an-original-build), with the placement Ground. That gives `Offset` and `Yaw`. Then stand at this panel
   and look the way it faces: if the next one is on your right, `Direction` is 90, on your left 270, ahead of you 0.
   `Gap` is the open space between the two, 0 if they touch.
-- **`Gap`** is the open ground between two pieces, 0 if left out, or a range such as `2-4`. As it counts from edge to
-  edge, pieces of different length still join.
-- **All pieces look the way the first one does.** `Yaw` and `FaceParent` turn the first. Without either it faces
+- **`Gap`** is the open ground between two grids, 0 if left out, or a range such as `2-4`. As it counts from edge to
+  edge, grids of different length still join.
+- **All grids look the way the first one does.** `Yaw` and `FaceParent` turn the first. Without either it faces
   anywhere, and the line runs in any direction, also with an `Offset`. `Yaw="0"` makes it face as its parent does.
-- **`NothingWeight`** in the pool leaves holes on purpose. Each hole is as wide as the piece before it. The first piece
-  is never nothing.
-- The line is straight and follows the ground up and down. Every piece stands on the ground of its own spot. On uneven
-  ground a dynamic piece can lean into the one before it and is then left out.
+- **`NothingWeight`** in the pool leaves holes on purpose. Each hole is as wide as the grid before it. The first grid is
+  never nothing.
+- The line is straight and follows the ground up and down. Every grid stands on the ground of its own spot. On uneven
+  ground a dynamic grid can lean into the one before it and is then left out.
 
-**When a line finds no room.** Each piece has one place and one try there. One that finds no room, mostly because the
+**When a line finds no room.** Each grid has one place and one try there. One that finds no room, mostly because the
 ground is too uneven, leaves a hole, and the line goes on behind it. No place is moved or added to make up for it. If
-pieces are missing often, raise their `MaxHeightVariation` as far as they can take it, build them a deeper foundation,
-or use shorter pieces.
+grids are missing often, raise their `MaxHeightVariation` as far as they can take it, build them a deeper foundation, or
+use shorter ones.
 
-- With an `Offset` that is so for the first piece too. A bridge can then have a hole beside it and its track further on.
-- With a `Distance` the first piece tries eight spots. Without it there is no line, as nothing else says where the
-  others belong.
-- `Required="true"` asks for one piece of the slot, whichever it is. Holes never count against it.
+- With an `Offset` that is so for the first grid too. A bridge can then have a hole beside it and its track further on.
+- With a `Distance` the first grid tries eight spots. Without it there is no line, as nothing else says where the others
+  belong.
+- `Required="true"` asks for one grid of the slot, whichever it is. Holes never count against it.
 
-### Keep pieces apart
+### Keep grids apart
 
-Two pieces may touch but never overlap. **`Spacing`** keeps more room. A piece has the `Spacing` of the slot it came
-from. Between two pieces the larger of their two values counts, also between a piece and its parent.
+Two grids may touch but never overlap. **`Spacing`** keeps more room. A grid has the `Spacing` of the slot it came from.
+Between two grids the larger of their two values counts, also between a grid and its parent.
 
-- **If one of these two values is larger than the largest `Distance`, the piece never finds room,** and nothing warns
-  you at the load. This can also be the `Spacing` of the parent, of the `Anchor` or in `Defaults`. Make the distance
-  larger.
-- **Pinned pieces, and the first piece of a line with an `Offset`,** stand where you put them. They only must not
-  overlap others.
-- Pieces that are placed after a pinned one keep their distance from it. If they may come close to it, write
+- **If one of these two values is larger than the largest `Distance`, the grid never finds room,** and nothing warns you
+  at the load. This can also be the `Spacing` of the parent, of the `Anchor` or in `Defaults`. Make the distance larger.
+- **Pinned grids, and the first grid of a line with an `Offset`,** stand where you put them. They only must not overlap
+  others.
+- Grids that are placed after a pinned one keep their distance from it. If they may come close to it, write
   `Spacing="0"` on the pinned slot, and they only keep their own `Spacing`.
-- The further pieces of a line with an `Offset` keep no `Spacing` from the parent. From all others they do.
-- The pieces of one line keep no `Spacing` from each other.
-- **A scattered slot on a piece that is itself pinned inside a building** finds no room either, unless its `Distance`
+- The further grids of a line with an `Offset` keep no `Spacing` from the parent. From all others they do.
+- The grids of one line keep no `Spacing` from each other.
+- **A scattered slot on a grid that is itself pinned inside a building** finds no room either, unless its `Distance`
   reaches outside the building. Pin it, or give the slot to the building.
 
 ### Let a slot face one of several ways
 
-`Yaw` on a `Scatter` or a `Pinned`, fixed or on the ground, takes several numbers with spaces between them. Each piece
+`Yaw` on a `Scatter` or a `Pinned`, fixed or on the ground, takes several numbers with spaces between them. Each grid
 takes one of them, all as likely. So a car in a hangar can stand nose in or nose out:
 
 ```xml
@@ -548,13 +548,13 @@ takes one of them, all as likely. So a car in a hangar can stand nose in or nose
 </Slot>
 ```
 
-- A number written twice counts twice: `Yaw="0 0 180"` turns about one of three pieces round.
-- What a piece carries in slots of its own turns with it.
-- A `Line` takes one number, since its pieces share the heading of the first.
-- Choose a yaw when the piece stands as built and only looks another way, and [a pose](#let-a-piece-lie-in-several-ways)
+- A number written twice counts twice: `Yaw="0 0 180"` turns about one of three grids round.
+- What a grid carries in slots of its own turns with it.
+- A `Line` takes one number, since its grids share the heading of the first.
+- Choose a yaw when the grid stands as built and only looks another way, and [a pose](#let-a-grid-lie-in-several-ways)
   when it lies another way. The two work together.
 
-## Let a piece lie in several ways
+## Let a grid lie in several ways
 
 A wrecked car can come up on its wheels at one time and on its side at another. List the ways as `Pose` elements in a
 `Structure`, an `Entry` with a `Prefab` or a `StructureProfile`. A profile serves a whole pool.
@@ -571,27 +571,27 @@ A wrecked car can come up on its wheels at one time and on its side at another. 
 </Pool>
 ```
 
-- The angles are in degrees and count from how the piece stands without a pose, with the `Yaw` or the `Up` and `Forward`
+- The angles are in degrees and count from how the grid stands without a pose, with the `Yaw` or the `Up` and `Forward`
   of the structure.
   - `Roll="90"` lays it on its right side, `Roll="180"` on its roof.
   - `Pitch="90"` stands it on its tail, nose up.
   - `Yaw="90"` turns it a quarter to the right, seen from above.
-  - They apply in this order, so `Yaw` always turns the piece on the map.
-- **The `Yaw` of a pose goes the other way than that of a structure.** A pose turns the piece. The structure's `Yaw`
-  says where its front is, and the piece is then turned so that this front looks ahead. So `Yaw="90"` on a pose gives
-  what `Yaw="-90"` on the structure gives.
-- `Weight` says how likely a pose is among the poses, not how often the piece itself comes. One with 0 is left out with
-  a warning.
-- The poses of a structure replace all of its profile's. A single `<Pose />` is the piece as built.
+  - They apply in this order, so `Yaw` always turns the grid on the map.
+- **The `Yaw` of a pose goes the other way than that of a structure.** A pose turns the grid. The structure's `Yaw` says
+  where its front is, and the grid is then turned so that this front looks ahead. So `Yaw="90"` on a pose gives what
+  `Yaw="-90"` on the structure gives.
+- `Weight` says how likely a pose is among the poses, not how often the grid itself comes. One with 0 is left out with a
+  warning.
+- The poses of a structure replace all of its profile's. A single `<Pose />` is the grid as built.
 - `/sy structure` names the pose that came, such as `Truck, pose 2`, counted in the order you wrote them.
 - Every pose is measured when the content loads, with a box of its own. A tipped car stands on its side, not half in the
   ground.
-- Poses that turn the piece can't go together with a `Footprint`, a `Pivot`, a pinned slot or a `Line` with an `Offset`
-  on the same structure. These name a point on the piece that fits one pose only, so the structure is rejected.
-  Scattered slots and a `Line` with a `Distance` are fine.
+- Poses that turn the grid can't go together with a `Footprint`, a `Pivot`, a pinned slot or a `Line` with an `Offset`
+  on the same structure. These name a point on the grid that fits one pose only, so the structure is rejected. Scattered
+  slots and a `Line` with a `Distance` are fine.
 
-`Poses="false"` on a `Slot`, a `SlotProfile` or an `Anchor` takes its pieces as built. Use it where only the piece as
-built has room, such as a tight garage. Slots that these pieces have themselves aren't affected.
+`Poses="false"` on a `Slot`, a `SlotProfile` or an `Anchor` takes its grids as built. Use it where only the grid as
+built has room, such as a tight garage. Slots that these grids have themselves aren't affected.
 
 A theme is less strict: it may pin a slot to an anchor that has poses. The pin then stays at the same point whichever
 way the anchor lies. For example, a lamp pinned to the roof of a bus hangs in the air when the bus lies on its side. Put
@@ -609,12 +609,12 @@ way the anchor lies. For example, a lamp pinned to the roof of a bus hangs in th
 
 - **`Weight`** is how often the theme comes, compared with all themes of all mods that fit the planet.
 - **`Owner`** is the tag of [the faction](#ship-a-faction-for-your-clusters). Mostly it stands in `Defaults`.
-- **`Loot`** is the loot for its pieces, and also mostly in `Defaults`.
+- **`Loot`** is the loot for its grids, and also mostly in `Defaults`.
 - **`Anchor`** is like a slot, but it has no placement and no `Yaw`: it stands at the chosen place, facing anywhere. It
   always comes, so its pool must have no `NothingWeight`, and neither may a pool below that. A `Chance` below 1 or a
   `Count` that starts at 0 is refused too, also when it comes from a profile.
 - **An anchor can be a line,** `<Anchor Ref="Tracks" Count="10-20"><Line /></Anchor>`, without a `Distance`, `Offset`,
-  `Yaw` or `FaceParent`. The first piece then is the middle of the cluster, and the other slots stand around that end of
+  `Yaw` or `FaceParent`. The first grid then is the middle of the cluster, and the other slots stand around that end of
   the line. Here `NothingWeight` is allowed and leaves holes.
 
 ### Where a theme may appear
@@ -724,23 +724,23 @@ type, written like the first:
 ```
 
 A set does something only where it is named. For your whole mod that is `Defaults` in the manifest,
-`<Defaults Owner="SCRAP" Loot="BasicLoot">`. A theme or a structure can [name another](#which-loot-a-piece-gets).
+`<Defaults Owner="SCRAP" Loot="BasicLoot">`. A theme or a structure can [name another](#which-loot-a-grid-gets).
 
-- **`Count` or `Fraction`** is how many of the matching blocks get filled in each piece. `Count="0-6"` fills any number
-  from none to six, `Fraction="0.5"` half of them. A fraction is rounded to the nearest whole number, and one above 0
-  fills at least one block.
+- **`Count` or `Fraction`** is how many of the matching blocks get filled in each grid, subgrids included. `Count="0-6"`
+  fills any number from none to six, `Fraction="0.5"` half of them. A fraction is rounded to the nearest whole number,
+  and one above 0 fills at least one block.
 - **`Block`** names a type of block. Without `Subtype` it means all of that type. [The authoring
   tool](#copy-a-block-selector) copies this line for you.
 - **Rules apply in the order written,** and each block is filled once. A later rule only chooses among what is left.
 
-### Which loot a piece gets
+### Which loot a grid gets
 
 The first of these that is written counts, and only that one:
 
 1. the `Loot` of the structure itself, or else of its profile;
 2. in a cluster of a theme, the `Loot` of the theme, or else of `Defaults` of the theme's mod;
 3. for a structure that an admin placed alone, the `Loot` in `Defaults` of the mod that defines this structure. That
-   also holds for the pieces that its slots bring, even from another mod.
+   also holds for the grids that its slots bring, even from another mod.
 
 `Loot=""` means none.
 
@@ -787,8 +787,8 @@ A datapad set has texts for the game's datapads. A rule puts them into the conta
 </DatapadSet>
 ```
 
-- In `<Datapads From="SettlerStories" Chance="0.2" Count="1" />`, `Chance` is whether a piece gets any and `Count` is
-  how many it gets. Each goes into another container that got loot. If too few got some, the rest are left out.
+- In `<Datapads From="SettlerStories" Chance="0.2" Count="1" />`, `Chance` is whether a grid gets any and `Count` is how
+  many it gets. Each goes into another container that got loot. If too few got some, the rest are left out.
 - Within one cluster no text comes twice. When all of a set are used, it gives no more there.
 - The indentation of the lines doesn't count. Blank lines between paragraphs stay.
 - **Write the text in one piece.** A comment in the middle makes the game drop all that stands before it. Scrapyard
@@ -837,10 +837,10 @@ A processing rule changes a prefab as it is placed, without a change to its file
 - Structures, profiles and `Defaults` name the set with `Processing`. It can name several, with commas between them. A
   structure with `Processing` of its own doesn't get the rules of its profile or of `Defaults`, so list those it still
   needs as well.
-- **A mistake in a set costs the whole set and every structure that uses it,** as the pieces would otherwise keep blocks
+- **A mistake in a set costs the whole set and every structure that uses it,** as the grids would otherwise keep blocks
   they should lose. This is so for an unknown element or attribute, a `RemoveBlocks` without `Name`, `Type` and
   `Subtype`, and a `ClearInventories` where those you write are all empty.
-- **A mistyped block type or name costs nothing but the rule,** and the piece appears with the block. A type or subtype
+- **A mistyped block type or name costs nothing but the rule,** and the grid appears with the block. A type or subtype
   that the game doesn't have gives a warning, so look at the warnings in `/sy errors` too. A wrong `Name` gives none.
 - A rule picks blocks by `Name`, `Type` and `Subtype`. All that you write must match exactly, with the same capitals.
 - **Type and subtype** stand in the prefab file, in the element of the block. `xsi:type="MyObjectBuilder_Warhead"` is
@@ -848,46 +848,46 @@ A processing rule changes a prefab as it is placed, without a change to its file
   an inventory the [authoring tool](#copy-a-block-selector) copies both.
 - **`Name` is the custom name that is saved in the prefab.** A block that was never renamed has none there. Use `Type`
   or `Subtype` for it.
-- `<ClearInventories />` without any of the three empties every container of the piece, also turrets, reactors and gas
+- `<ClearInventories />` without any of the three empties every container of the grid, also turrets, reactors and gas
   generators. What is loaded in a gun stays in it.
 
 **Parts that nothing holds.** If a removed block was all that held a part of the grid, the part comes loose as soon as
-the piece appears:
+the grid appears:
 
-- The largest part stays the piece. Every other part becomes a grid of its own and keeps its owner.
+- The largest part stays the grid that was placed. Every other part becomes a grid of its own and keeps its owner.
 - A part of a building stays static as long as it touches the ground or ends within about 10 cm above it. One that hangs
   in the air falls, and takes damage as it falls.
-- The box and the height are those of the whole piece, before anything comes loose.
-- To keep the piece whole, don't remove that block, or connect the part in the prefab with another one.
+- The box and the height are those of the whole grid, before anything comes loose.
+- To keep the grid whole, don't remove that block, or connect the part in the prefab with another one.
 
 ### Check what a prefab still does
 
-A piece appears with its devices as they were saved. Scrapyard stops and disarms nothing. With power, an armed warhead,
-a sensor, a timer or a turret works as soon as the piece stands, and a hostile owner makes turrets shoot at players. So
-a prefab can hold a trap. Before you save a prefab, switch off or disarm what should be dead, or remove such blocks with
-a rule.
+A grid appears with its devices as they were saved. Scrapyard stops and disarms nothing. With power, an armed warhead, a
+sensor, a timer or a turret works as soon as the grid stands, and a hostile owner makes turrets shoot at players. So a
+prefab can hold a trap. Before you save a prefab, switch off or disarm what should be dead, or remove such blocks with a
+rule.
 
 **Projectors:** the blocks of a cluster have no builder, so they count against nobody's block limits. A projector on a
 wreck therefore projects without the check of block limits, even after a player has taken it over. Where limits matter,
 remove them with `<RemoveBlocks Type="Projector" />`.
 
-## What happens when a piece appears
+## What happens when a grid appears
 
-**Trees** up to 2.5 m beside a piece are cleared. Under a building that happens only where the ground is loaded. A
-dynamic piece in the cluster usually loads it. A building without one near can keep a tree inside. If yours should stand
-clear, scatter a small dynamic piece such as a barrel close to it. Bushes, wild crops and boulders stay. An admin can
+**Trees** up to 2.5 m beside a grid are cleared. Under a building that happens only where the ground is loaded. A
+dynamic grid in the cluster usually loads it. A building without one near can keep a tree inside. If yours should stand
+clear, scatter a small dynamic grid such as a barrel close to it. Bushes, wild crops and boulders stay. An admin can
 turn this off (`Spawn.ClearTrees`). Trees of a modded planet are cleared only if their type is `Tree`. If the planet
 names them otherwise, nothing helps but to [keep your theme off it](#where-a-theme-may-appear).
 
-**A dynamic piece moves a little** after it appears:
+**A dynamic grid moves a little** after it appears:
 
 - A plain container moves by a few centimetres.
-- A piece on legs tips onto them, as a wheelbarrow does.
+- A grid on legs tips onto them, as a wheelbarrow does.
 - A vehicle on wheels sinks into its suspension, a very large one by more than a metre, and can lean a little. So leave
   room beside it and don't build anything close below it.
-- A piece pinned above a floor drops onto it. Pin it as low as it fits.
-- A small piece pinned on a dynamic one, such as a wheelbarrow on the roof of a truck, can fall over or fall off.
-  Nothing prevents that. Pin it where it can't roll.
+- A grid pinned above a floor drops onto it. Pin it as low as it fits.
+- A small grid pinned on a dynamic one, such as a wheelbarrow on the roof of a truck, can fall over or fall off. Nothing
+  prevents that. Pin it where it can't roll.
 
 ## Connect an editor
 
@@ -1003,10 +1003,10 @@ More about both commands is in the [guide for admins](Admin-Guide.md#place-a-clu
 | The answer has | What to do |
 | --- | --- |
 | `the theme '…' is not for this planet (…), or its anchor has nothing to give here` | The [conditions](#where-a-theme-may-appear) of the theme or of all its anchors don't hold on this planet. A command keeps to them too. Go to another planet, or change them |
-| `height variation … m over MaxHeightVariation … m` | The ground is too uneven there. Try a flatter place, or raise the limit if the piece can take it |
+| `height variation … m over MaxHeightVariation … m` | The ground is too uneven there. Try a flatter place, or raise the limit if the grid can take it |
 | `slope …° over MaxSlope …°` | Too steep. Try a flatter place, or raise `MaxSlope` |
-| `the ground under it would take … terrain samples, more than the 100000 …` | The piece is far too large. Mostly a number in its `Footprint` is mistyped |
-| `the spacing of … m to its parent is over its largest Distance of … m` | The piece can never stand there. Lower the `Spacing` or raise the upper end of `Distance` |
+| `the ground under it would take … terrain samples, more than the 100000 …` | The grid is far too large. Mostly a number in its `Footprint` is mistyped |
+| `the spacing of … m to its parent is over its largest Distance of … m` | The grid can never stand there. Lower the `Spacing` or raise the upper end of `Distance` |
 
 Such an answer can also come from a `Required` slot of the anchor that found no room. The numbers in it name the limit
 that failed at the last try.
@@ -1031,14 +1031,14 @@ and does not notice that the `.sbc` was changed. After you edit a prefab file, d
 the world again.
 
 **`is not as it was measured at load`:** a prefab has other grids or another number of blocks than when the world was
-loaded, and the piece is left out. The file was changed while the world was running, or another mod changed the prefab.
-Load the world again. If it comes back, use a copy of the prefab under another name.
+loaded, and the structure is left out. The file was changed while the world was running, or another mod changed the
+prefab. Load the world again. If it comes back, use a copy of the prefab under another name.
 
 ### What loads without a warning and still doesn't work
 
 - a `MaxSlope` of [30° or more](#how-even-the-ground-must-be),
-- a scattered slot whose [`Spacing` is larger than its largest `Distance`](#keep-pieces-apart),
-- a scattered slot on a piece that is itself pinned inside a building, unless its `Distance` reaches outside,
+- a scattered slot whose [`Spacing` is larger than its largest `Distance`](#keep-grids-apart),
+- a scattered slot on a grid that is itself pinned inside a building, unless its `Distance` reaches outside,
 - a `Required` slot written after optional ones, which can take its room,
 - a mistyped name of a planet in [`Conditions`](#where-a-theme-may-appear),
 - a [loot rule](#what-ends-up-in-a-container) for a block that has no inventory,
@@ -1051,7 +1051,7 @@ The builds can be made by hand or pasted in Creative, before either prefab exist
 
 Select the grid that should own the slot as the **Parent**. For example, a crate resting on a truck inside a hangar can
 be pinned to either the truck or the hangar. Select the truck to save the crate's position relative to the truck bed.
-Select the hangar for a position relative to the building. A pin sets where the piece appears. It doesn't attach the
+Select the hangar for a position relative to the building. A pin sets where the grid appears. It doesn't attach the
 grids.
 
 ### Use the SY Authoring Tool
@@ -1098,8 +1098,8 @@ there is nothing that you could place. Press Esc or choose slot 0 on the toolbar
 - **The first thing in view counts,** up to 150 m from the camera. Blocks without collision let the click through. If
   something is in the way, move or look from another side.
 - **Two surfaces meet under the crosshair** means that two builds are equally close there. Aim farther from the edge.
-- **Everything joined by a rotor, piston, hinge or wheel is one piece,** whichever part of it you click. A connector or
-  a locked landing gear doesn't join, so a ship locked to a deck is a piece of its own.
+- **Everything joined by a rotor, piston, hinge or wheel counts as one grid,** whichever part of it you click. A
+  connector or a locked landing gear doesn't join, so a ship locked to a deck is a grid of its own.
 - **Pick a child outside the parent's group:** parent and child are joined by a rotor, piston, hinge or wheel. Separate
   them, or make both one prefab.
 - It works on foot, from a cockpit, through a camera block, in third person and as a spectator.
@@ -1108,11 +1108,11 @@ there is nothing that you could place. Press Esc or choose slot 0 on the toolbar
 ### Use the values of a definition
 
 A build in the world is measured as it stands. If a structure is defined for it already, that can have another pivot,
-facing or box, and processing may remove some of its blocks. A pin measured without them then puts the piece beside its
+facing or box, and processing may remove some of its blocks. A pin measured without them then puts the grid beside its
 place or turned.
 
-- **A piece that Scrapyard has placed** is measured with its definition. You need nothing more. The tool calls such a
-  piece *tracked*: Scrapyard still knows which structure it is, until a player takes it over or it breaks apart.
+- **A grid that Scrapyard has placed** is measured with its definition. You need nothing more. The tool calls such a
+  grid *tracked*: Scrapyard still knows which structure it is, until a player takes it over or it breaks apart.
 - **For another build** the tool looks at the name of its grid, the one that the terminal shows under Info. If that is
   exactly the id of a structure or the name of its prefab, and the structure has another pivot or facing, a line ends
   with **[Shift + LMB] Use** and a name. LMB is the left mouse button and RMB the right one. Check that it is the right
@@ -1130,10 +1130,10 @@ place or turned.
   `/sy measure ground as "MyMod/My Fence"`. Put names with spaces in double quotes, and also a name that is a word of
   the command, such as `parent`.
 - **After you changed a cockpit or Remote Control, save the prefab first** and measure with the definition then.
-- **Static pieces require ground placement.** The definition makes the piece static, though your copy is a ship. Use
+- **Static grids require ground placement.** The definition makes the grid static, though your copy is a ship. Use
   `/sy measure ground as "…"`.
 
-A copy of a piece that Scrapyard placed can lack the cockpit or Remote Control that gave it its facing, since processing
+A copy of a grid that Scrapyard placed can lack the cockpit or Remote Control that gave it its facing, since processing
 took it out. With a definition it then takes the facing of the saved prefab, if the grid still matches that.
 
 A block that processing removes can still hold up the build you measure. **Check a tracked copy** means: place the
@@ -1182,11 +1182,11 @@ Auto can overlook a very thin support. So look at the placement it shows before 
 
 ### When there is no ground pin
 
-A ground pin needs one planet under both pieces. Choose Fixed if the child is dynamic and
+A ground pin needs one planet under both grids. Choose Fixed if the child is dynamic and
 
 - you are in space or in artificial gravity only,
 - the gravity of two planets overlaps there,
-- the piece faces almost straight up or down, as it has no heading then. Or give its structure another facing.
+- the grid faces almost straight up or down, as it has no heading then. Or give its structure another facing.
 
 A child with a static grid always needs Ground, even if you click a rotor or a wheel on it. So it can't be measured in
 space. Measure it on a planet.
@@ -1211,7 +1211,7 @@ A prefab can hold a building and vehicles that aren't joined to it, such as a br
 | Message | What to do |
 | --- | --- |
 | **Build too large** | At most 64 grids and 8,192 blocks. The boxes around the grids may have room for one million blocks together, for example 100 × 100 × 100. If grids are only joined by connectors or landing gear, take them apart and pick one. A single build of this size can't be measured. Count its offset by hand from the [pivot](#the-pivot-and-the-box), 2.5 m for each large block, or make several prefabs of it |
-| **Partly tracked build** | A part of a spawned piece is missing or something was added to it. Spawn it again and measure that one |
+| **Partly tracked build** | A part of a spawned grid is missing or something was added to it. Spawn it again and measure that one |
 | **Detached grid** | Aim at the original section, not at a part that came off |
 | **Restore the base to a station first** | The static grid of the prefab was converted to a ship. Convert it back, or spawn it again |
 | **Can't measure this grid** | Type the command that the tool names. The chat has the reason |
@@ -1219,18 +1219,18 @@ A prefab can hold a building and vehicles that aren't joined to it, such as a br
 In the chat the reason can be that grids of two spawns are joined, so take them apart, or that the cluster is still
 spawning, so wait until it has finished.
 
-### Measure a piece that can lie in several poses
+### Measure a grid that can lie in several poses
 
-Nothing records which pose a spawned piece stands in, so Measure and Ground read it as the piece as built. For a
-structure with a turned [pose](#let-a-piece-lie-in-several-ways) they warn with **Several poses. Use one as built.** and
-the chat names the structure. They still copy the pin or the offset.
+Nothing records which pose a spawned grid stands in, so Measure and Ground take it as built. For a structure with a
+turned [pose](#let-a-grid-lie-in-several-ways) they warn with **Several poses. Use one as built.** and the chat names
+the structure. They still copy the pin or the offset.
 
-- **Measure a piece that stands as built.** The pin then fits every pose, as each stands on its own bottom centre, where
+- **Measure a grid that stands as built.** The pin then fits every pose, as each stands on its own bottom centre, where
   there is room for it. Use `Poses="false"` on a slot without that room.
 - A **Fixed** pin measured on a tipped child has the tilt in it. It is right only for a slot with `Poses="false"`.
 - A **Ground** pin measured on a tipped child drops the tilt, and it is off to the side by about half the height of the
-  piece.
-- A tipped parent gives a wrong pin, and the **Ground** tool gives a wrong offset for a tipped piece.
+  grid.
+- A tipped parent gives a wrong pin, and the **Ground** tool gives a wrong offset for a tipped grid.
 - A pasted build gives no warning, as Scrapyard doesn't know which structure it is.
 
 ### Precision of copied pins
@@ -1245,10 +1245,10 @@ A copied pin looks like this:
 </Pinned>
 ```
 
-**Paste the numbers as they are,** with all their digits, so that the piece keeps its place.
+**Paste the numbers as they are,** with all their digits, so that the grid keeps its place.
 
-If the parent is itself pinned at a tilt, check the whole assembly after spawning. A small change can turn a piece on
-the ground farther down the chain, especially when the piece points nearly straight up or down.
+If the parent is itself pinned at a tilt, check the whole assembly after spawning. A small change can turn a grid on the
+ground farther down the chain, especially when the grid points nearly straight up or down.
 
 ### After you made the prefabs
 
@@ -1285,7 +1285,7 @@ the two you do first.
 
 ## Preview a GroundOffset
 
-Equip the tool and press **Reload** until you reach **Ground**. Aim at the piece and left-click once. You can look away
+Equip the tool and press **Reload** until you reach **Ground**. Aim at the grid and left-click once. You can look away
 while adjusting [its `GroundOffset`](#how-high-it-stands).
 
 - Turn the mouse wheel to change **Draft** by 0.25 m per notch. Hold Shift for 0.01 m. Shift + left-click raises it by
@@ -1302,14 +1302,13 @@ can refuse a slope that Ground accepts. Place the structure with `/sy structure`
 limits.
 
 **What you see.** The grey box goes around the blocks as they stand when the trial starts. The amber rectangle is where
-the bottom would be, before the piece settles. Faint dashes run through terrain and walls, solid lines are visible. Cyan
+the bottom would be, before the grid settles. Faint dashes run through terrain and walls, solid lines are visible. Cyan
 lines connect matching corners.
 
 - **Draft** is the offset you try, **Effective** the one in use now.
 - **Bottom shift** is how far the bottom moves at the centre, positive upwards. A full panel leaves it out. **Effective
   bottom shift** appears when the box of the definition differs from the grey one.
-- On a static grid the amber rectangle can stand still through several steps down, as the piece is sunk that deep
-  anyway.
+- On a static grid the amber rectangle can stand still through several steps down, as the grid is sunk that deep anyway.
 - Dots show where the terrain was sampled. **Low** and **High** are heights relative to the terrain at the pivot. A deck
   can lie well above the rectangle.
 - For a vehicle, **Grid** and **Terrain** ticks point to what its wheels touch. **Gap at probes** is shown when its
@@ -1355,8 +1354,8 @@ clipboard**, paste into the `<Rule>`. A small cargo container of a large grid gi
 
 Switch to **Preview**. Aim at any block on the build, including armour.
 
-- **A piece that Scrapyard has placed:** left-click. It is checked with its own rules, and parts that split off belong
-  to it. The panel says how many grids were left out since a player has claimed them. The mouse wheel can't choose other
+- **A grid that Scrapyard has placed:** left-click. It is checked with its own rules, and parts that split off belong to
+  it. The panel says how many grids were left out since a player has claimed them. The mouse wheel can't choose other
   rules here, and in chat another set is refused.
 - **Any other build:** scroll to choose the **Loot rules**. Wait for the name to appear, then left-click. Scrolling
   alone never scans. The result is what would happen: it covers only the group you aim at, as if no player owned it, and
@@ -1367,7 +1366,7 @@ While a scan shows, click again to use its rules once more on the same build. To
 **one notch** in either direction, then click. The first notch only brings back the set you had, and further ones change
 it. Going once through Inspect cancels the choice and brings the last scan back.
 
-In chat, use `/sy loot preview` or `/sy loot overlaps` for a piece that Scrapyard has placed. For another build name the
+In chat, use `/sy loot preview` or `/sy loot overlaps` for a grid that Scrapyard has placed. For another build name the
 set each time, for example `/sy loot preview MyMod/BasicLoot`. The short name is enough if only one mod has it.
 
 - **Selection unavailable.** means that a part of Scrapyard failed to start in this world. Load the world again. If it

@@ -16,7 +16,7 @@ namespace Scrapyard.UnitTests.Authoring
         private const string Short = "Several poses. Use one as built.";
 
         private static string Long(string id) => id +
-            " can lie in several poses, and which one this is isn't recorded. The measure is for the piece as built: check that this one is.";
+            " can lie in several poses, and which one this is isn't recorded. The measure is for the grid as built: check that this one is.";
 
         // The shed (10) or a vehicle as the parent, and another as the child.
         private void Measure(long from, long to, string mode = "")

@@ -284,7 +284,7 @@ namespace Scrapyard.Engine.Content
                     return ok;
 
                 Error(at, "its poses turn it, so it can't have " + fitsOnePose
-                    + ", which fits one pose only. Take that out, or write a single <Pose /> to have the piece as built");
+                    + ", which fits one pose only. Take that out, or write a single <Pose /> to have the grid as built");
                 return false;
             }
 

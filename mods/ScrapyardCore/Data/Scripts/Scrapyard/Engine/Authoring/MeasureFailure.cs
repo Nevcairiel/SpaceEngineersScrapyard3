@@ -92,7 +92,7 @@ namespace Scrapyard.Engine.Authoring
         // Placement
         internal static readonly MeasureError InvalidMode = Other("Choose one placement mode.");
         internal static readonly MeasureError StaticChild = new MeasureError(MeasureFailure.StaticChild,
-            "Static pieces require ground placement.");
+            "Static grids require ground placement.");
 
         internal static MeasureError SupportPoint(string detail) => new MeasureError(MeasureFailure.Support, detail);
 
@@ -171,7 +171,7 @@ namespace Scrapyard.Engine.Authoring
         internal static MeasureError UnknownTrackedGrid(long id) =>
             Other("Detached or unidentified tracked grid " + id + ".");
         internal static MeasureError DifferentPiece(long id) =>
-            Other("Grid " + id + " belongs to a different tracked piece.");
+            Other("Grid " + id + " belongs to a different tracked structure.");
         internal static MeasureError MissingDefinition(string owner) =>
             Other("Missing tracked definition or measure for " + LivePiece.Label(owner) + ".");
         internal static MeasureError EmbeddedOverride(string owner) =>
@@ -269,7 +269,7 @@ namespace Scrapyard.Engine.Authoring
         internal const string RequiresGround = "This child requires ground placement because it includes or requires a static grid.";
 
         // Pin export
-        internal const string BadOffset = "The offset cannot be stored to within 1 mm. Move the pieces closer together.";
+        internal const string BadOffset = "The offset cannot be stored to within 1 mm. Move the grids closer together.";
         internal const string BadRotation = "The fixed rotation cannot be stored.";
         internal const string RotationPrecision = "The fixed rotation loses precision in XML.";
         internal const string VerticalRounding = "Rounding this nearly vertical rotation would turn dependent ground placements.";
@@ -277,10 +277,10 @@ namespace Scrapyard.Engine.Authoring
         internal const string YawPrecision = "The ground heading loses precision in XML.";
 
         // Pose recovery
-        internal static string MissingPose(string name) => name + " has no piece measure.";
+        internal static string MissingPose(string name) => name + " has no measure.";
         internal static string MissingReference(string name) => name + " has no matching reference grid.";
         internal static string EmptyReference(string name) => name + " reference grid is missing or empty.";
-        internal static string BadLocal(string name) => name + " reference has an invalid transform into its piece.";
+        internal static string BadLocal(string name) => name + " reference has an invalid transform into its own frame.";
         internal static string BadWorld(string name) => name + " reference has an invalid world transform.";
         internal static string InvalidPivot(string name) => name + " pivot is outside the supported range.";
     }

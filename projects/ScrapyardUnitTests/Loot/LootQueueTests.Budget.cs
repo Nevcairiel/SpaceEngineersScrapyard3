@@ -107,7 +107,7 @@ namespace Scrapyard.UnitTests.Loot
             Assert.Empty(Tick());
             Assert.Empty(_lines);
             Assert.Empty(Tick());
-            Assert.Equal(new[] { "Scrapyard: error: loot: cluster 1, piece 2: finding its loot rule set: the content has no loot rule set 'Mod/Missing'" }, _lines);
+            Assert.Equal(new[] { "Scrapyard: error: loot: cluster 1, structure 2: finding its loot rule set: the content has no loot rule set 'Mod/Missing'" }, _lines);
             Assert.Empty(Tick());
             Assert.Equal(new[] { "Blocks 50" }, Tick());
             Assert.Equal(1, _queue.Pending);

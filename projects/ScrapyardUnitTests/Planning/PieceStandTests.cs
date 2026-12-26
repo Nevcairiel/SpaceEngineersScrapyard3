@@ -788,7 +788,7 @@ namespace Scrapyard.UnitTests.Planning
 
             Standing standing = Stand(structure);
 
-            Assert.Equal("the ground under it would take 210021 terrain samples, more than the 100000 one piece may take", standing.Failure);
+            Assert.Equal("the ground under it would take 210021 terrain samples, more than the 100000 one grid may take", standing.Failure);
             Assert.Equal(0, _terrain.Calls - _callsBefore);
         }
 
@@ -801,7 +801,7 @@ namespace Scrapyard.UnitTests.Planning
 
             Standing standing = Stand(structure);
 
-            Assert.Equal("the ground under one of its small grids would take more terrain samples than one piece may take", standing.Failure);
+            Assert.Equal("the ground under one of its small grids would take more terrain samples than allowed", standing.Failure);
         }
     }
 }

@@ -87,7 +87,7 @@ namespace Scrapyard.Engine.Authoring
                 if (_piece < 0 || _record.Id <= 0) return LootSnapshot.Changed;
                 string error = Effective(out key);
                 if (error != null) return error;
-                if (named != null && named != key) return "The requested set differs from the tracked piece's loot rules.";
+                if (named != null && named != key) return "The requested set differs from the tracked grid's loot rules.";
                 error = TrackedMembers(read);
                 if (error != null) return error;
             }
@@ -117,7 +117,7 @@ namespace Scrapyard.Engine.Authoring
             if (_theme != null && !_content.Themes.TryGetValue(_theme, out theme))
                 return "The tracked theme definition is missing.";
             key = ValueResolver.LootFor(structure, anchor, theme);
-            return key == null ? "This piece has no effective loot rule set." : null;
+            return key == null ? "This grid has no effective loot rule set." : null;
         }
 
         private void Add(Member member)
@@ -147,7 +147,7 @@ namespace Scrapyard.Engine.Authoring
                 if (error != null) return error;
                 foreach (long id in group)
                     if (!_members.ContainsKey(id) || !seen.Add(id))
-                        return "A mechanical group crosses the tracked piece boundary.";
+                        return "A mechanical group crosses the boundary of the tracked structure.";
                 if (!seen.Contains(grid.Id)) return LootSnapshot.Changed;
             }
             return null;

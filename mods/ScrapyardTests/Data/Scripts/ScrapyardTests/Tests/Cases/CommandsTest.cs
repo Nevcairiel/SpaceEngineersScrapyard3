@@ -1047,7 +1047,7 @@ namespace Scrapyard.Tests.Cases
             }
 
             // The case has no place: every live cluster, without distance and bearing.
-            string[] expected = { "1 live, 0 ended", "#" + first.Id + ": " + Truck + " (ScrapyardExample), seed 5, 2 grids, " + counting + " counting" };
+            string[] expected = { "1 live, 0 ended", "#" + first.Id + ": " + Truck + " (ScrapyardExample), seed 5, 2 grids with subgrids, " + counting + " counting" };
             _replies.Clear();
             server.Run("/sy clusters", 0, _replies.Add);
             MyLog.Default.WriteLineAndConsole(LogPrefix + "/sy clusters answered " + Replies());
@@ -1464,7 +1464,7 @@ namespace Scrapyard.Tests.Cases
         // The summary of a spawn that added every piece of its plan.
         private static string Spawned(int pieces, ClusterRecord made)
         {
-            return "Cluster #" + made.Id.ToString(Invariant) + " spawned (" + pieces + (pieces == 1 ? " piece)" : " pieces)");
+            return "Cluster #" + made.Id.ToString(Invariant) + " spawned (" + pieces + (pieces == 1 ? " grid)" : " grids)");
         }
 
         private string Replies()

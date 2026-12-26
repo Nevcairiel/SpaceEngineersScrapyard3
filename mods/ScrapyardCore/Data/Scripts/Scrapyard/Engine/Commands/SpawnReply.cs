@@ -66,7 +66,7 @@ namespace Scrapyard.Engine.Commands
 
         private static string Pieces(int count)
         {
-            return count + (count == 1 ? " piece" : " pieces");
+            return count + (count == 1 ? " grid" : " grids");
         }
     }
 }

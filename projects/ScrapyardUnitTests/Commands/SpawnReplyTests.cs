@@ -98,7 +98,7 @@ namespace Scrapyard.UnitTests.Commands
             Pieces("Hangar", "Shed", "Fence");
             _plan.Dropped.Add(new DroppedPiece());
 
-            Assert.Equal(new[] { "Cluster #12 spawned (3 pieces)", "1 left out" }, SpawnReply.Lines(_plan, Run(), null));
+            Assert.Equal(new[] { "Cluster #12 spawned (3 grids)", "1 left out" }, SpawnReply.Lines(_plan, Run(), null));
         }
 
         [Fact]
@@ -108,7 +108,7 @@ namespace Scrapyard.UnitTests.Commands
             _factory.Fails("Shed", "it hit the ground");
             _factory.Fails("Silo", "no room");
 
-            Assert.Equal(new[] { "Cluster #12 spawned (2 of 4 pieces)", "A/Shed: it hit the ground" }, SpawnReply.Lines(_plan, Run(), null));
+            Assert.Equal(new[] { "Cluster #12 spawned (2 of 4 grids)", "A/Shed: it hit the ground" }, SpawnReply.Lines(_plan, Run(), null));
         }
 
         [Fact]
@@ -116,7 +116,7 @@ namespace Scrapyard.UnitTests.Commands
         {
             Pieces("Hangar");
 
-            Assert.Equal(new[] { "Cluster #12 spawned (1 piece)" }, SpawnReply.Lines(_plan, Run(), null));
+            Assert.Equal(new[] { "Cluster #12 spawned (1 grid)" }, SpawnReply.Lines(_plan, Run(), null));
         }
 
         [Fact]
@@ -125,7 +125,7 @@ namespace Scrapyard.UnitTests.Commands
             Pieces("Hangar", "Shed");
             _factory.Fails("Shed", "it hit the ground");
 
-            Assert.Equal(new[] { "Cluster #12 spawned (1 of 2 pieces)", "A/Shed: it hit the ground" }, SpawnReply.Lines(_plan, Run(), null));
+            Assert.Equal(new[] { "Cluster #12 spawned (1 of 2 grids)", "A/Shed: it hit the ground" }, SpawnReply.Lines(_plan, Run(), null));
         }
 
         [Fact]
@@ -134,13 +134,13 @@ namespace Scrapyard.UnitTests.Commands
             Pieces("Hangar", "Shed");
             _factory.Fails("Hangar", "it fell over");
 
-            Assert.Equal(new[] { "Spawned 0 of 2 pieces", "A/Hangar: it fell over" }, SpawnReply.Lines(_plan, Run(), null));
+            Assert.Equal(new[] { "Spawned 0 of 2 grids", "A/Hangar: it fell over" }, SpawnReply.Lines(_plan, Run(), null));
         }
 
         [Fact]
         public void APlanWithoutPiecesNamesNoCluster()
         {
-            Assert.Equal(new[] { "Spawned 0 pieces" }, SpawnReply.Lines(_plan, Run(), null));
+            Assert.Equal(new[] { "Spawned 0 grids" }, SpawnReply.Lines(_plan, Run(), null));
         }
 
         [Fact]
@@ -157,7 +157,7 @@ namespace Scrapyard.UnitTests.Commands
             job.Cancel();
 
             Assert.Empty(job.Failures);
-            Assert.Equal(new[] { "Cluster #12 spawned (1 of 3 pieces)" }, SpawnReply.Lines(_plan, job, null));
+            Assert.Equal(new[] { "Cluster #12 spawned (1 of 3 grids)" }, SpawnReply.Lines(_plan, job, null));
         }
 
         [Fact]
@@ -165,7 +165,7 @@ namespace Scrapyard.UnitTests.Commands
         {
             Pieces("Hangar");
 
-            Assert.Equal("Cluster #9223372036854775807 spawned (1 piece)", SpawnReply.Lines(_plan, Run(long.MaxValue), null)[0]);
+            Assert.Equal("Cluster #9223372036854775807 spawned (1 grid)", SpawnReply.Lines(_plan, Run(long.MaxValue), null)[0]);
         }
 
         [Fact]

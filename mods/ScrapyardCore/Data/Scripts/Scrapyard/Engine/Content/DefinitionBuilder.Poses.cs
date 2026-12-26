@@ -28,7 +28,7 @@ namespace Scrapyard.Engine.Content
                 pose.Weight = Fields.Weight.Read(xml[i].Weight, at, log, ref read, which);
                 ok &= read;
                 if (read && !(pose.Weight > 0))
-                    log.Warning(at, which + "its Weight is 0, so the piece never lies that way");
+                    log.Warning(at, which + "its Weight is 0, so the grid never lies that way");
                 else if (read)
                     poses.Add(pose);
             }

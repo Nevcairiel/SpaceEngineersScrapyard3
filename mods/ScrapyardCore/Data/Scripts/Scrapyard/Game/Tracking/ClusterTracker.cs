@@ -168,7 +168,7 @@ namespace Scrapyard.Game.Tracking
             }
             catch (Exception e)
             {
-                Write(LogPrefix + "error: tracking the grids of a piece that arrived failed: " + e);
+                Write(LogPrefix + "error: tracking the grids of a structure that arrived failed: " + e);
             }
         }
 

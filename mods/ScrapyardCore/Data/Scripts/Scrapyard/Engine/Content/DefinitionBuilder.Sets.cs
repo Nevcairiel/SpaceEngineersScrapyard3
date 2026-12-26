@@ -292,7 +292,7 @@ namespace Scrapyard.Engine.Content
 
             if (!ok)
             {
-                log.Error(at, "this set has an error (see above). With a rule missing, pieces would keep blocks or items they are meant to lose, so the set is not used");
+                log.Error(at, "this set has an error (see above). With a rule missing, grids would keep blocks or items they are meant to lose, so the set is not used");
                 content.Reject(Kinds.ProcessingRules, xml.Id);
                 return;
             }

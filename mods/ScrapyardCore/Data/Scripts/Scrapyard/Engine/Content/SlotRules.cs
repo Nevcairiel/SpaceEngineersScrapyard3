@@ -25,7 +25,7 @@ namespace Scrapyard.Engine.Content
                 if (slot.Count.Min < AnchorCount)
                     return "an anchor is always placed, so its Count can't start at 0";
                 if (line == null && slot.Count.Max > 1)
-                    return "an anchor is one piece; a Count above 1 needs a <Line>";
+                    return "an anchor is one grid; a Count above 1 needs a <Line>";
                 if (line != null && (line.Distance != null || line.Offset != null))
                     return "an anchor's line starts at the site, so it takes no Distance and no <Offset>";
                 if (line != null && (line.Yaw != null || line.FaceParent))
@@ -36,9 +36,9 @@ namespace Scrapyard.Engine.Content
             if (slot.Placement == null)
                 return "needs a placement: <Scatter>, <Pinned> or <Line>, its own or its profile's";
             if (slot.Placement is PinnedPlacement && slot.Count.Max > 1)
-                return "a Count above 1 on a pinned slot would put every piece on the same spot";
+                return "a Count above 1 on a pinned slot would put every grid on the same spot";
             if (line != null && line.Distance == null && line.Offset == null)
-                return "a line needs a Distance (a ring around the parent) or an <Offset> for its first piece";
+                return "a line needs a Distance (a ring around the parent) or an <Offset> for its first grid";
             return null;
         }
 

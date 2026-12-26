@@ -581,14 +581,14 @@ is the fixed sentence.
 | `ending <job>` | Telling the tracker of the end threw. The job's loot and failure lines still follow | |
 | `cancelling <job> at the unload`, `ending <job> at the unload` | The runner's unload goes on with the next job | |
 | `the callback of <job>`, `the callback of <plan>` | A callback threw. The others are still called | |
-| `updating a piece of <structure>` | A piece's update threw. The piece fails, gives back a placeholder it took, has its grids closed and is let go. The other pieces are updated in the same tick | `piece creation failed. Check the server log.` |
-| `letting go of a piece of <structure>` | That threw too | |
-| `the completion of the building of a piece of <structure>`, `the arrival of a piece of <structure>` | The game's callback for a piece's grids threw in the piece. It fails the same way, and its grids are closed | `piece creation failed. Check the server log.` |
-| `closing a grid of a piece of <structure>` | One grid's close threw. The others are still closed | |
+| `updating a grid of <structure>` | A piece's update threw. The piece fails, gives back a placeholder it took, has its grids closed and is let go. The other pieces are updated in the same tick | `grid creation failed. Check the server log.` |
+| `letting go of a grid of <structure>` | That threw too | |
+| `the completion of the building of a grid of <structure>`, `the arrival of a grid of <structure>` | The game's callback for a piece's grids threw in the piece. It fails the same way, and its grids are closed | `grid creation failed. Check the server log.` |
+| `closing a grid of <structure>` | One grid's close threw. The others are still closed | |
 | `asking a grid for its owners` (`the tracker`) | The tracker goes on with the next grid, and forgets the set of grids to ask either way | |
 
 - **How they are named.** A job is `cluster <id>, the theme '<key>' with seed <n>`. Without a theme it is
-  `the structure '<key>'`, and `without pieces,` for a plan without pieces. A plan is
+  `the structure '<key>'`, and `without grids,` for a plan without pieces. A plan is
   `the theme '<key>' with seed <n> at <x> <y> <z>`.
 - **The arrival gives the placeholder back first,** before anything that can throw, so it is given back once.
   `PlaceholderPool.Return` frees a placeholder before it empties it, so one whose emptying threw would not stay taken

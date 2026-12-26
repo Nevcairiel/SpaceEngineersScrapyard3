@@ -142,7 +142,7 @@ namespace Scrapyard.UnitTests.Content
         {
             StructureDef def = Structure(Resolve("<Structure Prefab=\"Truck\"><Pose /><Pose Roll=\"90\" Weight=\"0\" /><Pose Roll=\"-90\" /></Structure>"), "Truck");
 
-            Assert.Equal("pose 2: its Weight is 0, so the piece never lies that way", TestContent.OnlyWarning(_log).Text);
+            Assert.Equal("pose 2: its Weight is 0, so the grid never lies that way", TestContent.OnlyWarning(_log).Text);
             Assert.Equal(new[] { "1: 0 0 0 x1", "3: -90 0 0 x1" }, Poses(def));
         }
 
@@ -187,7 +187,7 @@ namespace Scrapyard.UnitTests.Content
         [InlineData("<Slot Ref=\"Crate\"><Line Direction=\"0\"><Offset x=\"1\" z=\"0\" /></Line></Slot>", "a line with an <Offset> (slot 1)")]
         public void ATurnedPoseExcludesPointsOnThePiece(string setting, string what)
         {
-            string text = "its poses turn it, so it can't have " + what + ", which fits one pose only. Take that out, or write a single <Pose /> to have the piece as built";
+            string text = "its poses turn it, so it can't have " + what + ", which fits one pose only. Take that out, or write a single <Pose /> to have the grid as built";
             // <Pose> and <Slot> may be in any order.
             string own = "<Structure Prefab=\"Truck\"><Pose /><Pose Roll=\"90\" />" + setting + "</Structure>";
             string profiled = "<Structure Prefab=\"Van\" Profile=\"Tipped\">" + setting + "</Structure>";

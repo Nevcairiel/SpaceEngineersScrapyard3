@@ -5,6 +5,10 @@ This is why the engine works as it does, and how it works inside. What an author
 them is named here only as far as its reason needs it. What the game does, and what was measured, is in the
 [notes](notes), sorted by topic. What is still open is in the [handoff](Handoff.md).
 
+**A piece** is one placed structure with all its grids. The guides and the messages call it *a grid* and what hangs on
+it *subgrids*, as players do. Here, in the notes and in the code the word stays, as one piece can have many grids and
+the difference matters: tracking, claiming and splits go by the single grid.
+
 - [1. Intent](#1-intent)
 - [2. Goals, non-goals, anti-goals](#2-goals-non-goals-anti-goals)
 - [3. Constraints](#3-constraints)
@@ -267,7 +271,7 @@ hang. Locked landing gear isn't such a link, as a vehicle that stands on its gea
 
 #### Poses
 
-A structure can list ways to lie, see [Let a piece lie in several ways](Content-XML.md#let-a-piece-lie-in-several-ways).
+A structure can list ways to lie, see [Let a grid lie in several ways](Content-XML.md#let-a-grid-lie-in-several-ways).
 
 - **Every pose that turns the piece is measured at the load,** as a piece of its own with its box, pivot, wheels and
   height. Everything else is the structure's and the same for all.
@@ -766,7 +770,7 @@ What this gains is in the [notes](notes/grids.md#what-loading-costs).
 
 **Trees.** A dynamic piece set on a tree is thrown and loses blocks, so the engine clears the trees where the pieces of
 a cluster stand. What an author and an admin see of it is in their guides
-([author](Content-XML.md#what-happens-when-a-piece-appears), [admin](Admin-Guide.md#trees-at-a-cluster)).
+([author](Content-XML.md#what-happens-when-a-grid-appears), [admin](Admin-Guide.md#trees-at-a-cluster)).
 
 - *Which:* trees with their foot in the box of one of a piece's grids, seen from above in its own frame, or within 2.5 m
   of it, and up to 10 m below or above it.
