@@ -386,7 +386,8 @@ need no admin rights, which is why they are used and not symbolic links. **Never
 - Economy, encounters, cargo ships, container drops, wolves and spiders are off.
 - Five grids near the start are the respawn vehicle. They count as player grids for the clearance checks. A case that
   needs clear ground takes a place away from the start.
-- `TrashRemovalEnabled` is on, so the engine logs its warning about that setting at each start. A run doesn't count it.
+- Trash removal is off, as the [admin guide](../Admin-Guide.md#set-up-the-world) asks for. No player is on the server,
+  so the game could take small loose pieces of a case.
 - `.gitattributes` keeps git from touching the line endings of worlds and prefabs.
 - The session's name decides where the game stores what a mod writes for the world. The committed world is called
   `SY Test`, so a server started by hand on it uses the folder `Saves\SY Test` and not the world's own. The run script
