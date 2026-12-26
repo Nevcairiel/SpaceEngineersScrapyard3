@@ -377,3 +377,10 @@ measured,** in which each container was emptied before it was filled.
   - That a changed inventory reaches the clients is the game's work and has no test of ours.
 - **Without a case:** the loot of a cluster from a theme or from the director (the cases use structures of their own),
   and the guard for a block that throws while the blocks are listed.
+- **Another mod can hand a block to a player in the moment of the fill.** The game raises the ownership event inside our
+  look at the owners. A handler on it that gives the block away comes too late for that look, and the fill still goes in
+  (read). It only ever adds something. Looking again after the lookup would close it.
+- **A container type that has items and draws none** (`CountMin` and `CountMax` 0) passes the check for a type without
+  items. A very large count keeps the game thread busy for one whole fill.
+- **Two messages say more than needed.** A rule with a missing datapad set and a bad container type gets both errors.
+  And the warning for a loot rule set without rules can name a set whose only user is taken out later in the check.

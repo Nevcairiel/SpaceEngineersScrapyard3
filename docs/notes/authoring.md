@@ -1143,6 +1143,26 @@ current ones keep. In five trials with movement the selection was already lost b
 chassis alone can't explain that. The limits stay, and so does the fresh check at Copy. On a deck a driven wheel at 4
 rad/s moved the chassis by 57 mm and the hub by 30 mm, which counts as loaded motion.
 
+**What was tried, and what a new attempt has to do.** Hendrik put this off on 20 December 2026: the release is fine with
+the current limits.
+
+- *The trials.* Seven of about 125 s each on a rover of 43 blocks with four wheels of 0.75 m radius, the handbrake on,
+  four on dirt and three on a deck. Three held: two of four on dirt, one of three on the deck. The others were lost
+  after 2 to 14 s, by the turning of the chassis, the speed of a wheel or the direction of an axle. The chassis moved by
+  4.3 mm at most, and nothing by more than 2 cm. Host and server saw the same first loss in the same tick.
+- *The wider limits.* 0.02 rad/s in place of 0.01 for the reference grid and across the axle of a wheel, and 0.0025 in
+  place of 0.00175 for the direction of an axle. They delayed one loss from 2.1 to 5.7 s and kept no further trial.
+- *In the five trials with movement* (drive, steer, roll, short taps, out and back) the selection was lost 51 to 283
+  updates before the deliberate movement. So how fast a real movement is noticed was never measured. The first tap of
+  the throttle reached 0.36 m/s in the next update, well over the limit of 0.1 m/s.
+- *Never tried:* sustained slow drift, a return to exactly the first pose, and a guest.
+- **A new attempt** first captures why the losses come, before any limit is changed. It has to tell the movement of the
+  suspension from a deliberate or a cumulative one. It measures how long a trial holds through adjustment and Copy, on
+  dirt and on a deck, and how soon it is refused on vehicles that are moved. It keeps the pose at the start as the
+  reference, the 2 cm for positions, that a loss stays, and the fresh check of the server at Copy. A wider limit counts
+  only for a loose piece with at least two confirmed wheels. A change of the limits needs a plan of its own and
+  Hendrik's approval.
+
 ### Wheel marks
 
 - The readings don't depend on the placement. A confirmed point is the first ray hit outside the build, checked from a

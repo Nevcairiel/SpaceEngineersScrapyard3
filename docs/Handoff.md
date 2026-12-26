@@ -1,137 +1,202 @@
 # Scrapyard handoff
 
-The current state, the next step and the open player checks. The rules are in
-[CLAUDE.md](../CLAUDE.md), the test procedures in [Testing.md](Testing.md) and the
-open points of each phase in the [roadmap](plans/2026-12-09-roadmap.md#open-points-that-belong-to-a-phase).
-Of Phases 11 and 11a there is a closed [handoff](plans/2026-12-15-phase-11-handoff.md).
+The state, the next step and all open work. What was decided to stay as it is stands in the [notes](notes) under *Left
+on purpose* of its topic. The rules are in [CLAUDE.md](../CLAUDE.md), how to run tests and uploads in
+[Testing.md](Testing.md).
+
+- [Start here](#start-here)
+- [The wiki](#the-wiki)
+- [For Hendrik to decide](#for-hendrik-to-decide)
+- [Open player checks](#open-player-checks)
+- [Small open work](#small-open-work)
+- [Later features](#later-features)
+- [Before a public release](#before-a-public-release)
+- [Work folders](#work-folders)
 
 ## Start here
 
-**State on 26 December 2026.** Phase 12 is closed: the old mod is converted, and the engine questions it
-raised are [answered](notes/testing.md#how-long-it-takes). Run `git status -sb` and
-`git log -6 --oneline` on `master`, here and in SY-Content.
-
-- **Builds.** The Unlisted test item has core `979c636`, the
-  [closing build](notes/authoring.md#left-on-purpose) of
-  Phase 11. Later code is not uploaded. Since `979c636` a player
-  can notice four changes: the new default of 96 candidates, that trees are
-  cleared, that a line by `Offset` goes on without its first piece, and that a
-  cluster is built at the best of four sites (`Director.PlansPerJob`). For an author, `Yaw` on a
-  structure and the weight of a pool in a pool have changed. `<Pose>`, `Poses`, several numbers in
-  `Yaw` and the warning about a large loose grid in the ground are new.
+The engine is complete for a first release, and the old Scrapyard is converted to it in SY-Content. Run `git status -sb`
+and `git log -6 --oneline` on `master`, here and in SY-Content.
 
 **What comes next, in this order:**
 
-1. **[The clean-up of the documentation](plans/2026-12-26-docs-clean-up.md).** The plan is approved. Its
-   scripts and lists are in the work folder `SY-Docs-Work`.
-2. Phase 13, the [wiki](plans/2026-12-09-roadmap.md#phases).
+1. **The [clean-up of the documentation](plans/2026-12-26-docs-clean-up.md).** The plan is approved. Its scripts and
+   lists are in the work folder `SY-Docs-Work`.
+2. **[The wiki](#the-wiki)** for admins and authors.
 
-**Still open besides:** the [open player checks](#open-player-checks), most of which
-need a second player, and the [welder subtype](#before-public-release)
-before a public release.
+**The builds on the Workshop are old.** The Unlisted test item of the core has `979c636`, and no later code was
+uploaded. Since then a player can notice that 96 places are tried for a cluster, that trees are cleared, that a line by
+`Offset` goes on without its first piece, and that a cluster is built at the best of four sites. For an author, `Yaw` on
+a structure and the weight of a pool in a pool have changed. `<Pose>`, `Poses`, several numbers in `Yaw` and the warning
+about a large loose grid in the ground are new.
 
-## Converted content
+**The converted mod was never uploaded,** not even as a test item. Hendrik saw it in two worlds that were made for a
+tour, with the director off. Nobody has seen its signals, its datapads in play, or a client on a server with it. The
+engine was tested for all of that with the example mod.
 
-- **Hendrik looks later** at a world in the savannah with tipped Flatliners and parked vehicles facing
-  both ways. It isn't built yet.
-- **Compare the next run** with the last results in the work folder `SY-Phase12-Part3-Work`: `Best1` of
-  the content check, and `Closing1` of the suite with `Closing1-FarPlanet` and `Closing1-DamagedTable`.
+**Compare the next run** with the last results in the work folder `SY-Phase12-Part3-Work`: `Best1` of the content check,
+and `Closing1` of the suite with `Closing1-FarPlanet` and `Closing1-DamagedTable`.
 
-**In Hendrik's game folder** is the junction `Mods\Scrapyard` to `Content` in SY-Content. Of the
-test saves **SY11 Project Review Local** and **SY12 Themes** are left. The second is the first tour, with
-the vehicles as they were before it.
+**In Hendrik's game folder** is the junction `Mods\Scrapyard` to `Content` in SY-Content. Of the test saves **SY11
+Project Review Local** and **SY12 Themes** are left. The second is the first tour, with the vehicles as they were before
+poses and yaws.
+
+**The older documents** (plans, reviews, the roadmap and the notes in the order they were written) are in git at the tag
+`docs-before-clean-up`, here and in SY-Content.
+
+## The wiki
+
+A wiki on GitHub for admins and authors, on when and where clusters appear, how long they stay, loot, signals, the
+commands, the settings, and how content is written. It is done when it is published, when every element and attribute of
+the schema and every command has an entry, and when its examples load without errors.
+
+- **It gets its text from the two guides,** which are then no longer kept here, so that nothing stands twice.
+  [Design.md](Design.md) and the notes link to the guides for everything that an author, an admin or a player sees. So
+  these links have to lead to the wiki.
+- **To decide in its plan:** a GitHub wiki is a git repository of its own (`<project>.wiki.git`). Its pages can be
+  written there directly. Or they stay in this repository, are reviewed with the code, and a script or a GitHub Action
+  publishes them.
+- A unit test can hold the pages to the code: every name in `KnownNames` has an entry, and every XML example loads.
+
+## For Hendrik to decide
+
+Found while the documents were sorted. None of it is urgent.
+
+- **Later clusters can belong to nobody without an error.** "Remove owner" on the admin screen deletes the founder of
+  the faction, but the faction keeps the id. `OwnerCheck` looks only whether there is an id. A look whether the identity
+  exists would find it.
+- **A `/` hides a value in reports.** `ReportText.UnsafeSlash` takes a slash after a space or an accented letter for a
+  path, so a label such as `Fuel / Water` shows as `[path withheld]`.
+- **Wrong text about CDATA.** The loader says that only the last piece of a text split by a CDATA section would be read.
+  The game's serializer joins both. Only a comment drops what is before it. The error refuses a datapad that would have
+  worked.
+- **An unknown planet in `Conditions` gives no warning.**
+- **Pins of the example mod.** The truck and the wheelbarrow in the hangar stand 0.5 m over its floor and drop when they
+  come. The wheelbarrow on the Farm's truck falls over. Should they stand lower?
+- **The test world has trash removal on,** against the engine's own advice, and the suite ignores the warning.
+- **Texts of the schema, the settings file and `/sy help`** use other words than the guides (dynamic for loose,
+  footprint for box), and leave some things out: that a tick is 1/60 s, that the world has to be stopped before the
+  settings file is changed, where the ids come from, what `here` means, which commands are for authors only. `placing`
+  means one thing in `/sy director` and another in `/sy clusters`. The list is `findings-code.md` in `SY-Docs-Work`. It
+  fits well with the wiki.
+- **Comments in the code that are out of date:** `ClusterTracker.HasOwner` on `ResetOwnership`, `TableText` on what
+  isn't saved, and `GridsCheck` on the box of a grid, which lies along the axes of the world and isn't turned with the
+  grid.
 
 ## Open player checks
 
-What has passed is in the [Phase 11 handoff](plans/2026-12-15-phase-11-handoff.md#task-16-results).
+How to prepare a session is in the notes on [testing](notes/testing.md#preparing-a-session-with-a-player), and so are
+the [checks](notes/testing.md#checks-with-a-player) that passed and may have to be repeated.
 
 **With one player:**
 
-- **Measure.** Mixed support on a stock client is
-  [inconclusive so far](plans/2026-12-15-phase-11-handoff.md#task-16-offline-measure-checkpoint).
-  Cancelling a pending pick needs a dedicated client where the reply can be seen in flight.
-- **Next client session.** Check the alert on an observable clipboard failure and measure
-  the real rendering cost.
-- **Signals and diagnostics.** See [signals](notes/signals.md#changing-the-settings-while-the-world-runs)
-  for light HUD and third-person gaps and [diagnostics](notes/commands.md#reports)
-  for issue wording and placement traces.
-- **Datapads.** Replication at the size limit.
+- **A look at the converted content.** A world in the savannah with tipped Flatliners and parked vehicles facing both
+  ways, for Hendrik to fly past. It isn't made yet.
+- **Signals on the HUD:** the light HUD, first against third person, the name near the crosshair and the change from dot
+  to arrow at the edges, with real markers. Also the distance at a marker against `/sy clusters` far from the origin.
+- **Support of both kinds in Measure.** A build that touches a grid and the terrain never gave both counts on a stock
+  client, so the refusal of Auto was only seen in the suite.
+- **Cancelling a pick that is under way.** It needs a dedicated server where the reply takes long enough. Offline a pick
+  is done at once.
+- **The tool:** the chat alert at another resolution than 3440 × 1440, a grid paste with an empty clipboard and with a
+  gamepad, and the fullest panel of Ground, which was only measured on a made-up canvas.
+- **A clipboard that fails.** Nobody has seen the alert and the repeat. It needs a changed build.
+- **A placement against its trace.** Turn debug on, let the director place a cluster, and compare what stands there with
+  the lines of the world log.
+- **In-game scripts and picks.** Measure a build with a programmable block that a removal rule names, with in-game
+  scripts switched on. See whether the `Save()` of its script does harm and what it costs.
+- **The cost of drawing** the panels, outlines, marks and signals (GPU time).
+- **The schema in an editor.** `Scrapyard.xsd` was checked with two validators, never in the window of an XML editor.
+  Look whether suggestions, descriptions and examples show.
+- **A datapad at the size limit** of 900 bytes, in a container that a client sees on a dedicated server while other
+  things change in it too. It has to arrive, and the later changes as well. Only the arithmetic says that it fits.
 
-**With a second player:** the [two-player checks](plans/2026-12-21-phase-11-task-16-acceptance.md#two-player-checks)
-are the main list. Besides them:
+**With a second player.** None of this was ever seen with two players. It needs a set-up and a package that Hendrik
+approves for it, on a dedicated server and in a world hosted by a player. The server on loopback stays private.
+Simulated clients and loopback prove none of it.
 
-- **Loot (Task 14).** Check independent guest delivery, clipboard and HUD privacy, marker
-  replication, access loss and reconnect. Try rapid wheel input on a slow server. Fable's
-  simulation found that a second throttled request can wait 180 client updates for timeout.
-  Test below about 0.67 server sim speed before deciding on a change.
-- **Ground (Task 13).** Use a separately approved player package with a guest whose grids
-  replicate independently. Verify C and B, hidden motion, reconnect, private results, timings
-  to usable display and a real clipboard paste. Loopback and the diagnostic probe cannot
-  establish these results.
-- **Picks.** Network time and guests, which the offline timings leave out.
-- **Hosting.** Privacy, independent online host and guest selections, discovery and respawn.
-  Live EOS and multi-user load.
+- **Privacy.** That a command, its answer, a report, a notice, the clipboard and the panels reach only the one they are
+  for, with one admin and one who isn't, and with two admins.
+- **Two authors at once** with different parents, drafts and loot rules: replies, markers, cancelling and reconnecting
+  don't mix. Hand the tool over from one to the other and see that the rights of the new holder count.
+- **Rights** given and taken while connected, with something under way in each mode of the tool: immediate clean-up, a
+  refusal, nothing written late, and new selections after the rights are back.
+- **Signals.** One visits a cluster with a marker, the other stays away. The marker must be gone for the other one by
+  the next pulse, also when signals were off during the visit. After a respawn without a reconnect new markers must
+  come. The host's own display is a check of its own.
+- **Ground on a guest** whose grids replicate independently: both modes (local and through the server), a build that
+  moves while the preview is hidden, reconnect, private results and a real paste. Measure Inspect, adjustment and Copy
+  up to the usable display, 30 times each, idle and with other work queued: the median, the 95th percentile and the
+  worst, in ticks and milliseconds, with calls, bytes and frame gaps.
+- **Loot on a guest:** delivery, privacy, markers, loss of rights and reconnect. Turn the wheel fast on a server below
+  about 0.67 simulation speed. In a simulation a second throttled request waited 180 client updates for its timeout.
+  Decide on a change after that.
+- **Load:** a client over EOS, many players, real latency, and the largest signal message (4096 bytes) between two
+  machines.
 
-## Open points from the notes
+**Hendrik lacks the hardware for** a controller in the tool (cycling and the round block menu).
 
-- **The schema in an editor.** `Scrapyard.xsd` was checked with two validators, never in the window of an XML editor. Look
-  whether suggestions, descriptions and examples show, with the file beside the content and with the hint in the first
-  element.
-- **A message that is wrong.** The loader says that only the last piece of a text split by a CDATA section would be
-  read. The serializer joins both and loses nothing. Only a comment drops what is before it. Harmless today: it
-  refuses a datapad that would have worked.
-- **A datapad at the size limit,** 900 bytes, in a container that a client sees on a dedicated server while other things
-  change in it too. It has to arrive, and the later changes as well. Only the arithmetic says that it fits.
-- **Pins of the example mod.** The truck and the wheelbarrow in the hangar stand 0.5 m over its floor and drop when they
-  come. The wheelbarrow on the Farm's truck falls over. Hendrik decides whether they should stand lower.
+## Small open work
+
+- **`processing-clears` can pass wrongly.** It asks a cleared block only for its number of items, which is 0 also for a
+  block that lost an inventory. It should also see that the block has the inventories of the uncleared one, with their
+  limits and constraints, and still takes an item.
+- **Single updates of up to 22 ms** of the runner and the director aren't explained, also with nothing to do
+  ([figures](notes/director.md#what-it-costs)). Time the same stretch around an empty body, to see whether the pauses
+  are the game's.
 - **Planning time** was not measured again since a job compares up to four sites. It takes 1031 terrain samples instead
-  of 667 on average. A tick is still held to 500, so nothing points at a problem. Look at it in the next run that
-  times planning.
-- **Signals on the HUD, with one player:** the light HUD, first against third person, the name near the crosshair and the
-  change from dot to arrow at the edges, each with the real markers.
-- **Signals with a second player,** on a dedicated server and in a world hosted by a player. One visits a cluster with a
-  marker, the other stays away. The marker must be gone for the other one by the next pulse. After a respawn without a
-  reconnect new markers must come.
-- **Signals under load:** a client over EOS, many players, real latency, and the largest message (4096 bytes) between two
-  machines. None was tried.
-- **A placement against its trace.** Turn debug on, let the director place a cluster, and compare what stands there with the
-  lines of the world log.
-- **A clipboard that fails.** The alert and the repeat were never seen by a player. It needs a changed build.
-- **Several admins at once.** That a command, its answer, a report and the notice on joining reach nobody else was
-  checked in unit tests and with one player.
-- **Ground pins on a slope,** with wheels turned differently in the saved and the measured build, were never replayed with
-  physics. The shift is known from the planner and the unit tests.
-- **In-game scripts and picks.** Measure a build with a programmable block that a removal rule names, with in-game scripts
-  switched on. See whether the `Save()` of its script does harm and what it costs.
-- **The tool on a client:** the alert at a second resolution than 3440 × 1440, a grid paste with an empty clipboard and
-  with a gamepad, and the fullest panel of Ground, which was only measured on a made-up canvas.
-- **The real cost of drawing** the panels, outlines, marks and signals on a client (GPU time).
-- **Two looks in the next session with a player:** an answer to `/sy` that was cut to fit, and the distance at a signal's marker
-  against `/sy clusters` far from the origin.
-- **The test world has trash removal on,** against the engine's own advice, and the suite ignores the warning. Hendrik
-  decides whether to switch it off.
+  of 667 on average. A tick is still held to 500, so nothing points at a problem. Look at it in the next run that times
+  planning.
+- **Ground pins on a slope,** with wheels turned differently in the saved and the measured build, were never replayed
+  with physics. The shift is known from the planner and the unit tests.
+- **The case `loot-filled` spawns structures alone.** No case sends the cluster of a theme or of the director through
+  the loot of the session.
+- **A fourth mode of the tool** would touch about 13 files. Before one is built, give the clipboard one owner instead of
+  eight lists of what to cancel, and put the cancelling in `ToolControls` in one place. For three modes it isn't worth
+  it.
+
+## Later features
+
+Hendrik has approved none of these yet. The design is made for the first four.
+
+- **[Datapad leads and deferred sites](Design.md#15-planned-datapad-leads-and-deferred-sites)** and **[starter
+  help](Design.md#16-planned-starter-help).**
+- **[Water, dug ground and the rest that isn't built](Design.md#12-not-built).**
+- **A [public API](Design.md#13-extension-points) for other mods.**
+- **Processing rules that switch a block off or disarm it,** instead of removing it. Hendrik may want them later.
+- **The pivot and the axes of a piece in the outline of the tool.** Today an author has to measure a second build to see
+  which way a piece faces.
+- **Parked rovers in Ground.** Small movements of the suspension end a trial. What was tried and what a new attempt has
+  to do is in the notes on [the authoring tool](notes/authoring.md#what-counts-as-movement).
+- **A preview of processing in the tool,** put off by Hendrik until after the release. It would show on the aimed build
+  what the processing rules remove and clear, without changing it. Decided for it:
+  - A tracked spawn uses the full list of its structure. Other sets of rules are only for untracked builds.
+  - Removal goes first. Only an inventory that is left is marked for clearing. Matches without an inventory are counted
+    apart and explained when aimed at.
+
+  All, Removals and Clears would filter one scan with its totals. Compare its prediction with the real processing of
+  another copy of the prefab, also for `StripLegacyHelpers`, overlapping rules and blocks that no rule touches. Look
+  into whether a removed helper cuts the last connection between two parts, with `Scrapyard Test Split` against a
+  connected hangar. Mark possible splits, without foretelling where the parts end up and without changing the box or the
+  pivot.
+
+## Before a public release
+
+- **The subtype of the tool.** Its `PhysicalGunObject` and `HandToolBase` share the subtype `myobjectbuilder_welder`.
+  Check whether it collides with another mod's definitions, and whether another mod's tool is taken for ours or hidden.
+  Look into a subtype of our own that keeps the grip in one hand, the movement and the view in first person, without an
+  override of the animation controller that conflicts with others. It has to cover tools in saved inventories and
+  toolbars, who sees the tool, and both load orders of the mods. No rename is planned yet.
+- **The schema on the web.** Whether `Scrapyard.xsd` is hosted somewhere, so that content mods need no copy, is decided
+  with the publishing. Hendrik wants nothing done about it until then.
+- **The Workshop.** The release needs items of its own, separate from the test items, and Hendrik's approval for each
+  upload. The converted mod has no item yet.
 
 ## Work folders
 
-The folders in `Work` hold evidence, patches and logs that no commit has. **Ask Hendrik before
-deleting any.** The copies of the repository in them were removed. What no commit holds of
-them is in the `CleanedCopies` archives there, and each `README.txt` explains it.
+The folders in `Work` hold evidence, patches and logs that no commit has. **Ask Hendrik before deleting any.** The
+copies of the repository in them were removed. What no commit holds of them is in the `CleanedCopies` archives there,
+and each `README.txt` explains it.
 
-The evidence can go with the clean-up of the documents. Two things in it are still
-needed: `Task7\site-search.patch` in `SY-Phase11a-Work`, and `Publisher` in `SY-Phase10-Work`,
-the tool for uploads to the Workshop.
-
-## Before public release
-
-Investigate the authoring tool's shared `myobjectbuilder_welder`
-subtype on `PhysicalGunObject` and `HandToolBase`. Check for definition
-collisions and accidental recognition or hiding of another mod's tool.
-Evaluate a unique SY subtype that preserves the one-handed grip,
-movement and first-person visibility without a conflicting vanilla
-animation controller override. Cover saved inventory and toolbar
-migration, admin visibility and both mod load orders. This is separate
-from Step 4. No rename is planned yet.
-
-Whether `Scrapyard.xsd` is hosted on the web, so that content mods need no copy, is decided in
-the later pass on publishing and documentation. Hendrik wants nothing done about it
-until then.
+The evidence can go with the clean-up of the documents. Two things in it are still needed: `Task7\site-search.patch` in
+`SY-Phase11a-Work`, and `Publisher` in `SY-Phase10-Work`, the tool for uploads to the Workshop.

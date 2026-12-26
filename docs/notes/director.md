@@ -324,3 +324,17 @@ time goes.
   in the very frame of the check, and only by the width of the new block.
 - **A failed attempt waits a whole minute** (`RetryDelayTicks`). It was asked whether it should be less, and left.
 - **When several players arrive in the same run,** the order in which the world lists them decides who is first.
+- **A respawn counts as it comes.** Within `HeadingLifeTicks` it gives a heading from the place of death, and one far
+  away counts as travelled. Hendrik decided to leave both.
+- **`PlayersCheck` reads the players once for each candidate,** and the world works out the planet and the safe zone of
+  each of them every time. That was cheap with made-up players. If it ever shows with many real ones, read them once per
+  update.
+- **Limits that only a broken collaborator or a save edited by hand reaches.** They came up in reviews, and Hendrik left
+  them:
+  - *Calls back into the director while it works:* an unload or a switch-off from within the draw of a number, a switch
+    off and on again within one evaluation, a switch-off or an unload from within the reading of the players.
+  - *Something that throws where nothing should:* a handle whose `Progress` throws while its job is cancelled isn't
+    discarded. A logger that throws defeats the guards of the session, and the exception then leaves the update,
+    `SaveData` or `UnloadData`.
+  - *A clock of the table near `long.MaxValue`:* the deadlines wrap below 0.
+  - *Numbers beyond any world:* `Travel.AlongSurface` gives no number for places around 1e160.

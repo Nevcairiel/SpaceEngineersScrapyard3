@@ -474,3 +474,18 @@ the [admin guide](../Admin-Guide.md).
   - A text cut off after a whole line reads without an error. A read-back has to compare what was read with what was
     written.
   - A variable goes to every joining client.
+- **Permanent death leaves a grid claimed for a while.** The player gets a new identity and the old one is nobody's from
+  then on. But no block changes its owner, so no ownership event comes, and the tracker keeps the claim until the next
+  event of that grid or the next load. The grid doesn't count meanwhile, and its cluster can end though nobody owns it.
+  It concerns only worlds with permanent death.
+- **A cluster can still end on a claim that was given up, in two rare orders** (reproduced with made-up grids):
+  1. Another mod acts inside the ownership event that the tracker's own read of the owners raises. It gives grid B back
+     and closes grid A of the same cluster. The close puts B among the grids of the *next* update, but the running one
+     releases the ends first. To close this the tracker would have to ask again before the release, with a bound.
+  2. The read of the grid that decides throws. Its old claim stays, and the release goes by it. This would need a rule
+     for a grid that can never be read.
+- **`ClusterTracker.Unload` releases the held ends without asking for the owners again.** The session hangs no handler
+  on the end of a cluster, so nothing comes of it.
+- **A piece that breaks after its job counted it as added** (its update throws once it is in the world) has its grids
+  closed, but stays "spawned" in the outcome and the answer of the job.
+- **A cluster that is about to end can show as live for one tick** in `/sy clusters`.

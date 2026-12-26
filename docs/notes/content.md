@@ -508,3 +508,5 @@ LiteNPCSpawner (`SpawnManager.cs`, `Profiles/SpawnGroup.cs`, `Manipulations.cs`,
   block was lost.
 - **`RootName` keeps its slow case,** as [content files come with a mod](#how-a-load-runs).
 - **The "ownership" detector of a model is not counted** in what can have an owner, as definitions don't say it.
+- **The main grid can be one that processing empties.** It then still gives the axes, though it isn't created. No prefab
+  of the old mod is like that.
