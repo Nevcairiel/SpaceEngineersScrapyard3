@@ -60,8 +60,12 @@ namespace Scrapyard.Engine.Settings
             return number + (ExcludeMinimum ? " above " + min + " and at most " : " from " + min + " to ") + Maximum.ToString(Culture);
         }
 
+        /// <summary>When a change in chat counts.</summary>
+        public string Counts => Timing == SettingTiming.Immediate ? "at once"
+            : Timing == SettingTiming.NextScan ? "within about 2 seconds" : "from the next load of the world";
+
         /// <summary>The default of a setting in ticks as a time at full simulation speed, from one second on.</summary>
-        internal string DefaultTime
+        public string DefaultTime
         {
             get
             {

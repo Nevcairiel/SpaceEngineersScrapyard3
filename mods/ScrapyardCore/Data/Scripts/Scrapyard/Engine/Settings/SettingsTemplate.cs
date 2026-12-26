@@ -26,8 +26,7 @@ namespace Scrapyard.Engine.Settings
             if (field.DefaultTime != null) text.Append(" (").Append(field.DefaultTime).Append(')');
             text.Append(". Accepts ").Append(field.Allowed).Append('.');
             if (field.RelatedKey != null) text.Append(" Goes together with ").Append(field.RelatedKey).Append('.');
-            text.Append(" A change in chat counts ").Append(field.Timing == SettingTiming.Immediate ? "at once"
-                : field.Timing == SettingTiming.NextScan ? "within about 2 seconds" : "from the next load of the world");
+            text.Append(" A change in chat counts ").Append(field.Counts);
             return text.Append(". -->").ToString();
         }
 
