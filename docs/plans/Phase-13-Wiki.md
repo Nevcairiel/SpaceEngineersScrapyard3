@@ -120,9 +120,10 @@ Commit: `ci: publish the wiki from its folder`.
    holds without it) moves to a class that the page uses too. When a setting counts moves from `SettingsTemplate` to
    `Setting`. The XSD and the settings file stay the same, byte for byte.
 3. **`Content-elements`:** first a table of all elements, then a section for each name. An element is described for each
-   place it can stand in: its purpose, its limits, what happens without it and if it is wrong, its attributes in a table
-   (what it is, what it takes, its limits, if left out, if wrong), its text, its children, and its example as a code
-   block.
+   place it can stand in: its purpose, its limits, what happens without it and if it is wrong, its attributes in a
+   table, its text, its children, and its example as a code block. The table has four columns, as the wiki is narrow:
+   the name, what it is with its limits, what it takes, and if left out. What a mistake costs stands there only where it
+   isn't what the element says.
    - Many of the 36 names take different things in different places. Places where all of that is the same, apart from
      the example, share one part with the first example. Else each gets a part of its own, such as *Slot in Theme*.
      **Each part is complete and names its places.** No text holds for several parts, so that nothing can be wrong for
@@ -145,7 +146,7 @@ Commit: `ci: publish the wiki from its folder`.
 - **Each place of an element has its own facts.** Also from the finished text: each context in `ContentSchema.All` that
   isn't forbidden is named by exactly one part, and a forbidden one by none. The purpose, the limits, what happens
   without it and what a mistake costs are compared with the catalogue as whole lines, not by "contains", as some texts
-  are the start of another. So are all five cells of each attribute. The attributes and children of the part are exactly
+  are the start of another. So are all cells of each attribute. The attributes and children of the part are exactly
   those that aren't forbidden there, and an ineffective one is marked as ignored.
 - Every row of a table has as many cells as its head. Every `|` without a `\` counts as a border, also inside code, as
   GitHub splits the row before it reads the code.

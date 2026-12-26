@@ -20,6 +20,7 @@ ran on 1.211.019. What is called *tested* on this page is tested in the game by 
   - [Where it stands](#where-it-stands)
   - [Fields and what the readers add](#fields-and-what-the-readers-add)
   - [Rules of the XSD generator](#rules-of-the-xsd-generator)
+  - [The reference of the wiki](#the-reference-of-the-wiki)
   - [Changing the format](#changing-the-format)
   - [Tests with valid content](#tests-with-valid-content)
 - [Pools](#pools)
@@ -280,6 +281,19 @@ wrong colour of a marker.) These rules follow from that and look like gaps:
 Both the .NET validator and the Xerces of Java 21 accepted the example documents (checked on an earlier state of the
 schema). It was not tried in the window of an XML editor.
 
+### The reference of the wiki
+
+The pages [Content elements](../../wiki/Content-elements.md), [All settings](../../wiki/All-settings.md) and [All
+commands](../../wiki/All-commands.md) are made by the same project from `ContentSchema`, `SettingsCatalogue` and
+`CommandCatalogue`. So a text is changed in the catalogue and never on the page.
+
+- **Each place of an element has a complete part,** even if it differs from another in one value. A text for several
+  places would be wrong for one of them as soon as the schema changes. Only places that agree in everything share one.
+- **The unit tests read the finished pages back** (`WikiReferenceTests`) and compare them with the catalogues, line by
+  line and cell by cell. A comparison with the generator alone would let its own mistakes pass.
+- GitHub splits a row of a table before it reads the code in it. So a `|` needs a backslash in code as well.
+- `SchemaText` has what the XSD and the page both say about a value.
+
 ### Changing the format
 
 Change these together:
@@ -287,24 +301,24 @@ Change these together:
 1. the class in `Engine/Content/Xml`,
 2. the catalogue, with the value in `Fields.cs`, and use the same field in the builder,
 3. the content in `projects/ScrapyardUnitTests/Content/SchemaExamples` and `Content/Complete`,
-4. both copies of the XSD, in `mods/ScrapyardCore` and `mods/ScrapyardExample`.
+4. both copies of the XSD, in `mods/ScrapyardCore` and `mods/ScrapyardExample`, and the reference in `wiki`.
 
-Checks that depend on inherited values stay in the resolver. The first of these commands writes both copies of the XSD.
-The second reports a missing or stale copy with an exit code other than 0 and writes nothing. Run them from the root of
-the repository:
+Checks that depend on inherited values stay in the resolver. The first of these commands writes both copies of the XSD
+and the three pages, also after a change to a setting or a command. The second reports a missing or stale file with an
+exit code other than 0 and writes nothing. Run them from the root of the repository:
 
 ```powershell
 dotnet run --project projects/ContentSchema -- --write
 dotnet run --project projects/ContentSchema -- --check
 ```
 
-Building and testing never write the copies. The unit tests compare them with the generator byte for byte.
+Building and testing never write these files. The unit tests compare them with the generator byte for byte.
 
-The examples in the XSD come from the mods `MyMod` and `OtherMod` in `SchemaExamples`, found by `ExampleKey`. Authors
-read them in their editor, so names and values are those of the guide, and nothing else is tested with these files. The
-first of each element and attribute is taken, so a short and typical one has to stand first. What isn't there comes from
-`SchemaExamples/Restricted.xml`: uses that are ignored or forbidden. That file is no valid content and gives errors on
-purpose.
+The examples in the XSD and on the page come from the mods `MyMod` and `OtherMod` in `SchemaExamples`, found by
+`ExampleKey`. Authors read them, so names and values are those of the guide, and nothing else is tested with these
+files. The first of each element and attribute is taken, so a short and typical one has to stand first. What isn't there
+comes from `SchemaExamples/Restricted.xml`: uses that are ignored or forbidden. That file is no valid content and gives
+errors on purpose.
 
 ### Tests with valid content
 

@@ -43,8 +43,7 @@ namespace Scrapyard.Authoring
         private static string TypeName(SchemaElement e) => e.ExampleKey.Replace('/', '_') + "Type";
 
         private static XElement Note(params string[] parts) =>
-            new XElement(Xs + "annotation", new XElement(Xs + "documentation",
-                string.Join(" ", parts.Where(s => !string.IsNullOrEmpty(s)))));
+            new XElement(Xs + "annotation", new XElement(Xs + "documentation", SchemaText.Join(parts)));
 
         private XElement Declaration(SchemaElement e, bool inChoice)
         {
@@ -103,25 +102,13 @@ namespace Scrapyard.Authoring
         }
 
         private static string Omitted(string text) =>
-            text.StartsWith("Required", StringComparison.Ordinal) ? text : "If left out: " + text;
+            SchemaText.SaysRequired(text) ? text : "If left out: " + text;
 
         private XElement Documentation(SchemaValue v)
         {
-            string units = v.Units == null ? null : "in " + v.Units + ".";
-            // The version says itself which one it takes.
-            string input = v.Use == Presence.Forbidden || v.Kind == ValueKind.Version ? null
-                : v.Binding == null ? units == null ? null : "In" + units.Substring(2)
-                : (v.Kind == ValueKind.References ? "Each item is " : "Takes ") + (v.OnlyChoice ?? v.Binding.Expected)
-                    + (units == null ? "." : ", " + units);
-            // Number descriptions already contain the raw bounds. Call out stricter resolved bounds separately.
-            string limit = null;
-            if (v.Minimum != v.Rule.Minimum)
-                limit = "At least " + v.Minimum.Value.ToString(CultureInfo.InvariantCulture) + ", also when it comes from the profile.";
-            else if (v.Kind == ValueKind.Text && v.Maximum.HasValue)
-                limit = "At most " + v.Maximum.Value.ToString(CultureInfo.InvariantCulture) + " characters.";
             string example = _examples[v.ExampleKey];
-            return Note(v.Purpose, v.Constraints, input,
-                limit, Omitted(v.Omission), "If wrong: " + v.Invalid,
+            return Note(v.Purpose, v.Constraints, SchemaText.Takes(v),
+                SchemaText.Limit(v), Omitted(v.Omission), "If wrong: " + v.Invalid,
                 v.Use == Presence.Ineffective ? "Ignored example" : "Example",
                 v.Name == null ? example.TrimEnd('.') + "." : v.Name + "=\"" + example + "\".");
         }

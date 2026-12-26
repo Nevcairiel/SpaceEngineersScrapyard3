@@ -212,7 +212,8 @@ errors, refusals, warnings and saved changes go to chat.
 ## The command catalogue
 
 `CommandCatalogue.Default` describes every command: its forms, arguments, types, defaults and examples. The client, the
-server and the help use the same catalogue. It is meant for the reference of the wiki too.
+server and the help use the same catalogue. [The reference of the wiki](content.md#the-reference-of-the-wiki) is made
+from it too, so its descriptions are written for an admin. The game shows only the forms and the short notes.
 
 - **A group of arguments with a default is optional.** The choices within a group exclude each other. Several forms of a
   command are separate `CommandForm`s.
@@ -387,6 +388,7 @@ entry in `SettingsCatalogue.Build`. The rest follows from that entry. Then look 
 - The description may not contain `--`, as it stands in an XML comment. A test checks it.
 - `CatalogueCoversEveryTypedFieldAndConstantOnce` and `EveryPlainFieldIsChangedByOneSetting` fail for a field without an
   entry.
+- [Make the reference of the wiki anew](content.md#changing-the-format). A unit test fails until then.
 - Files that exist already don't get the new entry, nor a changed default text. The first chat edit adds the block.
 
 ### Why the limits are what they are
