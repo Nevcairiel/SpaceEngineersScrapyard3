@@ -65,7 +65,7 @@ With `-Description "<text>"` an update also replaces the description. Without it
 
 - The script ends with 0 when it did what was asked, and with 1 when it refused or failed.
 - `update` and `submit-empty` are refused while `Torch.Server` runs.
-- A text with a `"` in it is refused, as PowerShell 5 passes it on wrongly.
+- A text with a `"` in it or a `\` at its end is refused, as PowerShell 5 passes it on wrongly.
 
 ## After a timeout or an error
 
@@ -89,8 +89,8 @@ The tool waits 90 seconds for each answer of Steam, then says
 
 ## How it works
 
-- The package has the files of the mod that git tracks, without `.gitkeep`. So `modinfo.sbmi`, caches of the game
-  (`*.sbcB5`) and links to other folders never get in.
+- The package has the files of the mod that git tracks, without `.gitkeep`, `modinfo.sbmi` and the game's caches
+  (`*.sbcB5`).
 - The manifest is `<package>.sha256`, beside the package and not in it. It has one line for each file: the SHA-256, two
   spaces, the path in the package. `-Approved` is the SHA-256 of the manifest itself. The program refuses a changed file,
   a file that is not in the manifest, and a link. It compares again right before the content goes up.

@@ -86,11 +86,15 @@ if ($Mode -eq 'stage') {
 
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Package) | Out-Null
     & git -C $top archive --format=zip -o $archive "HEAD:$prefix"
-    if ($LASTEXITCODE -ne 0) { Exit-Refused 'git archive failed' }
+    if ($LASTEXITCODE -ne 0) {
+        if (Test-Path -LiteralPath $archive) { Remove-Item -LiteralPath $archive }
+        Exit-Refused "the last commit has nothing at $Mod"
+    }
     Expand-Archive -LiteralPath $archive -DestinationPath $Package
     Remove-Item -LiteralPath $archive
-    # Git tracks this one only to keep a folder. What the game and its Mods screen write isn't tracked.
-    Get-ChildItem -LiteralPath $Package -Recurse -Force -File -Filter '.gitkeep' | Remove-Item -Force
+    # What only keeps a folder in git, and what the Mods screen and the game write into a mod.
+    Get-ChildItem -LiteralPath $Package -Recurse -Force -File |
+        Where-Object { $_.Name -in '.gitkeep', 'modinfo.sbmi' -or $_.Extension -eq '.sbcB5' } | Remove-Item -Force
 
     $files = @(Get-ChildItem -LiteralPath $Package -Recurse -Force -File | Sort-Object FullName)
     $lines = @($files | ForEach-Object { "$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)  $($_.FullName.Substring($Package.Length + 1))" })
@@ -109,8 +113,8 @@ if ($Mode -in 'update', 'submit-empty' -and (Get-Process -Name 'Torch.Server' -E
 }
 $options = @('--package', $Package, '--manifest', $Approved)
 foreach ($option in @('--id', $Id), @('--title', $Title), @('--description', $Description)) {
-    # PowerShell 5 would pass a quote on wrongly.
-    if ($option[1].Contains('"')) { Exit-Refused "no quotes in $($option[0])" }
+    # PowerShell 5 would pass both on wrongly.
+    if ($option[1].Contains('"') -or $option[1].EndsWith('\')) { Exit-Refused "no quotes and no \ at the end in $($option[0])" }
     if ($option[1]) { $options += $option }
 }
 
