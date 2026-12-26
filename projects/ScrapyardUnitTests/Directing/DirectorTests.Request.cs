@@ -123,6 +123,21 @@ namespace Scrapyard.UnitTests.Directing
         }
 
         [Fact]
+        public void ARequestFromWithinTheDirectorsOwnCallIsRefused()
+        {
+            string answer = null;
+            _world.OnPlayers = () =>
+            {
+                _world.OnPlayers = null;
+                answer = Ask();
+            };
+            To(60);
+
+            Assert.Equal(StillPlacing, answer);
+            Assert.Empty(D.Jobs);
+        }
+
+        [Fact]
         public void WhoCanGetNoClusterIsNeverDrawn()
         {
             Assert.Equal(Nobody, Ask());
@@ -156,7 +171,7 @@ namespace Scrapyard.UnitTests.Directing
             Put(Player(3, OnB(0), planet: 2));
             Put(Player(4, OnA(40000), safe: true));
             // Listed twice, an identity has one lot.
-            _world.States.Add(Player(1, OnA(0), safe: true));
+            _world.States.Add(Player(1, OnB(0), planet: 2));
             D.Enabled = false;
 
             var drawn = new HashSet<long>();

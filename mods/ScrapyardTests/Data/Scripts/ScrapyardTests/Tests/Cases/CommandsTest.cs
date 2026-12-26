@@ -954,7 +954,6 @@ namespace Scrapyard.Tests.Cases
             Director director = OwnDirector(counting, settings);
             director.Enabled = false;
             var server = new CommandServer(ScrapyardSession.Content, new GameFactions(), _runner, _tracker, id => true, director, counting);
-            server.Seeds = new Random(7001);
             _driven = true;
 
             // A player who is dead gets none.
@@ -969,7 +968,20 @@ namespace Scrapyard.Tests.Cases
                 yield break;
             }
 
+            // One whose job ends without a cluster is told why: here by the switch, at once.
             counting.Extra[0] = new PlayerState { Id = 990000004, Name = "Probe", Alive = true, Position = place, Planet = _planet.EntityId };
+            _replies.Clear();
+            director.Enabled = true;
+            server.Run("/sy spawn", 0, _replies.Add);
+            int early = _replies.Count;
+            director.Enabled = false;
+            if (early != 0 || _replies.Count != 1 || _replies[0] != "ERROR  not placed: the director was switched off" || director.Jobs.Count != 0)
+            {
+                yield return "'/sy spawn' that was switched off gave " + early + " answers before and then " + Replies() + ", with " + director.Jobs.Count + " jobs left";
+                yield break;
+            }
+
+            server.Seeds = new Random(7001);
             _replies.Clear();
             server.Run("/sy spawn", 0, _replies.Add);
             if (_replies.Count != 0 || director.Jobs.Count != 1)
@@ -995,7 +1007,7 @@ namespace Scrapyard.Tests.Cases
             MyLog.Default.WriteLineAndConsole(LogPrefix + "/sy spawn: the job is " + job.State + (job.Failure == null ? "" : " (" + job.Failure + ")") + ", theme " + (job.Theme == null ? "none" : job.Theme.Key)
                 + ", " + job.Candidates + " candidates, answers " + Replies());
             ClusterRecord record = _table.Live.Count == 1 ? _table.Live[0] : null;
-            if (job.State != PlacementState.Spawned || record == null || _replies.Count != 0 || director.Enabled || director.JobsStarted != 1)
+            if (job.State != PlacementState.Spawned || record == null || _replies.Count != 0 || director.Enabled || director.JobsStarted != 2)
             {
                 yield return "'/sy spawn' ended " + job.State + (job.Failure == null ? "" : ": " + job.Failure) + ", with " + _table.Live.Count + " live records, " + director.JobsStarted + " jobs and the answers " + Replies()
                     + "; expected one cluster without a word";
