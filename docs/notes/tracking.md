@@ -325,7 +325,7 @@ file (01_211_019). For all else here it wasn't.
 - The table is one text, `Scrapyard.Table`. `TableText` writes and reads it, and its class comment has the format.
 - **It reads its own version only, `scrapyard-table|2`.** A text of any other version is refused, also when it has no
   live cluster, and there is no migration. A change of the lines needs a new version, and with it a decision about the
-  worlds that are out there. How a world of an older build is checked is in [the notes on testing](../Scrapyard-Implementation-Notes.md). One with
+  worlds that are out there. How a world of an older build is checked is in [the notes on testing](testing.md). One with
   the same version came out line for line, apart from the clock, and all its grids were there (seen once).
 - `SavedTable.Load` never throws. What it gives (tested):
 
@@ -402,7 +402,7 @@ in 01_211_019.
   ones and logs a warning for each other key, for each entity and save.
 - The definition is found in any folder under a mod's `Data` (`MyDefinitionManager.GetDefinitionBuilders` searches them
   all). Its `SubtypeId` must be one that no other mod uses. The test world doesn't load the core mod, so the file would
-  need a link there ([testing](../Scrapyard-Implementation-Notes.md)).
+  need a link there ([testing](testing.md)).
 - In a builder it is `MyObjectBuilder_EntityBase.ComponentContainer`, a `ComponentData` whose `Component` is a
   `MyObjectBuilder_ModStorageComponent` with `Storage`, a `SerializableDictionary<Guid, string>`. The `TypeId` string
   only has to be there. The game writes `MyModStorageComponent`.

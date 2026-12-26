@@ -8,7 +8,7 @@ Of Phases 11 and 11a there is a closed [handoff](plans/2026-12-15-phase-11-hando
 ## Start here
 
 **State on 26 December 2026.** Phase 12 is closed: the old mod is converted, and the engine questions it
-raised are [answered](Scrapyard-Implementation-Notes.md#phase-12-closing). Run `git status -sb` and
+raised are [answered](notes/testing.md#how-long-it-takes). Run `git status -sb` and
 `git log -6 --oneline` on `master`, here and in SY-Content.
 
 - **Builds.** The Unlisted test item has core `979c636`, the
@@ -106,6 +106,10 @@ are the main list. Besides them:
 - **The tool on a client:** the alert at a second resolution than 3440 × 1440, a grid paste with an empty clipboard and
   with a gamepad, and the fullest panel of Ground, which was only measured on a made-up canvas.
 - **The real cost of drawing** the panels, outlines, marks and signals on a client (GPU time).
+- **Two looks in the next session with a player:** an answer to `/sy` that was cut to fit, and the distance at a signal's marker
+  against `/sy clusters` far from the origin.
+- **The test world has trash removal on,** against the engine's own advice, and the suite ignores the warning. Hendrik
+  decides whether to switch it off.
 
 ## Work folders
 

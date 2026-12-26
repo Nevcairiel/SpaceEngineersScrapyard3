@@ -456,7 +456,7 @@ What it takes is in the [design](../Scrapyard-Reimplementation-Design.md#42-defi
   sees a rejection. `settings-first` turns the switch of the real session on and off.
 - **Neither has a client.** Only a player shows drawing, a visit and delivery over a network. How to check that by hand is
   in the [test rules](../Testing.md). The mod for drawing and messages alone, the signal probe, is described in the
-  [notes on testing](../Scrapyard-Implementation-Notes.md).
+  [notes on testing](testing.md).
 - What no player has tried yet, such as a second player, is open work.
 
 ## Left on purpose

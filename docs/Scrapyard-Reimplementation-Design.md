@@ -2700,7 +2700,7 @@ core needs no test interface. Two rules follow:
 - The core never depends on its own mod name or folder, for storage paths or anything else, so
   it behaves the same when compiled as the testing mod.
 - The game follows the directory junction to the core scripts. The
-  [testing notes](Scrapyard-Implementation-Notes.md#testing-and-tooling-design-13a)
+  [testing notes](notes/testing.md#the-test-server)
   record the assembly names and the server setup.
 
 **Built to be tested.** The core is split so that most of it runs without the game:
@@ -2745,7 +2745,7 @@ far out. Two sets of tests look for that since phase 11a:
   every case. Two cases compare terrain, pieces and sites with figures recorded at the origin,
   also after a save and reload.
 
-See the [notes](Scrapyard-Implementation-Notes.md#far-from-the-origin-phase-11a) for the results
+See the [notes](notes/testing.md#far-from-the-origin) for the results
 and for the places no test would see.
 
 ## 14. Planned feature: datapad leads and deferred sites
