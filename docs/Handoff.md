@@ -22,9 +22,9 @@ both. Run `git status -sb` and `git log -6 --oneline` on `master`, here and in S
 
 **What comes next, in this order:**
 
-1. **[The questions of part 3](#phase-12-part-3).** Hendrik decides whether touching pieces
-   of a line line up in height: each may sink some way deeper to meet its neighbour. The steps between them are measured (`Steps1` and `steps.py` in
-   `SY-Phase12-Part3-Work`): 54 % of those in pipelines are over 0.5 m, and 36 % if a piece may sink 1 m deeper.
+1. **Close [part 3](#phase-12-part-3) and Phase 12.** Its questions are all answered: the last, whether
+   the pieces of a line sink to meet in height, was dropped by Hendrik. Fable reviews part 3 as a whole,
+   and the suites run with `-FarPlanet` and `-DamagedTable`. Then come the closing documents.
 2. The clean-up of doubled documentation, once Phase 12 closes.
 
 **Still open besides:** the [open player checks](#open-player-checks), most of which
