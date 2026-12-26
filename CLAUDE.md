@@ -40,8 +40,7 @@ Opus owns the documents under `docs/`. While work is under way, the
   deleting anything in the work folders.
 - **Work folders go into `Work`,** which is next to this repository. Make
   a new one there for evidence, logs, patches and copies that no commit
-  holds, named after its phase or task. Older documents name these folders
-  as if they were directly next to the repository.
+  holds, named after its phase or task.
 - Leave personal saves alone.
 - Push this repository and SY-Content together, as they need each other.
 - **Read [Testing.md](docs/Testing.md) before** running the in-game suite
@@ -90,16 +89,22 @@ Opus owns the documents under `docs/`. While work is under way, the
   - How to run tests and uploads: [Testing.md](docs/Testing.md). What is
     open: the [handoff](docs/Handoff.md).
 - **What describes a change goes into the commit of that change:** the
-  design, the guides and the notes.
-- **One closing `docs` commit per plan,** after its last review. It has
-  the results with their run ids, the outcome of the reviews, the plan's
-  status and the handoff. Don't commit them one by one before that,
+  design, the guides and the notes. So does what was learned on the way.
+- **The notes are by topic and hold no history.** They say what holds now,
+  without run ids, commits, tasks or the outcome of reviews.
+- **`docs/plans` has only plans of work under way.** One closing `docs`
+  commit per plan, after its last review, deletes the plan and brings the
+  handoff up to date. Its message has the results with their run ids and
+  the outcome of the reviews. Don't commit them one by one before that,
   unless the work stops halfway and the next session needs them.
-- **The handoff holds only what is current:** the state, the next step and
-  open checks. It has no rules, no results of finished work and nothing
-  git shows, such as what is pushed. Change it when the next step changes.
-- **When a phase closes,** after its last review, refresh the design, notes
-  and roadmap, and take the phase out of the handoff.
+- **The handoff holds what is current:** the state, the next step and all
+  open work, later features too. A known limit that stays goes to the
+  notes of its topic, under *Left on purpose*. The handoff has no rules,
+  no results of finished work and nothing git shows, such as what is
+  pushed. Change it when the next step changes. It also names the git tag
+  where the older documents can be read.
+- **When a phase closes,** after its last review, refresh the design and
+  the notes, and take the phase out of the handoff.
 
 ## Git commits
 
