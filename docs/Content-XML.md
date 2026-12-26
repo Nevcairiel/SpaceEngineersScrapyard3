@@ -9,7 +9,8 @@ Some words come up again and again:
 - **A prefab** is the game's own file with one or more grids. You make it in the game.
 - **A structure** is a prefab with the rules for how it stands on the ground. A placed structure is called **a piece**.
 - **A pool** is a list of structures from which one is drawn by chance.
-- **A slot** is a place where something else goes, inside or beside a structure.
+- **A slot** is a place where something else goes, inside or beside a structure. The piece that has the slot is the
+  **parent** of what comes there.
 - **A theme** is a whole place, such as a farm. It has an **anchor**, the piece in the middle, and slots around it. A
   theme that was placed in the world is **a cluster**.
 - **Static** is a grid that is a station. A piece whose grids are all ships, such as a vehicle, is called **loose**
@@ -51,8 +52,8 @@ MyMod
    └─ Farm.xml           further files, named in the manifest
 ```
 
-`Scrapyard/Manifest.xml` must have this name and place. A small mod needs no other file, as the manifest can hold
-content itself:
+`Scrapyard/Manifest.xml` must have this name and place. It lists your other files and holds what counts for the whole
+mod:
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
@@ -65,7 +66,8 @@ content itself:
 </ScrapyardManifest>
 ```
 
-`Scrapyard/Farm.xml` has another first element, and then the same content:
+`Scrapyard/Farm.xml` has another first element and holds the content. A small mod can write its structures, pools and
+themes into the manifest instead, below `Defaults`:
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
@@ -85,10 +87,14 @@ content itself:
 ```
 
 This is a farm on every planet with an atmosphere: a silo with one to three sheds around it, 15 to 30 m away. Replace
-the prefab names by yours. `SCRAP` is the tag of [a faction](#ship-a-faction-for-your-clusters).
+the prefab names by yours. The name is the `SubtypeId` in the prefab file, not the name of the file.
 
-To see it, load a world with Scrapyard and your mod, look for mistakes with `/sy errors`, and place it with
-`/sy theme Farm`. See [Try your content](#try-your-content).
+To see it:
+
+1. Ship the faction `SCRAP`. Copy the file under [Ship a faction](#ship-a-faction-for-your-clusters) to
+   `Data/Factions.sbc`. Without it the theme is disabled.
+2. Load a world with Scrapyard and your mod, and look for mistakes with `/sy errors`.
+3. Place it with `/sy theme Farm`. See [Try your content](#try-your-content).
 
 - **Keep the `Data` folder,** even if it is empty. Without one the game logs `MOD_CRITICAL_ERROR` with the name of your
   mod and "MOD PARTIALLY SKIPPED".
@@ -137,13 +143,14 @@ The grids of a cluster belong to the faction whose tag stands in `Owner`. Scrapy
 - `DefaultRelation` is only about other factions. It doesn't set how the faction stands to players.
 - Upper and lower case make no difference in the tag.
 - **A theme whose faction is missing, has no founder or has a player as its founder is disabled** with an error when the
-  world starts. Check the tag and `IsDefault`.
+  world starts. Check the tag and `IsDefault`. If players of that world have a faction with your tag, either they or you
+  have to take another one.
 
 ## Ids and other mods
 
-**Everything you define has an id** by which the rest of your content names it. A structure takes the name of its prefab
-if you write none. So most structures need no `Id`. It can have spaces in it, but no `/` or `,`, and no spaces around
-it.
+**Everything you define has an id** by which the rest of your content names it. A structure takes the name of its
+prefab, the `SubtypeId` in the prefab file, if you write none. So most structures need no `Id`. It can have spaces in
+it, but no `/` or `,`, and no spaces around it.
 
 - A structure and a pool can't have the same id in one mod, as `Ref` can name either. Neither can two structures: both
   are lost then. So if you need the same prefab with other settings, give one of them an `Id` of its own.
@@ -226,7 +233,12 @@ Every piece has a front and an up. They come from the prefab:
    as long as there is a Remote Control, and neither does a cockpit that is too damaged to work. Processing may remove
    the block. It still counts.
 2. **Else from the axes of that grid,** as the game does with its own stations. Build upright and with the front to the
-   grid's own front, then you need nothing more.
+   grid's own front, then you need nothing more. In the prefab file that is the side that a block without a
+   `<BlockOrientation>` faces.
+
+**To see where the front is,** use the [SY Authoring Tool](#use-the-sy-authoring-tool). Select the piece as the parent,
+put something small and loose beside it, and measure that. In the `Offset` a negative `z` means that it stands in front
+of the piece, a positive one behind it. A positive `x` is to the right, a negative one to the left.
 
 If the front is wrong, correct it on the structure:
 
@@ -271,13 +283,18 @@ between them, at the level of their feet.
 
 - **`Footprint`** replaces the box, with two corners counted from the pivot. The pivot is then the middle of the bottom
   of the new box. Use it for a long overhang: a tower crane stands better with a box around its tower only. Other pieces
-  may then stand below the overhang.
+  may then stand below the overhang. Say the box of a crane is 40 m long, from `x="-20"` to `x="20"`, and its tower
+  takes the 5 m at the left end:
 
   ```xml
   <Structure Prefab="My Crane">
-    <Footprint><Min x="-5" y="0" z="-5" /><Max x="5" y="40" z="5" /></Footprint>
+    <Footprint><Min x="-20" y="0" z="-2.5" /><Max x="-15" y="40" z="2.5" /></Footprint>
   </Structure>
   ```
+  To find the numbers, count blocks from the middle of the whole box, 2.5 m for each block of a large grid and 0.5 m for
+  one of a small grid. Or put something small and loose at the foot of the tower and measure it with the [SY Authoring
+  Tool](#use-the-sy-authoring-tool), with the crane as the parent. The `x` and `z` of its `Offset` are the middle of the
+  tower.
 - **`Pivot`** moves the point: `<Pivot x="0" y="0" z="-1.25" />` puts it 1.25 m further to the front.
 - `/sy measure parent` shows both on a build in the world.
 
@@ -314,12 +331,11 @@ least 2.5 m deep on the high side. A higher offset doesn't lift it. For less bur
 - **`MaxHeightVariation`** is how far the ground below the box may go up and down, in metres. It is 3 if you leave it
   out. For a loose piece it counts from the slope it lies on, so it says how rough the ground is and not how steep.
 
-For a building the variation is what counts, for a vehicle the slope: on an even slope 3 m are reached before 25° by
-every static piece longer than 6.4 m. The anchor decides whether a place is good at all, so its limits decide how often
-your theme finds one.
+For a building set `MaxHeightVariation`, as on a slope the ground under it soon varies too much. For a vehicle set
+`MaxSlope`. The anchor decides whether a place is good at all, so its limits decide how often your theme finds one.
 
-- **The wider a building, the rarer a place for it.** With `MaxHeightVariation="2"` one that is about 50 m from corner
-  to corner finds a place in about four of five attempts on the EarthLike planet. Smaller ones find one more often.
+- **The wider a building, the rarer a place for it.** `/sy diagnostics` shows [how often your theme found
+  one](#see-it-come-by-itself).
 - **Raise `MaxHeightVariation` only as far as the building can take it:** the height of its floor over its bottom, less
   0.5 m. A floor 2.5 m over the bottom gives 2 m. With more, ground can come up through the floor.
 - **If a building is too rare,** give its theme more `Weight`, or give the prefab a deeper foundation and then a higher
@@ -380,7 +396,7 @@ A pool gives one of its entries, by chance:
 
 A slot stands in a theme, where it counts from the anchor, or in a structure, where it goes with the structure wherever
 that is used. A hangar with a car inside is a structure with a slot, and every theme that uses the hangar gets the car.
-Messages and the authoring tool call the piece that a slot belongs to its *parent*.
+The piece that has the slot is the parent, for a slot of a theme the anchor.
 
 ```xml
 <Slot Ref="Cars" Count="1-2" Chance="0.7" Spacing="4" Required="true">
@@ -398,8 +414,8 @@ Messages and the authoring tool call the piece that a slot belongs to its *paren
 **The order counts.** Slots are placed in the order you write them, each with everything that belongs to it, so what is
 written first has the first choice of ground.
 
-**`Required="true"`** means that the owner can't stand here without this slot. The owner then tries another place, or is
-left out. For a slot of the theme or the anchor, the whole place is given up and the next one is tried.
+**`Required="true"`** means that the parent can't stand here without this slot. The parent then tries another place, or
+is left out. For a slot of the theme or the anchor, the whole place is given up and the next one is tried.
 
 - One piece that stands is enough, whatever the `Count`. If the `Chance` said no or the pool gave nothing, that is no
   failure.
@@ -410,23 +426,23 @@ left out. For a slot of the theme or the anchor, the whole place is given up and
 
 ### Scatter: somewhere around
 
-`<Scatter Distance="5-10" />` puts each piece at a random spot 5 to 10 m from the owner of the slot, on the ground
-there, facing anywhere. The distance is the open ground between the two boxes, seen from above, so it means the same
-beside a small silo and a large hangar. Each piece has 8 tries and is left out if none of them fits.
+`<Scatter Distance="5-10" />` puts each piece at a random spot 5 to 10 m from the parent, on the ground there, facing
+anywhere. The distance is the open ground between the two boxes, seen from above, so it means the same beside a small
+silo and a large hangar. Each piece has 8 tries and is left out if none of them fits.
 
-- `Yaw="90"` gives it a fixed heading: a quarter turn to the right from the way the owner faces. All such angles go from
-  −360 to 360.
-- `FaceParent="true"` turns its front to the owner. A `Yaw` then counts from there: `Yaw="180"` turns its back to the
-  owner.
+- `Yaw="90"` gives it a fixed heading: a quarter turn to the right from the way the parent faces. All such angles go
+  from −360 to 360.
+- `FaceParent="true"` turns its front to the parent. A `Yaw` then counts from there: `Yaw="180"` turns its back to the
+  parent.
 - A `Distance` above 10,000 m gives a warning, as it is mostly a mistake. The value is used.
 
 ### Pinned: at a fixed spot
 
 `<Pinned><Offset x="0" y="3" z="5" /></Pinned>` puts the pivot of the piece at this point, counted from the pivot of its
-owner. The piece follows the owner when that is tilted. Use it for what stands inside or on top of something, such as a
-car in a garage. [The authoring tool](#use-the-sy-authoring-tool) measures these numbers for you.
+parent. The piece follows the parent when that is tilted. Use it for what stands inside or on top of something, such as
+a car in a garage. [The authoring tool](#use-the-sy-authoring-tool) measures these numbers for you.
 
-- **Turn it** with `Yaw`, or with `Forward` and `Up` for any direction. Without either it looks the way its owner does.
+- **Turn it** with `Yaw`, or with `Forward` and `Up` for any direction. Without either it looks the way its parent does.
   For example, a quarter turn to the right is either of these:
 
   ```xml
@@ -439,16 +455,16 @@ car in a garage. [The authoring tool](#use-the-sy-authoring-tool) measures these
   </Pinned>
   ```
 - **Only loose pieces.** A static building pinned like this would not stay static. Pin it to the ground instead.
-- It may overlap its owner, and whatever that is pinned to. It may not overlap any other piece. Two pieces that are
+- It may overlap its parent, and whatever that is pinned to. It may not overlap any other piece. Two pieces that are
   pinned to the same building can stand on different floors.
 - A `Count` above 1 is an error, as all would stand on the same spot.
 - The slope and the `GroundOffset` don't count for it.
 - **`its Offset puts the piece far outside this structure`:** most often a sign is wrong or two axes are swapped: `y` is
   up and `-z` is forward. The slot is used as written, so if you mean it, leave it.
 
-### Pinned to the ground: beside its owner
+### Pinned to the ground: beside its parent
 
-With `OnGround="true"` the piece stands at a fixed spot beside its owner, on the ground there:
+With `OnGround="true"` the piece stands at a fixed spot beside its parent, on the ground there:
 
 ```xml
 <Pinned OnGround="true" Yaw="90">
@@ -457,13 +473,13 @@ With `OnGround="true"` the piece stands at a fixed spot beside its owner, on the
 ```
 
 This is 22 m to the left and 3 m ahead. The ground sets height and tilt, so `y` can be left out, and `Forward` and `Up`
-aren't allowed. `Yaw` turns it from the way its owner faces.
+aren't allowed. `Yaw` turns it from the way its parent faces.
 
 - **Use it for everything loose on the ground beside a building.** A plain pin takes its height from the building. On
   uneven ground the piece then floats or is buried. It can also fall over, as it appears before the server has loaded
   the ground under it.
 - The slope and the variation of the ground there have to suit the piece. There is one spot and no second try.
-- **Keep it clear of its owner's blocks yourself.** Scrapyard places the piece also inside the box of its owner, and
+- **Keep it clear of its parent's blocks yourself.** Scrapyard places the piece also inside the box of its parent, and
   doesn't check whether a wall or a roof is there. Under a low roof the two get into each other and the piece breaks. A
   building is also sunk into the ground, so there is less room below its roof than in the prefab.
 
@@ -477,17 +493,17 @@ A fence, a road or a train. The first piece starts the line, and each further on
 <Slot Ref="FencePanels" Count="3-4"><Line Yaw="90" Direction="90"><Offset x="24" z="-12" /></Line></Slot>
 ```
 
-- **Where it starts:** `Distance` puts the first piece somewhere around the owner, `Offset` at a fixed spot on the
+- **Where it starts:** `Distance` puts the first piece somewhere around the parent, `Offset` at a fixed spot on the
   ground.
 - **`Direction`** is where it runs, in degrees clockwise from the front of the first piece: 0 is ahead, 90 to its right.
   To copy a fence that stands in the game, measure its first panel with the [authoring
-  tool](#measure-an-original-build), with the placement Ground. That gives `Offset` and `Yaw`. Then look from the front
-  of this panel: if the next one stands to its right, `Direction` is 90, to its left 270, ahead of it 0. `Gap` is the
-  open space between the two, 0 if they touch.
+  tool](#measure-an-original-build), with the placement Ground. That gives `Offset` and `Yaw`. Then stand at this panel
+  and look the way it faces: if the next one is on your right, `Direction` is 90, on your left 270, ahead of you 0.
+  `Gap` is the open space between the two, 0 if they touch.
 - **`Gap`** is the open ground between two pieces, 0 if left out, or a range such as `2-4`. As it counts from edge to
   edge, pieces of different length still join.
 - **All pieces look the way the first one does.** `Yaw` and `FaceParent` turn the first. Without either it faces
-  anywhere, and the line runs in any direction, also with an `Offset`. `Yaw="0"` makes it face as its owner does.
+  anywhere, and the line runs in any direction, also with an `Offset`. `Yaw="0"` makes it face as its parent does.
 - **`NothingWeight`** in the pool leaves holes on purpose. Each hole is as wide as the piece before it. The first piece
   is never nothing.
 - The line is straight and follows the ground up and down. Every piece stands on the ground of its own spot. On uneven
@@ -506,16 +522,16 @@ or use shorter pieces.
 ### Keep pieces apart
 
 Two pieces may touch but never overlap. **`Spacing`** keeps more room. A piece has the `Spacing` of the slot it came
-from. Between two pieces the larger of their two values counts, also between a piece and its owner.
+from. Between two pieces the larger of their two values counts, also between a piece and its parent.
 
 - **If one of these two values is larger than the largest `Distance`, the piece never finds room,** and nothing warns
-  you at the load. This can also be the `Spacing` of the owner, of the `Anchor` or in `Defaults`. Make the distance
+  you at the load. This can also be the `Spacing` of the parent, of the `Anchor` or in `Defaults`. Make the distance
   larger.
 - **Pinned pieces, and the first piece of a line with an `Offset`,** stand where you put them. They only must not
   overlap others.
 - Pieces that are placed after a pinned one keep their distance from it. If they may come close to it, write
   `Spacing="0"` on the pinned slot, and they only keep their own `Spacing`.
-- The further pieces of a line with an `Offset` keep no `Spacing` from the owner of the line. From all others they do.
+- The further pieces of a line with an `Offset` keep no `Spacing` from the parent. From all others they do.
 - The pieces of one line keep no `Spacing` from each other.
 - **A scattered slot on a piece that is itself pinned inside a building** finds no room either, unless its `Distance`
   reaches outside the building. Pin it, or give the slot to the building.
@@ -641,10 +657,10 @@ whether the clusters of a theme may have one, and how it looks:
   `Salvage` and `#FFC341`.
 - How far away a marker shows and how often is the same for all themes. Only the admin can set it.
 - A structure that an admin places alone has no marker.
-- **To look at yours,** turn signals on with `/sy settings Signals.Enabled true`. Make a GPS entry in the game where you
-  stand, copy it, and go at least 3 km away from it. Type `/sy theme Farm at` with a space behind it, paste the entry
-  and send the command. The marker shows for 3 seconds in every 15, as long as you are within 8 km. When somebody comes
-  within 2 km the cluster counts as visited, and the marker is gone for good.
+- **To look at yours,** turn signals on with `/sy settings Signals.Enabled true`, which counts at once. Make a GPS entry
+  in the game where you stand, copy it, and go at least 3 km away from it. Type `/sy theme Farm at` with a space behind
+  it, paste the entry and send the command. The marker shows for 3 seconds in every 15, as long as you are within 8 km.
+  When somebody comes within 2 km the cluster counts as visited, and the marker is gone for good.
 - **A beacon in the prefab** goes on sending after the visit. If it isn't meant to be found, remove the block with a
   processing rule or save the prefab with it switched off.
 
@@ -690,7 +706,8 @@ game in your `Data/ContainerTypes.sbc`:
 `Frequency` is how often an item is drawn, compared with the others. The game's own types are in its
 `Content/Data/ContainerTypes.sbc`, and you can use them too.
 
-A loot rule says which blocks get which type. `Container` is the `SubtypeId` of the type:
+A loot rule says which blocks get which type. `Container` is the `SubtypeId` of the type. `MyLockerLoot` is a second
+type, written like the first:
 
 ```xml
 <LootRules Id="BasicLoot">
@@ -704,6 +721,9 @@ A loot rule says which blocks get which type. `Container` is the `SubtypeId` of 
   </Rule>
 </LootRules>
 ```
+
+A set does something only where it is named. For your whole mod that is `Defaults` in the manifest,
+`<Defaults Owner="SCRAP" Loot="BasicLoot">`. A theme or a structure can [name another](#which-loot-a-piece-gets).
 
 - **`Count` or `Fraction`** is how many of the matching blocks get filled in each piece. `Count="0-6"` fills any number
   from none to six, `Fraction="0.5"` half of them. A fraction is rounded to the nearest whole number, and one above 0
@@ -789,8 +809,6 @@ A datapad set has texts for the game's datapads. A rule puts them into the conta
 | Text: 999 characters, a line break counts as one | Shorten the text |
 | No emoji and no other rare character, such as old scripts | Leave them out |
 
-
-
 ### Warnings about loot
 
 - `none of the structures that can get this loot has a block the rule names`: check `Type` and `Subtype` of the rule. If
@@ -819,7 +837,8 @@ A processing rule changes a prefab as it is placed, without a change to its file
   structure with `Processing` of its own doesn't get the rules of its profile or of `Defaults`, so list those it still
   needs as well.
 - **A mistake in a set costs the whole set and every structure that uses it,** as the pieces would otherwise keep blocks
-  they should lose. This is so for an unknown element or attribute, or a rule that names nothing.
+  they should lose. This is so for an unknown element or attribute, a `RemoveBlocks` without `Name`, `Type` and
+  `Subtype`, and a `ClearInventories` where those you write are all empty.
 - **A mistyped block type or name costs nothing but the rule,** and the piece appears with the block. A type or subtype
   that the game doesn't have gives a warning, so look at the warnings in `/sy errors` too. A wrong `Name` gives none.
 - A rule picks blocks by `Name`, `Type` and `Subtype`. All that you write must match exactly, with the same capitals.
@@ -895,8 +914,8 @@ manifest `SchemaVersion` and `Id` stay as they are:
 - Write `xsi` exactly so. With another prefix `/sy errors` lists the attribute as unknown. For a file in a subfolder
   write the way to the schema, such as `../Scrapyard.xsd`.
 - Never list the schema in a `File` element. Your content works without all this.
-- If your editor adds anything else that begins with `xmlns` or `xsi:`, take it out. To inherit a value, leave the
-  attribute out.
+- If your editor adds anything else that begins with `xmlns` or `xsi:`, such as `xsi:nil="true"` on an empty element,
+  take it out.
 - Keep comments outside elements that hold text, such as `File`, `Atmosphere` and `Datapad`. A comment inside can cost
   the datapad, and in the other two the whole file.
 
@@ -918,9 +937,10 @@ says `No errors or warnings.` in the chat.
 - **An unknown name costs the smallest part it is in,** such as the entry, the slot or the rule. Correct the name first
   and load again. What seemed to be missing in that part is not reported as well, because it may be there under the
   wrong name.
-- **Three mistakes cost much more.** One in a set of [processing rules](#processing-rules) costs the whole set and every
-  structure that uses it. One in `Defaults`, other than in `Signal`, costs all content of your mod, and so does one in
-  the first element of the manifest.
+- **Some mistakes cost much more.** A slot whose `Profile` can't be found counts as `Required` if it doesn't write that
+  itself, as the profile may say so. So it costs its parent too, up to the whole theme. A mistake in a set of
+  [processing rules](#processing-rules) costs the whole set and every structure that uses it. One in `Defaults`, other
+  than in `Signal`, costs all content of your mod, and so does one in the first element of the manifest.
 - **Something that needs what was left out is left out too,** each with its own message. So begin with the first error.
   Only missing loot or datapads cost nothing else: the structure stays and gets none.
 - Warnings leave nothing out but what they name. Read them too: most of them mean that something of yours never comes or
@@ -961,9 +981,15 @@ this structure keeps its 3 m. The brackets say where a value comes from:
 ### Place it
 
 `/sy theme Farm` places a whole cluster ahead of you, and `/sy structure "My Hangar"` a single structure with what
-belongs to it. To place it elsewhere, write `at` and a place on a planet behind it, either three numbers `<x> <y> <z>`
-or a GPS entry that you copied in the game and paste there. More about both is in the [guide for
-admins](Admin-Guide.md#place-a-cluster).
+belongs to it. Both take more words:
+
+```text
+/sy theme <id> [seed <number>] [at <place>]
+/sy theme Farm seed 110 at GPS:Field:-45123.5:14700.25:-2160.125:
+```
+
+The place is on a planet, either three numbers `<x> <y> <z>` or a GPS entry that you copied in the game and paste there.
+More about both commands is in the [guide for admins](Admin-Guide.md#place-a-cluster).
 
 - **For `/sy structure` your mod needs an `Owner` in `Defaults`,** as a structure without a theme has no other source
   for its faction.
@@ -975,6 +1001,7 @@ admins](Admin-Guide.md#place-a-cluster).
 
 | The answer has | What to do |
 | --- | --- |
+| `the theme '…' is not for this planet (…), or its anchor has nothing to give here` | The [conditions](#where-a-theme-may-appear) of the theme or of all its anchors don't hold on this planet. A command keeps to them too. Go to another planet, or change them |
 | `height variation … m over MaxHeightVariation … m` | The ground is too uneven there. Try a flatter place, or raise the limit if the piece can take it |
 | `slope …° over MaxSlope …°` | Too steep. Try a flatter place, or raise `MaxSlope` |
 | `the ground under it would take … terrain samples, more than the 100000 …` | The piece is far too large. Mostly a number in its `Footprint` is mistyped |
@@ -985,17 +1012,16 @@ that failed at the last try.
 
 ### See it come by itself
 
-A command places a theme without asking how often it comes and whether it may appear on this planet by chance. To see
-that the director brings it:
+A command places the theme you name, whatever its `Weight`. To see that it also comes by itself:
 
-1. Go to a planet that suits your [conditions](#where-a-theme-may-appear), in a world that has only your content mod.
-2. The first cluster comes by itself within about a minute. `/sy clusters` lists it, with its theme, distance and
-   direction.
+1. Go to a planet that suits your [conditions](#where-a-theme-may-appear), in a new world that has only your content
+   mod. `/sy director` must answer `Director on`. If not, `/sy director on` switches it on.
+2. The first cluster comes within about a minute. `/sy clusters` lists it, with its theme, distance and direction.
 3. For the next one travel 6 km. It comes with a chance of 60 %, and not within two minutes of the last. To speed that
    up in your test world, type `/sy settings Director.SpawnChancePerTrigger 1` and
    `/sy settings Director.TravelDistanceTrigger 1000`, and load the world again.
-4. `/sy diagnostics` shows how often each theme came and how often it was tried. If yours is tried and rarely comes, its
-   anchor [finds no even ground](#how-even-the-ground-must-be).
+4. `/sy diagnostics` shows how often each theme came and how often it was tried. If yours is tried and rarely comes, or
+   none comes at all, its anchor [finds no even ground](#how-even-the-ground-must-be).
 
 ### When a changed prefab is ignored
 
@@ -1012,7 +1038,10 @@ Load the world again. If it comes back, use a copy of the prefab under another n
 - a `MaxSlope` of [30° or more](#how-even-the-ground-must-be),
 - a scattered slot whose [`Spacing` is larger than its largest `Distance`](#keep-pieces-apart),
 - a scattered slot on a piece that is itself pinned inside a building, unless its `Distance` reaches outside,
-- a `Required` slot written after optional ones, which can take its room.
+- a `Required` slot written after optional ones, which can take its room,
+- a mistyped name of a planet in [`Conditions`](#where-a-theme-may-appear),
+- a [loot rule](#what-ends-up-in-a-container) for a block that has no inventory,
+- a wrong `Name` in a [processing rule](#processing-rules).
 
 ## Measure an original build
 
@@ -1050,7 +1079,7 @@ at the right of the heading. The panel still shows the last result.
 | --- | --- |
 | Auto | Start here. On the deck of a grid it normally gives Fixed, on terrain Ground. If the support is unclear, choose a placement and click again |
 | Fixed | Keeps the full position and tilt of a loose child. It gives a [plain pin](#pinned-at-a-fixed-spot) |
-| Ground | Works out height and tilt anew from the terrain. It gives a [pin to the ground](#pinned-to-the-ground-beside-its-owner). A static child always needs it. Check the heading and the horizontal offsets |
+| Ground | Works out height and tilt anew from the terrain. It gives a [pin to the ground](#pinned-to-the-ground-beside-its-parent). A static child always needs it. Check the heading and the horizontal offsets |
 
 A new parent sets the placement back to Auto. If you see **No parent**, right-click to get to **Select Parent Grid** and
 select one.
@@ -1148,8 +1177,7 @@ yourself. Then choose Fixed if a grid alone carries it, or Ground if the terrain
 | A hook over a wall, or another support between two undersides of the build | Choose Fixed |
 | Modded blocks with an unusual shape, or terrain that is being dug | Choose the placement |
 
-Auto can overlook a very thin support. So look at the placement it shows before you use the pin. `/sy measure` in chat
-gives the number of contacts it found.
+Auto can overlook a very thin support. So look at the placement it shows before you use the pin.
 
 ### When there is no ground pin
 
@@ -1181,7 +1209,7 @@ A prefab can hold a building and vehicles that aren't joined to it, such as a br
 
 | Message | What to do |
 | --- | --- |
-| **Build too large** | At most 64 grids and 8,192 blocks. The boxes around the grids may have room for one million blocks together, for example 100 × 100 × 100. Select a smaller group |
+| **Build too large** | At most 64 grids and 8,192 blocks. The boxes around the grids may have room for one million blocks together, for example 100 × 100 × 100. If grids are only joined by connectors or landing gear, take them apart and pick one. A single build of this size can't be measured. Count its offset by hand from the [pivot](#the-pivot-and-the-box), 2.5 m for each large block, or make several prefabs of it |
 | **Partly tracked build** | A part of a spawned piece is missing or something was added to it. Spawn it again and measure that one |
 | **Detached grid** | Aim at the original section, not at a part that came off |
 | **Restore the base to a station first** | The static grid of the prefab was converted to a ship. Convert it back, or spawn it again |
@@ -1206,7 +1234,7 @@ the chat names the structure. They still copy the pin or the offset.
 
 ### Precision of copied pins
 
-The tool rounds offsets to three decimal places and directions to four, and drops zeros at the end:
+A copied pin looks like this:
 
 ```xml
 <Pinned>
@@ -1216,8 +1244,7 @@ The tool rounds offsets to three decimal places and directions to four, and drop
 </Pinned>
 ```
 
-**Paste the numbers as they are,** also when there are more digits. The tool then needs them to keep the piece in its
-place.
+**Paste the numbers as they are,** with all their digits, so that the piece keeps its place.
 
 If the parent is itself pinned at a tilt, check the whole assembly after spawning. A small change can turn a piece on
 the ground farther down the chain, especially when the piece points nearly straight up or down.
@@ -1241,13 +1268,14 @@ Park the vehicle and let the suspension settle. Select the platform with `/sy me
 and run `/sy measure fixed`. Save the vehicle for its prefab without moving it in between. It doesn't matter which of
 the two you do first.
 
-- **Small differences in the height of the suspension are normal.** The tool warns if the saved vehicle and the one you
-  measure differ by more than 20 mm. Then let it stand still for some seconds, save it again and measure again.
+- **Small differences in the height of the suspension are normal.** If you measure [with a
+  definition](#use-the-values-of-a-definition), the tool compares the vehicle with the saved prefab and warns when they
+  differ by more than 20 mm. Then let it stand still for some seconds, save it again and measure again.
 - With a fixed pin, a wheel that has turned about its axle makes no difference, neither on the parent nor on the child.
   Steering, suspension travel, an off-centre axle or blocks attached to the spinning part do.
 - The outline can change as the wheels turn, as it shows the room of whole blocks.
-- **Leave room above it.** Even a correctly placed rover can bounce as the suspension settles. With large 3×3 wheels one
-  rose by up to 0.5 m on a low floor.
+- **Leave room above it.** Even a correctly placed rover can bounce as the suspension settles, with large wheels by up
+  to half a metre.
 - **On the ground,** wheels that stand differently in the saved and the measured vehicle can shift it along a slope.
   Save and measure without moving it here too.
 - **Modded wheels that aren't round:** the pivot goes by their shorter diameter. Check how such a vehicle stands.
@@ -1287,7 +1315,9 @@ lines connect matching corners.
   wheels hang in the air: the least distance from a wheel to what is below it, looked at in a few places under each
   wheel. The vehicle drops by about that much, so lower the draft if it is more than a few centimetres. A tick can also
   be missing when the wheel does touch, for example on a moving deck.
-- **Other groups respawn** means that the prefab has groups that Ground doesn't show.
+- **Other groups respawn** means that the prefab also has vehicles or other grids that aren't joined to this build. They
+  come with it, and Ground doesn't show them. Your offset holds for all of them. Look at a spawned copy, and give them
+  no [slot of their own](#a-vehicle-inside-a-buildings-prefab).
 
 | Message | What to do |
 | --- | --- |
@@ -1339,9 +1369,10 @@ it. Going once through Inspect cancels the choice and brings the last scan back.
 In chat, use `/sy loot preview` or `/sy loot overlaps` for a piece that Scrapyard has placed. For another build name the
 set each time, for example `/sy loot preview MyMod/BasicLoot`. The short name is enough if only one mod has it.
 
-- **Selection unavailable.** means that a part of Scrapyard failed to start in this world. No scan works until that is
-  solved. Search for `Scrapyard: error:` in the game's log, which is the server's if you play on one. The newest
-  `SpaceEngineers_….log` in `%AppData%\SpaceEngineers` is that of your own game.
+- **Selection unavailable.** means that a part of Scrapyard failed to start in this world. Load the world again. If it
+  comes back, it is no fault of your content: report it on Scrapyard's Workshop page, with the lines that have
+  `Scrapyard: error:` in the game's log, which is the server's if you play on one. The newest `SpaceEngineers_….log` in
+  `%AppData%\SpaceEngineers` is that of your own game.
 - **Scrolling too fast. Try again.** Turn the wheel by one notch again.
 
 ### Read the result
@@ -1360,8 +1391,7 @@ Right-click from Preview to **Overlaps** to show just the diamonds. The totals s
 
 - **Eligible** counts blocks that could be filled. An earlier rule may skip a block and leave it for a later one. No
   view rolls loot, reads items or changes an inventory.
-- **Cluster loot pending at scan** means that the containers of the cluster weren't all filled at that moment. That
-  takes a second at most. It changes nothing in the result.
+- **Cluster loot pending at scan** means that the containers of the cluster weren't all filled yet. You can ignore it.
 - At most eight rows of rules and 48 markers fit in a result. **Omitted** says how many are missing. Use the totals for
   large builds. If markers are missing on a server, move closer and scan again. A marker also stays away when it would
   lie behind a panel, at the edge of the screen or too close to another.

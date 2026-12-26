@@ -46,7 +46,7 @@ Scrapyard alone places nothing, as the buildings and vehicles come with the cont
 
 - **Use the same version on the server and the players' games.** Players download it from the Workshop when they join. A
   dedicated server gets a new version when it is restarted. If a player's game keeps the old one, they leave, restart
-  the game and join again.
+  the game and join again. The game shows no version of a mod, so restart both if you are in doubt.
 - **You can add it to a world that exists already.** The first cluster then comes as in a new world. The order of the
   mods in the list only matters if the same content mod is [there twice](#messages-about-content).
 - **A dedicated server takes no local mods** (mods that lie only on your own disk). The game refuses every mod that has
@@ -62,11 +62,14 @@ Scrapyard alone places nothing, as the buildings and vehicles come with the cont
 **Check that it works:**
 
 1. Load the world and look into the game's log for a line such as
-   `Scrapyard content: 2 mods, 12 structures, … 0 errors`. It counts the content mods that were found.
+   `Scrapyard content: 2 mods, 12 structures, … 0 errors`. It counts the content mods that were found, without Scrapyard
+   itself. If it counts none, look at the mod list of the world. If the line is missing, look for `MOD_ERROR` as
+   described above.
 2. As an admin, type `/sy errors` into the chat. It should answer `No errors or warnings.` If there are some, most are
    for the author of the content.
-3. Go to a planet. A cluster should come [within a minute or two](#read-the-directors-status), or type `/sy content` to
-   get the ids of the themes and [place one yourself](#place-a-cluster).
+3. Go to a planet. A cluster should come [within a minute or two](#read-the-directors-status). You don't see it from
+   where you stand, as it comes at least 2.5 km away. `/sy clusters` gives its distance and direction. Or type
+   `/sy content` to get the ids of the themes and [place one yourself](#place-a-cluster).
 
 ## Set up the world
 
@@ -82,8 +85,7 @@ each one that is wrong.
 
 "Reset ownership" works for one load. The game then turns it off by itself, so the warning only tells you what has
 happened. Clusters that are placed afterwards are not touched. Only a backup of the world brings the owners back. A
-cluster that lost its owners this way stays in the list, as its grids lost them before Scrapyard started. It leaves the
-list when its grids are claimed, broken apart or removed.
+cluster that lost its owners this way stays in the list until its grids are claimed, broken apart or removed.
 
 **While nobody is on a dedicated server** with `PauseGameWhenEmpty` on, the game stops the world, and Scrapyard stands
 still with it: no cluster appears, no container is filled, and no time runs. All of it goes on when somebody joins.
@@ -103,7 +105,9 @@ them under `Director` in [the settings](#the-settings-file).
 - **Where it comes:** mostly ahead of a player who travels, between 2.5 km and 10 km away from them
   (`Director.MinSpawnDistance` and `Director.MaxSpawnDistance`). It also keeps 2.5 km from every other player
   (`Director.MinPlayerDistance`) and 300 m from all grids (`Director.MinGridClearance`), and stays out of safe zones. To
-  bring clusters closer, lower both `Director.MinSpawnDistance` and `Director.MinPlayerDistance`.
+  bring clusters closer, lower both `Director.MinSpawnDistance` and `Director.MinPlayerDistance`. If you use
+  [signals](#signals), keep both above `Signals.DiscoveryRange` or lower that too. Else a cluster counts as visited as
+  soon as it is there and never shows its marker.
 - **How many:** no new one comes for a player with 10 clusters within 15 km (`Director.MaxClustersPerArea` and
   `Director.AreaRadius`). Players who travel together share this number, and each gets clusters until the area is full.
   **There is no limit for the whole world,** so on a server that runs for long the number of clusters grows with the
@@ -121,7 +125,8 @@ them under `Director` in [the settings](#the-settings-file).
 **When no cluster comes.** For each attempt Scrapyard looks at up to 96 places around the player. On rough ground it can
 happen that none of them is even enough. The next attempt comes a little over a minute later without more travel, and
 with a theme drawn anew. Small themes find a place more easily, so they are more frequent on rough ground.
-`/sy director` shows [how a player stands](#read-the-directors-status).
+`/sy director` shows [how you stand](#read-the-directors-status), and `/sy diagnostics` how each player stands and why
+the last attempt failed, for example because the area is full.
 
 **How it appears.** The main piece of a cluster comes first and the others follow, mostly within a second. The first use
 of a piece after a start of the server takes longest, and the first cluster can cause one short hitch. That is normal.
@@ -130,9 +135,11 @@ The containers are filled a few ticks after the last piece.
 **If the server stops while a cluster is being placed,** the missing pieces don't come later. If it stops in the short
 time before the containers are filled, those that are left stay as the author saved them. The same holds if you load a
 save that was made in such a moment. A save while the world goes on does no harm. To stop without this, switch the
-director off with `/sy director off` and wait until `/sy director` shows `0 active jobs`.
+director off with `/sy director off` and wait until `/sy director` shows `0 active jobs`, until each cluster placed by
+command has given its [second answer](#place-a-cluster), and until no line of `/sy clusters` has `[loot due]`.
 
-**To have no loot at all,** set `Loot.ContainersPerTick` to 0.
+**To have no loot,** set `Loot.ContainersPerTick` to 0. From the next load of the world Scrapyard then puts nothing into
+the containers of new clusters. What the author saved in them stays there.
 
 ### Trees at a cluster
 
@@ -164,7 +171,8 @@ which grids belong to it. When none of them counts any more, the cluster has *en
 
 **A grid counts no more as long as a player owns one block of it,** also while that player is offline. If that block is
 ground off while the cluster still lives, the grid counts again, as long as another block of it has an owner. It also
-counts again when the game has given that player a new identity, as the block then belongs to nobody who plays.
+counts again when the game has given that player a new identity, as the block then belongs to nobody who plays. That can
+take until the next load of the world.
 
 **A grid counts no more for good:**
 
@@ -225,13 +233,11 @@ right. A mod can't correct this. Setting the option to 100 % does.
 
 **No markers at all,** though signals are on:
 
-- The player's game may have another version of Scrapyard than the server. The log then has
-  `incompatible signal protocol from server` (player) or `from client` (server). [Update the mod](#install-it) on both
-  and join again.
-- The log says `signal set exceeds 64 messages`: there are thousands of clusters around the player that nobody has
-  visited. Lower `Signals.VisibleRange`, or remove some of them.
-- The log says `signal registration capacity reached`: 256 players get markers already. Another one gets them when
-  somebody leaves.
+- The player's game may have another version of Scrapyard than the server. The log of the player's own game then has
+  `incompatible signal protocol from server`, or that of the server `incompatible signal protocol from client`. [Update
+  the mod](#install-it) on both and join again.
+- The log of the server says `signal set exceeds 64 messages`: there are thousands of clusters around the player that
+  nobody has visited. Lower `Signals.VisibleRange`, or remove some of them.
 
 ## Factions and block limits
 
@@ -325,7 +331,8 @@ different names if each should have its own settings.
 **After an update of the mod** an old file still shows the old descriptions and the old defaults, and lacks new
 settings. A setting that is a comment uses the new default all the same. If you change a setting in chat whose default
 has changed since, a second block with the new text is added. The old one stays as a comment and does no harm. To see a
-fresh file, copy yours, stop the world, remove the file and load the world. Then put your values back.
+fresh file, copy yours, stop the world, remove the file and load the world. Then put your values back in chat, or stop
+the world again and do it in the file.
 
 ## Change settings in chat
 
@@ -415,7 +422,7 @@ The settings file describes each setting. For some it helps to know what they co
   value hides more of a building, and the ground can then come up through its floor. Keep it well below 2.5 m, the
   height of one large block.
 - **`Spawn.PieceTimeoutTicks` (600)** is how long a piece may take to appear. Raise it on a slow server if the log often
-  says `it was not created in time` or `gave up on the spawn of …`.
+  says `gave up on the spawn of …`, or `it was not created in time`. The second one comes only [with debug on](#logs).
 
 ## Commands
 
@@ -526,8 +533,9 @@ be missing. Its loot is drawn anew each time.
 
 ## List and repeat clusters
 
-`/sy clusters` lists the clusters around you, the nearest first and at most ten. To see further ones, go nearer to them
-and ask again. Without `within <metres>` it looks 10,000 m far. A line looks like this:
+`/sy clusters` lists the clusters around you, the nearest first and at most ten. Without `within <metres>` it looks
+10,000 m far. `/sy clusters within 200000` looks over a whole planet, but still shows the ten nearest only. To see
+further ones, go nearer to them and ask again. A line looks like this:
 
 ```text
 #3: Farm (ScrapyardExample), seed 110, 16 grids, 12 counting, 523 m NE
@@ -540,7 +548,7 @@ and ask again. Without `within <metres>` it looks 10,000 m far. A line looks lik
   the mod HUD Compass from the Workshop, as the game itself has no compass. Without it, go some way in one direction and
   ask again. If the distance falls, you are on the right way.
 - **`[loot due]`** means that its containers are not filled yet. That usually takes a few ticks.
-- **`placing`** means that its pieces are still being built.
+- **`placing`** means that its pieces are still being built. `/sy director` calls this `spawning`.
 
 The first line of the answer counts the live clusters in this distance, and the ended ones whose place is still
 remembered. If you have no place in the world, for example while you are dead, you get the ten oldest without distances.
@@ -571,7 +579,8 @@ There is no command for it. Remove its grids yourself:
 3. Aim at one grid after the other and press Ctrl + X, which cuts it out of the world. The grids of a cluster have the
    faction of the content mod as their owner. Fences and other parts without a terminal have no owner.
 4. Ask `/sy clusters` again. The line of the cluster shows how many of its grids still count. When the last one that
-   counts is gone, the cluster leaves the list.
+   counts is gone, the cluster leaves the list. To go through a whole planet, take `/sy clusters within 200000`, remove
+   the nearest, and ask again from there until none is left.
 
 You can also delete grids in the list on the admin screen. It shows the names that the grids got in the prefabs, which
 often aren't the ids of the structures, and one click also removes what is connected to the grid. Don't use "Remove
@@ -590,8 +599,9 @@ You: 4210/6000 m, cooldown 87 s
 ```
 
 - **`0 active jobs`** means that no cluster is being placed by the director at the moment.
-- **`4210/6000 m`** is how far you are from where you were when the last cluster came for you, along the ground. It is
-  not the way you went, so it falls when you turn back.
+- **`4210/6000 m`** is how far you are, along the ground, from where you were when the last cluster came for you or the
+  chance last said no. It is not the way you went, so it falls when you turn back. If it starts again from 0 and no
+  cluster came, the chance said no.
 - **`new to the director`** or **`no travel point`**, with **`first attempt free`**, stands there until your first
   cluster came. That one needs no travel and no chance roll. **`travel point on another planet`** counts as far enough.
 - **`placing`** means that a place for your next cluster is being looked for, **`spawning`** that its pieces are being
@@ -614,8 +624,10 @@ comes until there is room. What comes after that is under [Where and when cluste
 appear](#where-and-when-clusters-appear).
 
 **`last: the area is full (12 of 10)`** in `/sy diagnostics` counts live clusters and also those that ended a short time
-ago, whoever placed them. So it can show in a place where hardly any cluster is left. An ended one counts for ten
-minutes. Wait, or raise `Director.MaxClustersPerArea`, which counts from the next load.
+ago, whoever placed them. So it can show in a place where hardly any cluster is left. The first line of
+`/sy clusters within 15000` tells both numbers. An ended one counts for ten minutes, so wait if most of them have ended.
+If they are live, travel on, or remove some, which then also count for ten minutes more. Or raise
+`Director.MaxClustersPerArea`, which counts from the next load.
 
 **After `off`** a cluster whose pieces are already being built is finished. One that is still looking for a place is
 given up. The pauses run on. **After `on`** nothing comes at once. Each player's turn comes within 15 seconds.
@@ -636,8 +648,9 @@ text.
 - **`Reports unavailable. Retry once connected.`** can come right after joining. Wait a few seconds. If it stays,
   Scrapyard failed to start. The log of the server [says why](#commands).
 - **`/sy errors` with nothing to list** says `No errors or warnings.` in the chat and copies nothing.
-- **`Report exceeds 240 KiB`** means that you get nothing of it. Ask for less, for example one group of settings, or
-  look into the log of the server.
+- **`Report exceeds 240 KiB`** means that you get nothing of it. Of the settings, ask for one group. The errors and
+  warnings are also in the log of the server, from the start of the world. The ids of a mod's content are in its files.
+  If `/sy diagnostics` is too long, only `/sy director` is left, which shows how you stand yourself.
 
 **Before you post a report in public:** `/sy diagnostics` has the names of the players, and for those who are offline
 the number of their identity in this world. Take the names out if your players don't want them there. No report has
@@ -669,7 +682,8 @@ The tool is for authors who measure builds for their content. You don't need it 
 
 ## Logs
 
-Scrapyard writes into two logs, always on the server:
+Scrapyard writes into two logs on the server. Only a few lines about signals can also be in the log of a player's own
+game.
 
 - **The game's log** gets the start, the commands that place a cluster or change something, and all warnings and errors.
   To find its lines, search for `Scrapyard`.
@@ -733,7 +747,8 @@ In the log they come only with debug on. The first also stands behind `last:` in
     the theme needs flatter land than there is, and only its author can change that.
   - `players` or `grids`: many players or much building around the player. It gets better when they travel on. Else
     lower `Director.MinPlayerDistance` or `Director.MinGridClearance`.
-  - `clusters`: the ground around is full of clusters. [Remove some](#remove-a-cluster), or let the player travel on.
+  - `clusters`: the ground around is full of clusters. [Remove some](#remove-a-cluster), whose places are free again
+    after ten minutes, or let the player travel on.
   - `safezones`: large safe zones lie around the player. Nothing helps but to travel on.
 - `earlier rejections: …, the ground 5, less complete 2`: a place was found, so nothing needs doing. Before it, 5 places
   failed for the ground, and 2 had room for no more pieces than the one that was built.
