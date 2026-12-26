@@ -18,11 +18,7 @@ on purpose* of its topic. The rules are in [CLAUDE.md](../CLAUDE.md), how to run
 The engine is complete for a first release, and the old Scrapyard is converted to it in SY-Content. Run `git status -sb`
 and `git log -6 --oneline` on `master`, here and in SY-Content.
 
-**What comes next, in this order:**
-
-1. **The [clean-up of the documentation](plans/2026-12-26-docs-clean-up.md).** The plan is approved. Its scripts and
-   lists are in the work folder `SY-Docs-Work`.
-2. **[The wiki](#the-wiki)** for admins and authors.
+**What comes next: [the wiki](#the-wiki)** for admins and authors. It has no plan yet.
 
 **The builds on the Workshop are old.** The Unlisted test item of the core has `979c636`, and no later code was
 uploaded. Since then a player can notice that 96 places are tried for a cluster, that trees are cleared, that a line by
@@ -57,6 +53,8 @@ the schema and every command has an entry, and when its examples load without er
   written there directly. Or they stay in this repository, are reviewed with the code, and a script or a GitHub Action
   publishes them.
 - A unit test can hold the pages to the code: every name in `KnownNames` has an entry, and every XML example loads.
+- `links.py` in the [archive](#work-folders), under `SY-Docs-Work`, checks every link and heading in both repositories.
+  With `common.py` beside it, it runs from a folder in `Work`.
 
 ## For Hendrik to decide
 
@@ -191,16 +189,16 @@ Hendrik has approved none of these yet. The design is made for the first four.
 - **The schema on the web.** Whether `Scrapyard.xsd` is hosted somewhere, so that content mods need no copy, is decided
   with the publishing. Hendrik wants nothing done about it until then.
 - **The Workshop.** The release needs items of its own, separate from the test items, and Hendrik's approval for each
-  upload. The converted mod has no item yet.
+  upload. The converted mod has no item yet, and the tool for uploads takes only the core and the example so far.
 
 ## Work folders
 
-The folders in `Work` hold evidence, patches and logs that no commit has. **Ask Hendrik before deleting any.** The
-copies of the repository in them were removed. What no commit holds of them is in the `CleanedCopies` archives there,
-and each `README.txt` explains it.
+The folders in `Work` hold what is still needed and no commit has. **Ask Hendrik before deleting any.** The evidence of
+the finished phases was deleted.
 
-The evidence can go with the clean-up of the documents. **These are still needed:**
-
+- **`SY-Archive`** has all patches, scripts and written reports of that time. `PATCHES.md` says what each patch measured
+  and which commit it applies to. The older archives, `CleanedCopies*.zip` and `DevServerProbes-2026-12-25.zip`, are in
+  the folders they came from. A `README.txt` beside each explains it.
 - `SY-Phase10-Work`: `Publisher`, the tool for uploads to the Workshop, and `Workshop`, from which its `PublishProbe.cs`
   takes the probe.
 - `SY-Phase11-Work`: `Task13\Step4\Step4f`, the recordings of the parked rovers. Its scripts also read the three
@@ -211,6 +209,4 @@ The evidence can go with the clean-up of the documents. **These are still needed
 - `SY-Phase12-Part2-Work`: `stage_tour.py`, `load.ps1` and `Tour.md`, to make a world to look at, and `make_trial.py`
   and `read_trial.py`, to try how pieces of track join.
 - `SY-Phase12-Part3-Work`: `Best1` and the three `Closing1` with the scripts beside them, to compare the next runs with.
-- `SY-Docs-Work`: `findings-code.md`.
-- The archives `CleanedCopies*.zip` and `DevServerProbes-2026-12-25.zip`, which hold what no commit has, with the
-  `README.txt` beside them.
+- `SY-Docs-Work`: `findings-code.md`, the list of [texts and comments](#for-hendrik-to-decide) to look at.
