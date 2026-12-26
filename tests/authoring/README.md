@@ -31,12 +31,10 @@ errors. The log gives contact counts and signed gaps in millimetres.
 Check the sample distribution as well as the verdict. The terrain
 and mixed placements depend on the stock EarthLike height map.
 
-The checked-in fixture covers the eight targets above. Separate Task 1
-fixtures under `SY-Phase11-Work\Task1` tested a wheel on a static
-chassis (`GroupCheck`), the saved station (`StationCheck`) and the
-distant server ray (`Final-J`). What the ray showed is under
+The checked-in fixture covers the eight targets above. A wheel on a
+static chassis, the saved station and a distant ray of the server were
+tried with fixtures that are not kept. What the ray showed is under
 [Selecting live builds](../../docs/notes/authoring.md#selecting-live-builds).
-Tasks 8 and 9 should cover these cases in the production tests.
 
 ## Local visual check
 

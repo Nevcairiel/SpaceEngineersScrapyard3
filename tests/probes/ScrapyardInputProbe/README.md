@@ -3,8 +3,28 @@
 This disposable offline probe records the callbacks visible to a local mod.
 It has no Scrapyard runtime, tool actions, clipboard access, input blocking
 or networking. Select, Adjust, B and Measure are trial labels only.
-Use [the approved procedure](../../../docs/plans/2026-12-18-phase-11-task-13-ground-contact.md#4b-stock-client-input-probe)
-for the full acceptance criteria. Leave handheld Ground disabled.
+The tool's rules for the wheel are in `WheelInput` and `GroundInput`. If a
+run contradicts one of them, change the unit tests of that rule first.
+Never upload the probe to the Workshop.
+
+## What a run must answer
+
+- The direction and the units of the wheel, which resets are seen and
+  which are missed, which signals of a paste can be used, what replaces
+  a blocked gesture, and what a conflicting Reload binding does.
+- Whether a real turn back to a total of exactly 0 can be told from a
+  reset. It counts as real only if the probe tells the two apart every
+  time: with equal steps up and down, in both orders, after focus
+  returned, with focus lost and with input disabled. Otherwise the tool
+  skips that step, says so and waits for a sample without movement.
+- That Ctrl, Alt, Look Around, a gamepad used last (`IsJoystickLastUsed`)
+  and a conflicting Reload stop the wheel. Clicks and the wheel do
+  nothing in chat, menus and pause, with a hidden HUD, with another
+  tool, as spectator and without focus.
+- That a paste causes no Inspect, no Clear and no write to the clipboard.
+  One of them fails the run. Without a reliable signal that the whitelist
+  allows, the gesture stays off. Bring the trace and the alternatives to
+  Hendrik.
 
 ## Prepare a fresh copy
 
@@ -43,8 +63,9 @@ Exit without saving.
    losing focus in both directions. Return while still scrolling. Compare
    chat, menu, pause, hidden HUD, spectator, unequipped and another tool.
    Try a quick spin, partial turns if supported and changing Shift during
-   a spin. Use `/syi b` for uninterrupted bursts to compare with the 4a
-   pending-reply tests. This probe sends no server requests.
+   a spin. Use `/syi b` for uninterrupted bursts to compare with the unit
+   tests of `GroundInput` for a pending reply. This probe sends no server
+   requests.
 3. Test first and third person, zoom, Ctrl, Alt, Ctrl+Alt rotation speed,
    Look Around and Reload. Record original bindings before remapping.
    Try primary, secondary, modifier, mouse and conflicting assignments,
@@ -57,9 +78,9 @@ Exit without saving.
    Repeat with `/syi measure` for a passive baseline. Separately observe
    the existing Measure tool in the unmodified local test build. A label
    cannot show Inspect, Clear or a clipboard write. Any unintended action
-   fails acceptance. Step 4c will protect both Measure and Ground.
-   Repeat with a parent selected and verify that paste leaves the
-   parent, From/Child mode and placement unchanged.
+   fails the run, in Measure, Ground and Loot alike. Repeat with a parent
+   selected and verify that paste leaves the parent, From/Child mode and
+   placement unchanged.
 
 ## Read the evidence
 

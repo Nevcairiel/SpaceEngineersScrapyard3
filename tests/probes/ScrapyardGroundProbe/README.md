@@ -16,12 +16,12 @@ Only the generated ScrapyardSignalProbe directory is a package. Build
 with the installed game assemblies and MDK analyzers.
 
 Run the suite from the generated Suite directory on the isolated dev
-server per the Phase 11 handoff. Preserve the previous test storage,
-collect both reports and the current log ranges, then restore the
-normal mod links and verify shutdown. The in-game loop uses one real
-planet on both sides and substitutes a map site for live timing.
-The separate live-selection case checks real wheels, split and close.
-These runs cannot measure network delay or a stock client's map.
+server as [Testing.md](../../../docs/Testing.md) says. Preserve the
+previous test storage, collect both reports and the current log ranges,
+then restore the normal mod links and verify shutdown. The in-game loop
+uses one real planet on both sides and substitutes a map site for live
+timing. The separate live-selection case checks real wheels, split and
+close. These runs cannot measure network delay or a stock client's map.
 
 ## Stock guest
 
@@ -95,17 +95,38 @@ python -B analyze.py guest.log server.log QUICK_GUID --quick-only
 python -B analyze.py guest.log server.log TIMING_GUID --quick-run QUICK_GUID
 ```
 
-If the quick logs are separate, add `--quick-guest earlier-guest.log`
-and `--quick-server earlier-server.log` to the last command. The analyzer
-checks Inspect and Copy surveys against each other and across runs.
-The timing report lists cold time, warm median, nearest-rank p95 and
-maximum in ticks and milliseconds, timed bytes and terrain calls.
-The adjustment comparisons pool 180 warm pairs per fixture and load.
-A faster action must save at least one median update and at least
-1000/60 minus 2 ms. The allowance never excuses a worse p95 tick count.
-B must also have no median regression beyond the same allowance and
-must eliminate repeated terrain work. See the approved revision for
-the comparison order and the three-of-four requirement.
+If the quick logs are separate, add `--quick-guest earlier-guest.log` and
+`--quick-server earlier-server.log` to the last command. The analyzer
+checks Inspect and Copy surveys against each other and across runs. The
+timing report lists cold time, warm median, nearest-rank p95 and maximum
+in ticks and milliseconds, timed bytes and terrain calls. The adjustment
+comparisons pool 180 warm pairs per fixture and load. A faster action must
+save at least one median update and at least 1000/60 minus 2 ms. The
+allowance never excuses a worse p95 tick count. B must also have no median
+regression beyond the same allowance and must eliminate repeated terrain
+work. The order below was set before the measurement and is what
+`analyze.py` does:
+
+1. B is compared with A. In each fixture, action and load its median
+   saving is at least 0 ticks and at least -2 ms, and it asks the terrain
+   less often over the whole sequence. If A is invalid there is no
+   verdict. If B fails, A stays and C and D are out, as both fall back
+   to B.
+2. C must win the adjustments against B. D must win them against B, and
+   Inspect against C if C qualified, otherwise against B.
+3. A win is a median saving of at least one tick and of at least
+   1000/60 minus 2 ms in the same fixture, in at least three of the four
+   fixtures, idle and loaded each by itself. Half a tick is never
+   rounded up.
+4. An arm is out if its p95 is higher in ticks, or higher by more than
+   2 ms, in any fixture, action or load, against A or against the arm it
+   is compared with.
+5. Of those that qualify, D goes before C and C before B.
+
+The first round is a cold start and is left out of the pairs. The 2 ms
+are about 12 % of an update. Without them jitter of 0.02 ms decided.
+An adjustment under load is about 21 updates faster by design, as it
+goes past the queue, so always read the idle result beside it.
 
 Use the verdict as a timing candidate only. Check parity, lifecycle,
 Copy safety and visible hitches separately. Same-machine tests leave
