@@ -66,9 +66,6 @@ Hendrik has approved none of these yet. The design is made for the first four.
 
 ## Before a public release
 
-- **[The tool without admin rights](notes/testing.md#the-tool-without-admin-rights).** The check is due, as the tool has
-  a new subtype. Load a save with a tool of the old subtype in the same session. By the game's code it vanishes from
-  inventories and toolbars.
 - **The schema on the web.** Whether `Scrapyard.xsd` is hosted somewhere, so that content mods need no copy, is decided
   with the publishing. Hendrik wants nothing done about it until then.
 - **The Workshop.** The release needs items of its own, separate from the test items, and Hendrik's approval for each

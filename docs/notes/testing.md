@@ -966,8 +966,10 @@ with core and example. Look first that the places are free.
 
 ### The tool without admin rights
 
-It is needed again when the subtype of the tool changes. On a dedicated server that was just started, with something
-known in the clipboard:
+It is needed again when the subtype of the tool changes. With `SYAuthoringTool` it was left out on purpose: the way the
+tool is hidden and refused was only read in the code.
+
+On a dedicated server that was just started, with something known in the clipboard:
 
 1. Join without admin rights and without the tool. `/sy tool` as the first command gives a private refusal and no item,
    and a connected admin sees nothing. Further refusals of this session are silent. In the G menu neither the search nor
