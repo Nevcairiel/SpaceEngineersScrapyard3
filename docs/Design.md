@@ -242,18 +242,18 @@ its heading.
 - A piece whose pivot was moved outside its box can't lie where it would reach further from the pivot than `MaxSlope`,
   `MaxHeightVariation` and its height allow.
 
-**Small grids are never set into the ground.** They can't be static, and the ground pushes a loose grid out violently.
+**Small grids are never set into the ground.** They can't be static, and the ground pushes a dynamic grid out violently.
 
-- A piece that is all loose is raised, so nothing of it is in the ground.
+- A piece that is all dynamic is raised, so nothing of it is in the ground.
 - A small grid that belongs to a static piece moves with it and can't be lifted alone. Where one would end up more than
-  0.05 m below the ground, the piece doesn't stand there. A large loose grid isn't checked at the site.
+  0.05 m below the ground, the piece doesn't stand there. A large dynamic grid isn't checked at the site.
 
 **The limits.**
 
 - `MaxSlope` is the tilt of the plane that fits all samples best, so one bump or hole hardly changes it. The default of
   25° is a last check, so that nothing is spawned where it is hard to reach, and it stays under the 30° from which most
   planets add surface detail that the engine doesn't see ([§5.2](#52-choosing-a-site)). Content may set more.
-- `MaxHeightVariation` is the difference between the highest and the lowest sample. For a loose piece the samples are
+- `MaxHeightVariation` is the difference between the highest and the lowest sample. For a dynamic piece the samples are
   first measured from that plane, as [its author is told](Content-XML.md#how-even-the-ground-must-be).
 - Heights are measured along the up at the pivot. So level ground reads as dropping towards the ends of a long piece:
   150 m from the pivot by 0.19 m on a planet of 60 km, and by 1.2 m on a moon of 9.5 km.
@@ -328,7 +328,7 @@ slope.
 therefore drawn from the part of `Distance` that the spacing leaves. A piece at a fixed spot stands where the author
 said and only must not overlap others.
 
-**A plain pin takes only loose pieces.** A piece with a static grid would touch no terrain there, and the game doesn't
+**A plain pin takes only dynamic pieces.** A piece with a static grid would touch no terrain there, and the game doesn't
 keep such a grid static.
 
 **A heading** counts from that of the parent, or with `FaceParent` from the direction towards the parent: in a ring the
@@ -664,7 +664,7 @@ spot.
      back to its own pivot.
 3. **Ground checks** for each piece that stands on terrain: height variation, slope, and the small grids of a static
    piece. Those are checked with samples of their own, wherever they are, also outside a narrowed footprint. As a static
-   piece is sunk, this is what limits such structures on slopes. The small grids of a *loose* piece outside a narrowed
+   piece is sunk, this is what limits such structures on slopes. The small grids of a *dynamic* piece outside a narrowed
    footprint aren't checked. Where the terrain can't be read, the piece fails. A static piece needs no check that it
    reaches the ground, as it always does.
 4. **The result** is the list of pieces in the order they were placed, each with its structure, slot, parent and world
@@ -734,14 +734,14 @@ Steps 1 to 4 are pure data work and run in the background. Nothing is written in
 **Order.** The anchor comes first and alone, so an anchor that fails leaves nothing behind. Every other piece is started
 once the piece it hangs on is in the world, so a pinned piece is never dropped onto nothing.
 
-**A loose parent is held until its pinned pieces are in.** It would settle, slide or roll before they come, and they
+**A dynamic parent is held until its pinned pieces are in.** It would settle, slide or roll before they come, and they
 would arrive where it no longer is. Each of its grids is put back where it came, at rest, in every tick, until the last
 pinned piece is in the world or has failed.
 
-**A loose piece on the terrain is held until it has ground.** The planet builds collision only around loose grids, so
-out at spawn distance there may be none yet, and the piece would sink in. Adding the static pieces first doesn't help,
-and asking the planet for the collision (`PrefetchShapeOnRay`) works only after its first sector of the session. The
-hold needs neither. It lasts 2 to 13 ticks ([notes](notes/grids.md#how-the-planet-makes-it)).
+**A dynamic piece on the terrain is held until it has ground.** The planet builds collision only around dynamic grids,
+so out at spawn distance there may be none yet, and the piece would sink in. Adding the static pieces first doesn't
+help, and asking the planet for the collision (`PrefetchShapeOnRay`) works only after its first sector of the session.
+The hold needs neither. It lasts 2 to 13 ticks ([notes](notes/grids.md#how-the-planet-makes-it)).
 
 **Failures.** A piece that fails is left out with every piece that hangs on it, and the cluster keeps the rest. One that
 isn't in the world after `Spawn.PieceTimeoutTicks` has failed too, and the wait for a placeholder counts.
@@ -764,17 +764,17 @@ together.
 
 What this gains is in the [notes](notes/grids.md#what-loading-costs).
 
-**Trees.** A loose piece set on a tree is thrown and loses blocks, so the engine clears the trees where the pieces of a
-cluster stand. What an author and an admin see of it is in their guides
+**Trees.** A dynamic piece set on a tree is thrown and loses blocks, so the engine clears the trees where the pieces of
+a cluster stand. What an author and an admin see of it is in their guides
 ([author](Content-XML.md#what-happens-when-a-piece-appears), [admin](Admin-Guide.md#trees-at-a-cluster)).
 
 - *Which:* trees with their foot in the box of one of a piece's grids, seen from above in its own frame, or within 2.5 m
   of it, and up to 10 m below or above it.
 - *When:* from the start of the job until 600 updates after its end, once in each sector of the surface that is loaded
-  with its collision. A loose piece loads its own ground some updates after it comes, and that mostly covers the
+  with its collision. A dynamic piece loads its own ground some updates after it comes, and that mostly covers the
   buildings of its cluster too.
 - **Only where the ground is loaded** (Hendrik's decision). The engine loads none for it. That would need a short-lived
-  loose object at every building, which wasn't tried.
+  dynamic object at every building, which wasn't tried.
 - **A player who has the ground already keeps seeing the tree** until they join again. Clearing it on their client would
   need a message of its own for few cases: the director spawns 2.5 km from every player, so it is mostly a command with
   `here`.
@@ -790,7 +790,7 @@ after creating a grid that lost blocks, the engine makes the game do that check 
 largest part stays the grid, and every other part becomes one of its own, or is deleted when it can have no physics. The
 old content relied on this: blocks named `DeleteThisBlock` held parts together until a player came near.
 
-- A part of a static grid that is not at the ground turns loose and falls, unless the game's setting for unsupported
+- A part of a static grid that is not at the ground turns dynamic and falls, unless the game's setting for unsupported
   stations is on. The game asks for any ground in the boxes of the blocks, grown by 0.12 m. In a test a part stayed
   static up to 1 m above the ground and fell from 1.5 m.
 - A part is a grid that the engine didn't ask for, so it isn't held for ground. The engine adds it to its piece in the
@@ -829,7 +829,7 @@ it is written is in [Ship a faction for your clusters](Content-XML.md#ship-a-fac
    - A fill to which the game added nothing is no error. The block gets no datapad.
    - Which datapads were used is kept per cluster, so none comes twice in one.
    - Nothing of loot is saved, and nothing is continued after a load.
-3. **Loose grids** may settle, slide or roll on uneven ground. That is accepted: on a bad slope it adds to immersion.
+3. **Dynamic grids** may settle, slide or roll on uneven ground. That is accepted: on a bad slope it adds to immersion.
 4. **No spawn protection** (Hendrik's decision). Grids are created with block damage on. Protection was meant to keep a
    vehicle from breaking while it settles.
    - *The game offers no clean way.* A grid created with block damage off never takes collision damage again in that
@@ -1043,8 +1043,8 @@ the [notes on authoring](notes/authoring.md). The decisions:
   hinges or wheels are one piece. Connectors and landing gear don't join, so a car parked in a hangar is a piece of its
   own.
 - **The placement is chosen by what carries the child.** A child with a static grid always goes to the ground. For a
-  loose one the server looks at up to 24 positions with at most 72 casts, a budget that Hendrik set. If grid and terrain
-  can't be told apart for sure, the author chooses. When a contact counts is in the
+  dynamic one the server looks at up to 24 positions with at most 72 casts, a budget that Hendrik set. If grid and
+  terrain can't be told apart for sure, the author chooses. When a contact counts is in the
   [notes](notes/authoring.md#when-a-contact-counts).
 - **A piece that the engine still tracks is measured with its own definition,** as the record names its structure and
   the index of each grid. Everything else is measured as it stands.
@@ -1097,11 +1097,11 @@ storage, for this load and the one before.
 | Discovery of signals | every 120 ticks, one distance for each pair of a living player and an undiscovered cluster |
 | Delivery of signals | in the same sample, up to 64 messages of 4096 bytes for a player. An unchanged set is sent again after 1800 ticks |
 
-The engine runs nothing per grid and tick once a cluster stands. Only at the spawn are loose pieces held for their
+The engine runs nothing per grid and tick once a cluster stands. Only at the spawn are dynamic pieces held for their
 ground and for what is pinned on them, and trees are looked for until 600 updates after it. The grids themselves cost
-what any grid costs. Every loose grid keeps the physics of the planet active around it for as long as it exists, so the
-number of loose pieces matters more than that of static ones. Work in the background is allowed only for pure data,
-never for anything that touches the live game.
+what any grid costs. Every dynamic grid keeps the physics of the planet active around it for as long as it exists, so
+the number of dynamic pieces matters more than that of static ones. Work in the background is allowed only for pure
+data, never for anything that touches the live game.
 
 **Why samples.** They are simple to count, and no job is decided by them. The limit is soft: a step tries one spot at
 least and stops after the first that reaches the budget. A spot without a sample counts as one. A candidate costs 1, a
@@ -1159,7 +1159,7 @@ appears over a few ticks. At 2.5 km or more nobody sees that. The engine doesn't
   - *Coverage,* a smallest and a largest share of water in the area. MES samples it at 12 distances 1 km apart in
     several directions around the player. A theme that can only stand on or in water also needs some near: MES asks for
     a share of at least 0.1.
-  - *Static or not:* MES makes every installation on land or the sea floor static and leaves one on the surface loose,
+  - *Static or not:* MES makes every installation on land or the sea floor static and leaves one on the surface dynamic,
     so that it floats. Here that is up to the prefab. What a floating piece needs is decided when it is built, and so
     are the names in the content.
   - In MES the names are `InstallationSpawnsOnDryLand` (on by default), `InstallationSpawnsOnWaterSurface`,
@@ -1203,7 +1203,7 @@ appears over a few ticks. At 2.5 km or more nobody sees that. The engine doesn't
 - **The core** is the engine, without content and test code.
 - **The example** has a few real prefabs of Scrapyard and content files that use the main features: both ways to find
   "up", pinned pieces on pinned pieces, lines in a ring and at an offset, and pieces with rotors and wheels, static and
-  loose. It names a prefab of the base game too, as an upright build without a cockpit.
+  dynamic. It names a prefab of the base game too, as an upright build without a cockpit.
 - **The example add-on** extends content of the example, so that what one mod may do to another's is tested with real
   files.
 - **The testing mod** is the core's source with tests, compiled as one mod.

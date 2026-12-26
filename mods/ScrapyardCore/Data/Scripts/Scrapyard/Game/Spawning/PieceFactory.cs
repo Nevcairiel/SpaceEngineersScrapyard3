@@ -9,7 +9,7 @@ using VRage.Utils;
 
 namespace Scrapyard.Game.Spawning
 {
-    /// <summary>Creates pieces in the game, gives the placeholders to those that wait for one, and holds the loose ones until they have ground or as their jobs say. Game thread only.</summary>
+    /// <summary>Creates pieces in the game, gives the placeholders to those that wait for one, and holds the dynamic ones until they have ground or as their jobs say. Game thread only.</summary>
     public sealed class PieceFactory : IPieceFactory
     {
         private readonly PrefabLoader _loader;

@@ -425,8 +425,8 @@ the [admin guide](../Admin-Guide.md).
 - **Trash removal (`TrashRemovalEnabled`).** The rest of the trash logic was not read.
   - By the settings' defaults (`TrashFlags` 7706, `BlockCountThreshold` 20, `PlayerDistanceThreshold` 500, where a flag
     that is set allows removal) it doesn't remove static grids, powered ones, grids of 20 blocks or more, or grids
-    within 500 m of a player. What is left are the small loose pieces far from players, such as wheelbarrows and barrels
-    (read).
+    within 500 m of a player. What is left are the small dynamic pieces far from players, such as wheelbarrows and
+    barrels (read).
   - It skips a grid with `IsNpcSpawnedGrid` whose claim timer isn't running (read). **The engine sets that flag to
     false,** so its grids are not skipped. With the flag the game would remove the NPC's blocks after
     `NPCGridClaimTimeLimit`, 120 minutes by default.

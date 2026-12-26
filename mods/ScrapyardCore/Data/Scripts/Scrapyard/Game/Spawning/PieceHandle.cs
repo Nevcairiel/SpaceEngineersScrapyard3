@@ -18,7 +18,7 @@ namespace Scrapyard.Game.Spawning
     /// <summary>
     /// One piece from its prefab to its grids in the world, in three stages: its builders
     /// are made on a worker, it waits for a free placeholder, and the game spawns it from
-    /// that. A piece that lies loose on the terrain is then held in its place until the
+    /// that. A dynamic piece on the terrain is then held in its place until the
     /// planet has a collision shape under it, and any piece without a static grid while
     /// its job says so (<see cref="KeepHeld"/>). Everything but the building is on the
     /// game thread.
@@ -56,7 +56,7 @@ namespace Scrapyard.Game.Spawning
         // it. Kept while it may be held, so that it is always put back there, not where it
         // has moved to since.
         private MatrixD[] _arrived;
-        // A loose piece on the terrain whose ground is still looked for, and for how long.
+        // A dynamic piece on the terrain whose ground is still looked for, and for how long.
         private bool _groundWait;
         private int _heldTicks;
         private bool _keepHeld;
@@ -135,7 +135,7 @@ namespace Scrapyard.Game.Spawning
         }
 
         /// <summary>
-        /// Once per tick; does something only for a piece in the world that lies loose on
+        /// Once per tick; does something only for a dynamic piece in the world that lies on
         /// the terrain. The planet makes its collision shape only around dynamic grids and
         /// looks for them every 10 ticks, so such a piece has no ground under it at first:
         /// it would fall into the terrain and be thrown out when the shape comes. Until

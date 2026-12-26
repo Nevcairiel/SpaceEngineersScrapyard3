@@ -835,7 +835,7 @@ namespace Scrapyard.UnitTests.Planning
             }
         }
 
-        // --- the offset's height, a spot without a sample, and loose pieces side by side ----------
+        // --- the offset's height, a spot without a sample, and dynamic pieces side by side ----------
 
         [Fact]
         public void OnTheGroundTheHeightOfTheOffsetIsNotUsed()

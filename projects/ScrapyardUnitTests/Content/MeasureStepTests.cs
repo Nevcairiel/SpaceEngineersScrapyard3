@@ -364,14 +364,14 @@ namespace Scrapyard.UnitTests.Content
         }
 
         [Theory]
-        [InlineData(0.5, "W: a large loose grid of this static structure reaches 1.50 m below the ground on flat terrain, where the structure is sunk by 2 m")]
-        [InlineData(1.93, "W: a large loose grid of this static structure reaches 0.07 m below the ground on flat terrain, where the structure is sunk by 2 m")]
+        [InlineData(0.5, "W: a large dynamic grid of this static structure reaches 1.50 m below the ground on flat terrain, where the structure is sunk by 2 m")]
+        [InlineData(1.93, "W: a large dynamic grid of this static structure reaches 0.07 m below the ground on flat terrain, where the structure is sunk by 2 m")]
         [InlineData(1.95, null)]
         [InlineData(3.0, null)]
         public void ALargeLooseGridOfAStaticStructureInTheGroundIsAWarning(double height, string expected)
         {
             // The bottom of the static grid is 1.25 m below its origin and sunk by 2 m: the
-            // ground is 0.75 m above that origin. The loose block, too, reaches 1.25 m below its own.
+            // ground is 0.75 m above that origin. The dynamic block, too, reaches 1.25 m below its own.
             Game.With(Building("Shed").Armor(0, 1, 0).Grid(saved: MatrixD.CreateTranslation(5, height, 0)).Armor(0, 0, 0).Build());
 
             Load("<Structure Prefab=\"Shed\" GroundOffset=\"-2\" />" + Theme);
@@ -405,7 +405,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(new[]
             {
                 "W: a small grid of this static structure reaches 0.75 m below the ground on flat terrain, where the structure is sunk by 2 m",
-                "W: a large loose grid of this static structure reaches 1.00 m below the ground on flat terrain, where the structure is sunk by 2 m"
+                "W: a large dynamic grid of this static structure reaches 1.00 m below the ground on flat terrain, where the structure is sunk by 2 m"
             }, About("Shed"));
         }
 
@@ -561,12 +561,12 @@ namespace Scrapyard.UnitTests.Content
         public void ALargeLooseGridInTheGroundIsReportedForItsPose()
         {
             // As above, with a large block beside it that is 5 m up: on its right side it is
-            // the static block that lies 2.5 m higher, and the loose one is the lowest.
+            // the static block that lies 2.5 m higher, and the dynamic one is the lowest.
             Game.With(Building("Shed").Grid(saved: MatrixD.CreateTranslation(2.5, 5, 0)).Armor(0, 0, 0).Build());
 
             Load("<Structure Prefab=\"Shed\" GroundOffset=\"-0.75\">" + OnItsSide + "<Pose Roll=\"-90\" /></Structure>" + Theme);
 
-            Assert.Equal(new[] { "W: pose 2: a large loose grid of this static structure reaches 0.75 m below the ground on flat terrain, where the structure is sunk by 0.75 m" }, About("Shed"));
+            Assert.Equal(new[] { "W: pose 2: a large dynamic grid of this static structure reaches 0.75 m below the ground on flat terrain, where the structure is sunk by 0.75 m" }, About("Shed"));
         }
 
         [Theory]

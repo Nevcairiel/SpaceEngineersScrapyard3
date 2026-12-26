@@ -9,8 +9,8 @@ namespace Scrapyard.Engine.Content
     // Every structure's prefab is read and measured: what a piece needs to be placed.
     public static partial class ContentValidator
     {
-        /// <summary>How far a loose grid of a static structure may reach below the ground before it is reported, in metres.</summary>
-        public const float LooseGridInGround = 0.05f;
+        /// <summary>How far a dynamic grid of a static structure may reach below the ground before it is reported, in metres.</summary>
+        public const float DynamicGridInGround = 0.05f;
 
         /// <summary>
         /// How deep a piece with a static grid is in the ground at least, at the lowest
@@ -165,18 +165,18 @@ namespace Scrapyard.Engine.Content
                 if (structure.GroundOffsetIsOwn && structure.GroundOffset > 0)
                     Hold(structure, offset + "the structure has a static grid, so it can't be lifted off the ground; this has no effect");
 
-                WarnAboutLooseGrids(structure, structure, "");
+                WarnAboutDynamicGrids(structure, structure, "");
                 foreach (PoseDef pose in structure.Poses)
                 {
                     if (pose.Turned)
-                        WarnAboutLooseGrids(structure, pose.Structure, "pose " + pose.Number + ": ");
+                        WarnAboutDynamicGrids(structure, pose.Structure, "pose " + pose.Number + ": ");
                 }
             }
 
             // The ground pushes out any grid that isn't static. The planner looks at the small
             // ones where the piece stands, but not at the large ones: this is all that is said
             // about those.
-            private void WarnAboutLooseGrids(StructureDef structure, StructureDef posed, string which)
+            private void WarnAboutDynamicGrids(StructureDef structure, StructureDef posed, string which)
             {
                 PieceMeasure piece = posed.Piece;
 
@@ -195,13 +195,13 @@ namespace Scrapyard.Engine.Content
                 }
 
                 WarnAboutDepth(structure, which + "a small grid", small, sunk);
-                WarnAboutDepth(structure, which + "a large loose grid", large, sunk);
+                WarnAboutDepth(structure, which + "a large dynamic grid", large, sunk);
             }
 
             private void WarnAboutDepth(StructureDef structure, string grid, double deepest, double sunk)
             {
                 // With a little room for what the sums lose: a grid right at the limit is fine.
-                if (deepest > LooseGridInGround + 0.0001)
+                if (deepest > DynamicGridInGround + 0.0001)
                 {
                     Hold(structure, grid + " of this static structure reaches " + deepest.ToString("0.00", CultureInfo.InvariantCulture)
                         + " m below the ground on flat terrain, where the structure is sunk by " + sunk.ToString("0.##", CultureInfo.InvariantCulture) + " m");

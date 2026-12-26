@@ -130,7 +130,7 @@ namespace Scrapyard.Tests.Cases
         }
 
         // The static pieces of the Farm: where each is planned and where its grids are.
-        // Loose pieces have moved since they came. Notes the grids for the second session.
+        // Dynamic pieces have moved since they came. Notes the grids for the second session.
         private static string Pieces(RecordedPositions positions, ClusterPlan plan, ClusterRecord farm, Vector3D centre)
         {
             int noted = 0;

@@ -52,7 +52,7 @@ namespace Scrapyard.Tests
         /// <summary>The speed of its main grid.</summary>
         public double Speed;
 
-        /// <summary>For a piece pinned to a loose one: how far it is from where it would be had it gone along with that. NaN for others.</summary>
+        /// <summary>For a piece pinned to a dynamic one: how far it is from where it would be had it gone along with that. NaN for others.</summary>
         public double OffParent;
 
         /// <summary>The furthest any other grid or part of it is from where it was first seen, 0 without one.</summary>

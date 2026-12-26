@@ -78,9 +78,9 @@ each one that is wrong.
 
 | Setting of the game | Set it to | Otherwise |
 | --- | --- | --- |
-| Trash removal (`TrashRemovalEnabled`) | off | The game may delete pieces of the clusters. With its default values it takes the small loose ones, such as wheelbarrows and barrels: not static, without power, under 20 blocks and more than 500 m from every player. If you need it for what the players leave behind, you can leave it on and accept that loss |
+| Trash removal (`TrashRemovalEnabled`) | off | The game may delete pieces of the clusters. With its default values it takes the small dynamic ones, such as wheelbarrows and barrels: not static, without power, under 20 blocks and more than 500 m from every player. If you need it for what the players leave behind, you can leave it on and accept that loss |
 | Unsupported stations (`StationVoxelSupport`) | off | A part that is cut off a building stays hanging in the air |
-| Selective physics updates (`EnableSelectivePhysicsUpdates`) | off | A dedicated server doesn't move grids far from every player. Loose pieces settle only when somebody comes near |
+| Selective physics updates (`EnableSelectivePhysicsUpdates`) | off | A dedicated server doesn't move grids far from every player. Dynamic pieces settle only when somebody comes near |
 | Reset ownership (`ResetOwnership`) | off | The world loses the owner of every grid while it loads, also of the clusters |
 
 "Reset ownership" works for one load. The game then turns it off by itself, so the warning only tells you what has
@@ -143,13 +143,13 @@ the containers of new clusters. What the author saved in them stays there.
 
 ### Trees at a cluster
 
-A loose piece that comes down on a tree is thrown and loses blocks. So Scrapyard clears the trees where the pieces of a
-cluster stand, up to 2.5 m beside them. `Spawn.ClearTrees` turns that off.
+A dynamic piece that comes down on a tree is thrown and loses blocks. So Scrapyard clears the trees where the pieces of
+a cluster stand, up to 2.5 m beside them. `Spawn.ClearTrees` turns that off.
 
 - They stay gone, also after a save. Turning the setting off doesn't bring them back.
 - Only trees go. Bushes, wild crops and boulders stay.
-- A building without a loose piece near it can keep a tree inside, as trees are cleared only where the server has loaded
-  the ground. You can only cut it down.
+- A building without a dynamic piece near it can keep a tree inside, as trees are cleared only where the server has
+  loaded the ground. You can only cut it down.
 - **A player who is close by when a cluster appears may still see a cleared tree** and walk through it. It is gone after
   they join again. This happens mostly with clusters placed by command.
 
@@ -734,7 +734,7 @@ first reason is also in the answer. The other messages always come.
 | `it was not created in time` | The piece was not in the world within `Spawn.PieceTimeoutTicks` | Nothing, if it is rare. If it comes often, the server is overloaded. Raise the setting |
 | `gave up on the spawn of …` | The same as in the row above, and the game was still busy creating the piece. It is removed as soon as it comes | As above. If pieces go on missing afterwards, restart the server |
 | `… placeholder prefabs are missing (…)`, at the start | Files of the Scrapyard mod are missing | Download the mod again |
-| `let go of … though no ground was found under all of it` | The ground under a loose piece was not there after a second. It may sink in or fall | Nothing. Only that piece is affected |
+| `let go of … though no ground was found under all of it` | The ground under a dynamic piece was not there after a second. It may sink in or fall | Nothing. Only that piece is affected |
 | `clearing trees for cluster … failed and is given up` | The trees at this cluster stay | Nothing. Only that cluster is affected |
 
 ### Messages about the search for a place

@@ -26,7 +26,7 @@ was read in that version.
   - [Removing blocks](#removing-blocks)
   - [Static grids](#static-grids)
 - [Splits](#splits)
-- [Ground under a loose piece](#ground-under-a-loose-piece)
+- [Ground under a dynamic piece](#ground-under-a-dynamic-piece)
   - [When the planet has a collision](#when-the-planet-has-a-collision)
   - [How the planet makes it](#how-the-planet-makes-it)
   - [The hold](#the-hold)
@@ -36,7 +36,7 @@ was read in that version.
 - [How spawned pieces stand](#how-spawned-pieces-stand)
 - [Trees and boulders](#trees-and-boulders)
   - [Where the server has trees](#where-the-server-has-trees)
-  - [What a tree does to a loose piece](#what-a-tree-does-to-a-loose-piece)
+  - [What a tree does to a dynamic piece](#what-a-tree-does-to-a-dynamic-piece)
   - [How trees are cleared](#how-trees-are-cleared)
   - [The margin](#the-margin)
   - [What a client sees](#what-a-client-sees)
@@ -144,7 +144,7 @@ Read, most of it in `MyPrefabManager`:
   grids there waits a tick too. Finding the base grid from the builders (`TopBlockId`) avoids this.
 - **A piece can move in the very tick it arrives** (read, and measured with a rover of five grids). Callbacks run before
   the updates of the components, and those before physics. Wheels and rotor tops are attached before the first physics
-  step of the same tick, and their poses don't change by it. So a loose piece that is not held, and that nothing hangs
+  step of the same tick, and their poses don't change by it. So a dynamic piece that is not held, and that nothing hangs
   on, makes its first free step in the tick it arrives. To see its pose as planned, read it in the callback and not one
   tick later.
 - **Landing gears take hold again by themselves.** The rail bridge has four magnetic plates, saved unlocked with
@@ -359,7 +359,7 @@ prefab.
   (`MyGridConveyorSystem.BeforeBlockDeserialization`) and makes them anew when there are none. Of the old mod's 208
   planetary prefabs 94 carry lines.
 - `BlockGroups` tolerate a missing block. A holder whose top is gone ends with no top, as long as entity ids are
-  remapped. A top whose holder is gone stays as a loose grid.
+  remapped. A top whose holder is gone stays as a dynamic grid.
 - **Not checked:** what toolbars, timers and sensors do with a reference to a removed block, and what `Skeleton` and
   `OxygenRooms` do at the cells of removed blocks.
 - Neither MES nor LiteNPCSpawner takes out DLC blocks. The game does so only when pasting.
@@ -425,16 +425,16 @@ happens to the grids, after the check for disconnected parts:
 - **Closing a piece closes only the grids that the game created for it,** not the parts that came loose of them. Why
   this is enough is in [tracking](tracking.md).
 
-## Ground under a loose piece
+## Ground under a dynamic piece
 
 ### When the planet has a collision
 
 - The planet makes the collision of its terrain around dynamic entities only, and looks for them every 10 frames
   (`MyPlanet.UpdateAfterSimulation10` → `UpdateFloraAndPhysics` → `UpdatePlanetPhysics`), in sectors of 1024 m. Static
   grids don't make it build one.
-- The game reacts badly to dynamic grids inside terrain. So a loose piece is laid with its bottom on the highest ground
-  under it, with no clearance. And a place where a small grid of a static piece would reach into the ground is refused
-  (`PieceStand`).
+- The game reacts badly to dynamic grids inside terrain. So a dynamic piece is laid with its bottom on the highest
+  ground under it, with no clearance. And a place where a small grid of a static piece would reach into the ground is
+  refused (`PieceStand`).
 - A dynamic grid that is added at ground level, where no dynamic grid has been, has no ground under it at first.
   Measured, rays met ground after 2 to 13 ticks: first the sector must come, then the mesh of the cells under the piece.
   The three ticks over ten are not explained.
@@ -542,9 +542,9 @@ Read:
 ### What was tried instead
 
 A truck (KCLang Truck #03) set at one site of the test world, on a slope of 14.3°, always broke when it was the first
-one there. The cause was a tree in its box, see [What a tree does to a loose piece](#what-a-tree-does-to-a-loose-piece).
-It was found after a long search on an earlier state of the engine, which cleared no trees. What the search showed still
-holds:
+one there. The cause was a tree in its box, see [What a tree does to a dynamic
+piece](#what-a-tree-does-to-a-dynamic-piece). It was found after a long search on an earlier state of the engine, which
+cleared no trees. What the search showed still holds:
 
 - **None of these kept the truck whole at that site:** the collision made before it came (`PrefetchShapeOnRay`, 4 of 4
   sessions, 21 to 68 blocks lost), a dumpster set down there first (4 of 4, 13 to 90), holding it 30 ticks longer (4 of
@@ -553,14 +553,14 @@ holds:
   held truck was struck in the very tick the collision came (1.88 m/s and 1.51 rad/s while held).
 - **Every later truck there lost nothing** in nearly all sessions (18 of 18 and 23 of 24), most likely as the first had
   felled the tree. So "first in a session" meant "first on the undamaged ground".
-- **Setting a loose piece down from a little height helps nothing.** At two sites without a tree (one on a slope of
+- **Setting a dynamic piece down from a little height helps nothing.** At two sites without a tree (one on a slope of
   12.0°) the truck and a dumpster were lifted by 0, 0.05 and 0.1 m, held until the ground was there and let go, 90
   spawns in all. None lost a block. The lift only makes the landing faster (the truck 0.33 m/s let go at 0 m, 0.49 at
   0.05 m, 0.69 at 0.1 m). The truck rested 0.007 to 0.029 m off its place, the dumpster 0.032 to 0.043 m, at every lift.
 - The planet's collision under the box lay 0.001 to 0.104 m under its bottom in every tick (189 rays on a grid of 0.5
   m). So `PieceStand` puts nothing of the ground into the box.
 - The reference mods have nothing for this. MES and LiteNPCSpawner make planetary installations static. The old
-  Scrapyard spawned its loose pieces 1 to 3 m over the ground and let them drop. A fall of 2 m takes about 38 ticks,
+  Scrapyard spawned its dynamic pieces 1 to 3 m over the ground and let them drop. A fall of 2 m takes about 38 ticks,
   more than the planet needs. This was not tried, as the piece would not lie where it was planned.
 
 ### How grids dig into the ground
@@ -581,13 +581,13 @@ holds:
 
 Measured on an earlier state, with a Farm of 17 pieces, a Works with two harvesters and a Paddock of 10, left alone for
 900 ticks. The case `example-clusters-stand` still does this and writes a line for every piece to
-`ClusterStands.Actual.txt` in the storage of the testing mod. The numbers of loose pieces differ a little from run to
+`ClusterStands.Actual.txt` in the storage of the testing mod. The numbers of dynamic pieces differ a little from run to
 run, so the case holds them against limits and not against a recorded text.
 
 - Every grid stood at `ToPiece * world` within 0.01 m in the tick the job ended, with the block count and the static
   flag of its measure. The 18 grids of a rail bridge came in one tick and stay one group.
 - **Static pieces** (hangar, outpost, fences, trough, crush) had not moved: 0.00 m, 0.0°, still static.
-- **Loose pieces on the terrain:** dumpsters within 0.04 m and 0.1°, the scattered wheelbarrow 0.07 m and 10.9°. The
+- **Dynamic pieces on the terrain:** dumpsters within 0.04 m and 0.1°, the scattered wheelbarrow 0.07 m and 10.9°. The
   harvesters went 0.75 to 0.81 m down and leaned 8 to 9°, still six grids in one mechanical group with 1030 blocks.
   Wheels and rotor parts stay on. A piece of several grids moves in itself as it settles. So the case does not check its
   box against the ground.
@@ -627,28 +627,28 @@ cases, and a plugin that makes the environment sectors under a site exist.
   more. That gives about 330 m on a planet of 60 km radius. The sizes are calculated, not measured.
 - The view of vegetation that a client loads around its camera does not exist on a dedicated server (`UpdateClipmaps`
   returns at once). So the view or the sync distance of a player plays no part.
-- **A loose piece brings its own sector,** 1 to 13 updates after it arrives. An all-static site has none until something
-  dynamic comes near. Before that there is nothing to clear or to look at, so the planner can't avoid trees.
+- **A dynamic piece brings its own sector,** 1 to 13 updates after it arrives. An all-static site has none until
+  something dynamic comes near. Before that there is nothing to clear or to look at, so the planner can't avoid trees.
 - **A grid does not keep trees out** (read). In worlds saved with 1.133 or later a sector that is made next to an
   existing grid places every tree, also inside the grid. Only an impact breaks a tree. So a static piece that has a tree
   in it keeps it, and the tree just stands there. Boulders are not made over an entity with static physics, but they are
   over a dynamic one.
 
 **How often a tree is in the way.** Of 3000 random places, tried with three example themes in turn, 372 took a cluster,
-with 2125 pieces, 960 of them loose:
+with 2125 pieces, 960 of them dynamic:
 
 | | Clusters |
 |---|---|
 | A tree in the cluster's circle | 144, at most 19 trees |
-| A tree in a piece's box, seen from above | 13, with one piece each: 11 static, 2 loose |
+| A tree in a piece's box, seen from above | 13, with one piece each: 11 static, 2 dynamic |
 | A tree beside a box, within 5 m of it | 26, 3 of them among the 13 |
 | A boulder in a box, or within 5 m of one | 0 and 1 |
 
-So about 1 loose piece in 500 is set on a tree. On ten wooded sites, the densest of 2000 places, 14 clusters could be
+So about 1 dynamic piece in 500 is set on a tree. On ten wooded sites, the densest of 2000 places, 14 clusters could be
 planned within about 200 m. Three had one tree in a box, each in a static piece, five had one within 5 m, and none had a
 boulder.
 
-### What a tree does to a loose piece
+### What a tree does to a dynamic piece
 
 **The tree throws the piece, and the ground breaks it.** Pieces were set with their origin on a tree and watched for 600
 updates. The boxes were cleared with 5 m around them. The numbers are tries, and some places were used in more than one
@@ -730,7 +730,7 @@ physics step of the update.
 Trees up to 2.5 m beside the box of a grid are cleared (`ClearedGround.Margin`). 40 trucks (KCLang Truck #03) were set
 on slopes up to 12°, each with a tree 2.51 to 3.96 m beside its box, and watched for 900 updates. All kept their 509
 blocks and moved 0.22 m at most. All 40 trees still stood. The sector had its collision 2 to 11 updates after the truck
-came. No other loose piece and no other planet was tried.
+came. No other dynamic piece and no other planet was tried.
 
 ### What a client sees
 
@@ -753,26 +753,26 @@ site a truck with its wheelbarrow was spawned over a tree:
 
 ### Trees that stay
 
-A tree under a building goes only when something loose brings its sector. The clusters with a tree in a box or within
+A tree under a building goes only when something dynamic brings its sector. The clusters with a tree in a box or within
 the margin, 29 of those counted [above](#where-the-server-has-trees), were spawned, and the trees counted before and
 after:
 
 | Trees | Before | After |
 |---|---|---|
 | In the box of a building | 15 | 1 |
-| In the box of a loose piece | 2 | 0 |
+| In the box of a dynamic piece | 2 | 0 |
 | In the box or margin of a building | 26 | 1 |
-| In the box or margin of a loose piece | 6 | 0 |
+| In the box or margin of a dynamic piece | 6 | 0 |
 
-The one left is in an Outpost that spawned alone. The other 28 clusters had loose pieces. Every sector that these
+The one left is in an Outpost that spawned alone. The other 28 clusters had dynamic pieces. Every sector that these
 brought had its collision, and no tree was left. The good result goes with the example content: 384 of its 386 planned
-clusters have a loose piece.
+clusters have a dynamic piece.
 
-**With the converted content** far more clusters have no loose piece: 24 % by the weights of the themes. Up to 200
+**With the converted content** far more clusters have no dynamic piece: 24 % by the weights of the themes. Up to 200
 clusters for each of its 14 themes with buildings, 2800 in all, were planned, and the trees counted. Nothing was
 spawned.
 
-| Clusters without a loose piece | Share of all clusters |
+| Clusters without a dynamic piece | Share of all clusters |
 |---|---|
 | All | 24 % |
 | With a tree in the box of a piece | 0.7 % |
@@ -780,8 +780,8 @@ spawned.
 
 - They are of `Pipeline`, `Silo`, `WaterTower`, `WindTower` and `Watchtower`, and one of `PowerLine`. It was one tree in
   one piece each time, most often a fence.
-- A building far from the loose pieces of its cluster can keep its tree too. 11 of the 498 pieces that stood 100 m or
-  more from the nearest loose one had a tree in their box. Whether their ground gets loaded was not looked at.
+- A building far from the dynamic pieces of its cluster can keep its tree too. 11 of the 498 pieces that stood 100 m or
+  more from the nearest dynamic one had a tree in their box. Whether their ground gets loaded was not looked at.
 - Why this was left is under [Left on purpose](#left-on-purpose).
 
 ### Boulders
@@ -1001,8 +1001,8 @@ says otherwise:
   Hendrik left them, as no block is lost. Where they come to rest was [measured](#how-spawned-pieces-stand).
 - **No spawn protection.** Decided by Hendrik on 25 December 2026. In four whole checks of the converted content 7735
   pieces were spawned and watched for 15 s, and 253 lost blocks. 221 lost one panel that only a marker block held. 24
-  (Warehouse #03a to #03c) lost one block, as their loose shelves are built into the floor. Both happen every time, and
-  protection would not help. The other 8 lost blocks as they tipped over, fell or were pushed, and all of them are
+  (Warehouse #03a to #03c) lost one block, as their dynamic shelves are built into the floor. Both happen every time,
+  and protection would not help. The other 8 lost blocks as they tipped over, fell or were pushed, and all of them are
   wrecks: Rusty Beeriev Plane 01 (3 of 12, at most 8 of 1863 blocks) and 03 (1 of 12), Excavator #02 (2 of 16), Tower
   Crane #01 (1 of 8) and Rail Ballast 2C (1 of 11, 26 of 1746 blocks). Protection does not help against a tree either:
   the piece is thrown all the same.
@@ -1011,16 +1011,16 @@ says otherwise:
   meant as traps. Clearing them would take those away in silence. Its old spawn profiles cleared nothing either. 60 of
   its pieces were spawned and asked for what has power and works. No player was near, so no trap was seen to go off.
 - **A part that splits off a held piece is not held.** Decided by Hendrik on 26 December 2026. Holding the parts too was
-  tried on the nine loose pieces of the converted content that come apart, and changed nothing: the parts roll and fall,
-  they are not thrown. The numbers are in [planning](planning.md).
-- **Trees in a building with no loose piece near stay.** Decided by Hendrik on 26 December 2026. Clearing them once a
+  tried on the nine dynamic pieces of the converted content that come apart, and changed nothing: the parts roll and
+  fall, they are not thrown. The numbers are in [planning](planning.md).
+- **Trees in a building with no dynamic piece near stay.** Decided by Hendrik on 26 December 2026. Clearing them once a
   player comes and the ground loads would, by reading, leave the tree in sight of that player until a rejoin, with
-  nothing to walk into. Loading the ground at the spawn needs something loose set down there for it.
+  nothing to walk into. Loading the ground at the spawn needs something dynamic set down there for it.
 - **Boulders stay,** as nothing that was tried lasts and none was met in a box.
 - **Wild crops stay,** although they have a collision. They are rare: 17 of the 372 clusters had one in their circle,
-  against 144 with a tree. Whether one harms a loose piece, and whether one can be cleared, was not tried.
-- **A save and reload in the few updates between a loose piece and its sector** leaves it to its tree. The watch is not
-  saved.
+  against 144 with a tree. Whether one harms a dynamic piece, and whether one can be cleared, was not tried.
+- **A save and reload in the few updates between a dynamic piece and its sector** leaves it to its tree. The watch is
+  not saved.
 - **No test** makes `SpawnPrefab` throw at once or leaves out its callback, as nothing that can be passed to it makes
   the game do so. By reading, the first gives the placeholder back, and the second costs one of 30 until the session
   ends. An owner of 0 has no test either, as its callers refuse it. Two pieces that use one prefab at the same time are

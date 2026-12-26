@@ -143,7 +143,7 @@ namespace GroundProbe
                 double low = Math.Max(2,main.High-main.Low+1);
                 var grid = d.Piece.Grids[0];
                 grid.Box = new BoundingBox(new Vector3(-2,(float)low,-2),new Vector3(2,(float)low+1,2));
-                d.GroundOffset = (float)(-low - ContentValidator.LooseGridInGround - 0.005);
+                d.GroundOffset = (float)(-low - ContentValidator.DynamicGridInGround - 0.005);
             }
             return new Snapshot { Site = site, Facing = facing, Planet = planet.EntityId, Def = d, Name = "map" + row };
         }

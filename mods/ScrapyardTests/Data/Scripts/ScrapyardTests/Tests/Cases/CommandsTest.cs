@@ -91,7 +91,7 @@ namespace Scrapyard.Tests.Cases
         private ClusterTable _table;
 
         // How the first truck's grids stood in the update after its job ended, to be held
-        // against the repeat's at the same age: a loose piece settles after.
+        // against the repeat's at the same age: a dynamic piece settles after.
         private Dictionary<string, Pose> _firstOnMap;
         private ClusterTracker _tracker;
         private SpawnRunner _runner;

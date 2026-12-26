@@ -206,7 +206,7 @@ namespace Scrapyard.Engine.Planning
             standing.CheckedGrids++;
             double pivot = standing.Bottom - minY;
             double depth = high - (pivot + lowest);
-            if (depth <= ContentValidator.LooseGridInGround + 0.0001) return false;
+            if (depth <= ContentValidator.DynamicGridInGround + 0.0001) return false;
             bool unreadable = double.IsNaN(depth);
             standing.Code = unreadable ? StandingFailure.Unreadable : StandingFailure.SmallGrid;
             standing.Failure = unreadable ? Unreadable : "a small grid reaches " + Text(depth, "0.00") + " m into the ground";

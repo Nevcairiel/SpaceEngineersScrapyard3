@@ -1064,7 +1064,7 @@ namespace Scrapyard.UnitTests.Planning
             Assert.True(dropped >= 8, dropped + " boxes dropped");
         }
 
-        // --- offsets, gaps and loose pieces in a line ---------------------------------------------
+        // --- offsets, gaps and dynamic pieces in a line ---------------------------------------------
 
         [Theory]
         [InlineData(0, true)]

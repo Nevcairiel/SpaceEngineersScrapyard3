@@ -13,8 +13,7 @@ Some words come up again and again:
   **parent** of what comes there.
 - **A theme** is a whole place, such as a farm. It has an **anchor**, the piece in the middle, and slots around it. A
   theme that was placed in the world is **a cluster**.
-- **Static** is a grid that is a station. A piece whose grids are all ships, such as a vehicle, is called **loose**
-  here. The game and some messages call it *dynamic*.
+- **Static** is a grid that is a station. A piece whose grids are all ships, such as a vehicle, is **dynamic**.
 - **The director** is the part of Scrapyard that places clusters by itself while players travel.
 - **An admin** is a player whose rank in the game is Admin or Owner. If you play alone or host the world, you are one.
   What starts with `/sy` in this guide is a command that an admin types into the game's chat.
@@ -237,8 +236,8 @@ Every piece has a front and an up. They come from the prefab:
    `<BlockOrientation>` faces.
 
 **To see where the front is,** use the [SY Authoring Tool](#use-the-sy-authoring-tool). Select the piece as the parent,
-put something small and loose beside it, and measure that. In the `Offset` a negative `z` means that it stands in front
-of the piece, a positive one behind it. A positive `x` is to the right, a negative one to the left.
+put a small dynamic grid beside it, and measure that. In the `Offset` a negative `z` means that it stands in front of
+the piece, a positive one behind it. A positive `x` is to the right, a negative one to the left.
 
 If the front is wrong, correct it on the structure:
 
@@ -292,7 +291,7 @@ between them, at the level of their feet.
   </Structure>
   ```
   To find the numbers, count blocks from the middle of the whole box, 2.5 m for each block of a large grid and 0.5 m for
-  one of a small grid. Or put something small and loose at the foot of the tower and measure it with the [SY Authoring
+  one of a small grid. Or put a small dynamic grid at the foot of the tower and measure it with the [SY Authoring
   Tool](#use-the-sy-authoring-tool), with the crane as the parent. The `x` and `z` of its `Offset` are the middle of the
   tower.
 - **`Pivot`** moves the point: `<Pivot x="0" y="0" z="-1.25" />` puts it 1.25 m further to the front.
@@ -312,13 +311,13 @@ so that no edge hangs in the air. The admin can change the 0.5 m for the whole w
   `MaxHeightVariation` plus 0.5 m, or as `GroundOffset` if that is more. A building whose floor is its lowest layer has
   that floor in the ground.
 - The bottom is counted in whole blocks. If the lowest blocks are slopes or half blocks, the piece can stand up to one
-  block high. A deeper `GroundOffset` corrects that for a building. Under a loose piece put full blocks at the lowest
+  block high. A deeper `GroundOffset` corrects that for a building. Under a dynamic piece put full blocks at the lowest
   points, or accept it.
 - A build with an uneven bottom, such as a bridge with one longer pillar, stands by its lowest point. Its shorter parts
   can end in the air. Build all of them down to the same level, or sink the piece with a `GroundOffset`.
 
-**A loose piece** lies on the slope with its bottom on the highest ground below it. A positive `GroundOffset` lifts it.
-It can't be sunk.
+**A dynamic piece** lies on the slope with its bottom on the highest ground below it. A positive `GroundOffset` lifts
+it. It can't be sunk.
 
 An example of a `GroundOffset` that does nothing: a building on ground that falls evenly by 2 m over its 20 m is at
 least 2.5 m deep on the high side. A higher offset doesn't lift it. For less burial set a lower `MaxHeightVariation` or
@@ -329,7 +328,7 @@ least 2.5 m deep on the high side. A higher offset doesn't lift it. For less bur
 - **`MaxSlope`** is the steepest ground the piece may stand on, in degrees. It is 25 if you leave it out. `90` switches
   the check off.
 - **`MaxHeightVariation`** is how far the ground below the box may go up and down, in metres. It is 3 if you leave it
-  out. For a loose piece it counts from the slope it lies on, so it says how rough the ground is and not how steep.
+  out. For a dynamic piece it counts from the slope it lies on, so it says how rough the ground is and not how steep.
 
 For a building set `MaxHeightVariation`, as on a slope the ground under it soon varies too much. For a vehicle set
 `MaxSlope`. The anchor decides whether a place is good at all, so its limits decide how often your theme finds one.
@@ -343,12 +342,12 @@ For a building set `MaxHeightVariation`, as on a slope the ground under it soon 
 - **Keep `MaxSlope` below 30°.** On steeper ground most planets add rocks and bumps that Scrapyard can't see, so a piece
   can end up a few decimetres in the ground or over it. On the Moon and Triton it can happen on moderate slopes too. For
   a piece that must not do that, write `MaxSlope="10"`, or [keep it off these planets](#where-a-theme-may-appear).
-- A slope alone does a loose piece no harm. A truck stands safely on 15°.
+- A slope alone does a dynamic piece no harm. A truck stands safely on 15°.
 
-### Static and loose grids
+### Static and dynamic grids
 
 **Which grid is static is set in the prefab.** The base of a building is a station. What is joined to it by rotors,
-hinges, pistons or wheels stays loose. A vehicle has no static grid.
+hinges, pistons or wheels stays dynamic. A vehicle has no static grid.
 
 - **`ForceStatic="true"`** makes the base static if the prefab was saved without one. The base is the grid from which
   all others hang by rotors, hinges, pistons or wheels.
@@ -357,13 +356,13 @@ hinges, pistons or wheels stays loose. A vehicle has no static grid.
   Scrapyard can't tell which grid is the base. A processing rule that removes a rotor or hinge can cause it too. Make
   the base grid a station in the prefab itself and leave `ForceStatic` out.
 - A small grid can't be static.
-- **Loose parts of a building must be above the ground.** The game pushes a loose grid out of the ground, which can
+- **Dynamic parts of a building must be above the ground.** The game pushes a dynamic grid out of the ground, which can
   break it. As a building is sunk by 0.5 m at least, a small grid of it has to start 0.5 m or more above the bottom of
   the piece. Where uneven ground would reach it, the building isn't placed.
-- **`a small grid` or `a large loose grid of this static structure reaches … m below the ground on flat terrain`:**
+- **`a small grid` or `a large dynamic grid of this static structure reaches … m below the ground on flat terrain`:**
   raise the part in the prefab. If a `GroundOffset` below `-0.5` sinks the structure, a smaller depth can help too. A
-  small grid is checked again at every place. A large loose one isn't, so put it higher: 0.5 m plus `MaxHeightVariation`
-  above the bottom keeps it out of the ground everywhere.
+  small grid is checked again at every place. A large dynamic one isn't, so put it higher: 0.5 m plus
+  `MaxHeightVariation` above the bottom keeps it out of the ground everywhere.
 
 ## Pools
 
@@ -454,7 +453,7 @@ a car in a garage. [The authoring tool](#use-the-sy-authoring-tool) measures the
     <Up x="0" y="1" z="0" />
   </Pinned>
   ```
-- **Only loose pieces.** A static building pinned like this would not stay static. Pin it to the ground instead.
+- **Only dynamic pieces.** A static building pinned like this would not stay static. Pin it to the ground instead.
 - It may overlap its parent, and whatever that is pinned to. It may not overlap any other piece. Two pieces that are
   pinned to the same building can stand on different floors.
 - A `Count` above 1 is an error, as all would stand on the same spot.
@@ -475,7 +474,7 @@ With `OnGround="true"` the piece stands at a fixed spot beside its parent, on th
 This is 22 m to the left and 3 m ahead. The ground sets height and tilt, so `y` can be left out, and `Forward` and `Up`
 aren't allowed. `Yaw` turns it from the way its parent faces.
 
-- **Use it for everything loose on the ground beside a building.** A plain pin takes its height from the building. On
+- **Use it for every dynamic piece on the ground beside a building.** A plain pin takes its height from the building. On
   uneven ground the piece then floats or is buried. It can also fall over, as it appears before the server has loaded
   the ground under it.
 - The slope and the variation of the ground there have to suit the piece. There is one spot and no second try.
@@ -507,7 +506,7 @@ A fence, a road or a train. The first piece starts the line, and each further on
 - **`NothingWeight`** in the pool leaves holes on purpose. Each hole is as wide as the piece before it. The first piece
   is never nothing.
 - The line is straight and follows the ground up and down. Every piece stands on the ground of its own spot. On uneven
-  ground a loose piece can lean into the one before it and is then left out.
+  ground a dynamic piece can lean into the one before it and is then left out.
 
 **When a line finds no room.** Each piece has one place and one try there. One that finds no room, mostly because the
 ground is too uneven, leaves a hole, and the line goes on behind it. No place is moved or added to make up for it. If
@@ -874,21 +873,21 @@ remove them with `<RemoveBlocks Type="Projector" />`.
 
 ## What happens when a piece appears
 
-**Trees** up to 2.5 m beside a piece are cleared. Under a building that happens only where the ground is loaded. A loose
-piece in the cluster usually loads it. A building without one near can keep a tree inside. If yours should stand clear,
-scatter a small loose piece such as a barrel close to it. Bushes, wild crops and boulders stay. An admin can turn this
-off (`Spawn.ClearTrees`). Trees of a modded planet are cleared only if their type is `Tree`. If the planet names them
-otherwise, nothing helps but to [keep your theme off it](#where-a-theme-may-appear).
+**Trees** up to 2.5 m beside a piece are cleared. Under a building that happens only where the ground is loaded. A
+dynamic piece in the cluster usually loads it. A building without one near can keep a tree inside. If yours should stand
+clear, scatter a small dynamic piece such as a barrel close to it. Bushes, wild crops and boulders stay. An admin can
+turn this off (`Spawn.ClearTrees`). Trees of a modded planet are cleared only if their type is `Tree`. If the planet
+names them otherwise, nothing helps but to [keep your theme off it](#where-a-theme-may-appear).
 
-**A loose piece moves a little** after it appears:
+**A dynamic piece moves a little** after it appears:
 
 - A plain container moves by a few centimetres.
 - A piece on legs tips onto them, as a wheelbarrow does.
 - A vehicle on wheels sinks into its suspension, a very large one by more than a metre, and can lean a little. So leave
   room beside it and don't build anything close below it.
 - A piece pinned above a floor drops onto it. Pin it as low as it fits.
-- A small piece pinned on a loose one, such as a wheelbarrow on the roof of a truck, can fall over or fall off. Nothing
-  prevents that. Pin it where it can't roll.
+- A small piece pinned on a dynamic one, such as a wheelbarrow on the roof of a truck, can fall over or fall off.
+  Nothing prevents that. Pin it where it can't roll.
 
 ## Connect an editor
 
@@ -1080,7 +1079,7 @@ at the right of the heading. The panel still shows the last result.
 | Placement | When to use it |
 | --- | --- |
 | Auto | Start here. On the deck of a grid it normally gives Fixed, on terrain Ground. If the support is unclear, choose a placement and click again |
-| Fixed | Keeps the full position and tilt of a loose child. It gives a [plain pin](#pinned-at-a-fixed-spot) |
+| Fixed | Keeps the full position and tilt of a dynamic child. It gives a [plain pin](#pinned-at-a-fixed-spot) |
 | Ground | Works out height and tilt anew from the terrain. It gives a [pin to the ground](#pinned-to-the-ground-beside-its-parent). A static child always needs it. Check the heading and the horizontal offsets |
 
 A new parent sets the placement back to Auto. If you see **No parent**, right-click to get to **Select Parent Grid** and
@@ -1183,7 +1182,7 @@ Auto can overlook a very thin support. So look at the placement it shows before 
 
 ### When there is no ground pin
 
-A ground pin needs one planet under both pieces. Choose Fixed if the child is loose and
+A ground pin needs one planet under both pieces. Choose Fixed if the child is dynamic and
 
 - you are in space or in artificial gravity only,
 - the gravity of two planets overlaps there,

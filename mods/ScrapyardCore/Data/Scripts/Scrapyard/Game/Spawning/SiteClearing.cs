@@ -12,13 +12,13 @@ namespace Scrapyard.Game.Spawning
 {
     /// <summary>
     /// Clears the trees where the pieces of a cluster arrive, by the rule of
-    /// <see cref="ClearedGround"/>: a loose piece set on a tree is thrown and loses blocks.
+    /// <see cref="ClearedGround"/>: a dynamic piece set on a tree is thrown and loses blocks.
     /// Only where the ground is loaded, as the server has no trees elsewhere. Game thread only.
     /// </summary>
     public sealed class SiteClearing
     {
         /// <summary>
-        /// How long a cluster is watched after its job ended. A loose piece loads its own
+        /// How long a cluster is watched after its job ended. A dynamic piece loads its own
         /// ground, which was there at most 13 updates after the piece when tried.
         /// </summary>
         private const int TicksAfterJob = 600;

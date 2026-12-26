@@ -50,7 +50,7 @@ The last line is the result, and the exit code goes with it:
 - Every structure is checked in each of its poses, and a pinned piece at each yaw of its slot. An accepted line is about
   one pose: `X, pose 2: turned up to 9 | why` says nothing about `X` as built or its other poses, and `X: …` nothing
   about a pose.
-- **The converted content is loose wrecks,** so a run can show a new one that rolls or tips. Find the cause before
+- **The converted content is dynamic wrecks,** so a run can show a new one that rolls or tips. Find the cause before
   accepting it.
 - If only the accepted lines changed, [judge the last results again](notes/testing.md#accepted-findings) instead of
   repeating the run.

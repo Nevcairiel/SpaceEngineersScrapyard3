@@ -18,7 +18,7 @@ namespace Scrapyard.UnitTests.ContentChecks
             _hangar = _content.Structure("Hangar");
         }
 
-        // A loose piece of one grid with 87 blocks that lies quietly.
+        // A dynamic piece of one grid with 87 blocks that lies quietly.
         private PieceStanding Quiet(string id = "Truck")
         {
             StructureDef structure = _content.Structure(id);

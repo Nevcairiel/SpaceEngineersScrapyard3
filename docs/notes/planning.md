@@ -31,7 +31,7 @@ The game's version was not noted when these things were read and measured in Dec
   - [Sites with the converted content](#sites-with-the-converted-content)
   - [What planning costs](#what-planning-costs)
 - [Pieces that meet the ground](#pieces-that-meet-the-ground)
-  - [A loose piece on a tree](#a-loose-piece-on-a-tree)
+  - [A dynamic piece on a tree](#a-dynamic-piece-on-a-tree)
   - [A static piece that splits](#a-static-piece-that-splits)
   - [Pinned beside a parent](#pinned-beside-a-parent)
   - [Parts that split off](#parts-that-split-off)
@@ -152,7 +152,7 @@ comes in. Measured on EarthLike as the meshed ground above the queried ground:
   again in every run and writes it to the game log.
 - **It is the mesh of the finest level,** not the decimated one that physics uses. Some centimetres more are possible
   there. At one site with a slope of 14.3° the physics shape lay -0.007 to 0.037 m from the mesh that
-  `GetIntersectionWithLine` meets, by rays (`MyAPIGateway.Physics.CastRay`) cast once the shape was there. How loose
+  `GetIntersectionWithLine` meets, by rays (`MyAPIGateway.Physics.CastRay`) cast once the shape was there. How dynamic
   pieces came to rest on it is in [grids](grids.md).
 
 ## Samples under a piece
@@ -403,12 +403,12 @@ Measured in the same run as the sites above, on the game thread, with one plan a
 
 ## Pieces that meet the ground
 
-Measured with throw-away cases on the test world's EarthLike. How the engine holds a loose piece until its ground is
+Measured with throw-away cases on the test world's EarthLike. How the engine holds a dynamic piece until its ground is
 there, and how it clears trees, is in [grids](grids.md).
 
-### A loose piece on a tree
+### A dynamic piece on a tree
 
-**A loose piece that is set down on a tree is thrown and loses blocks.** The slope is not the cause: trucks stood on
+**A dynamic piece that is set down on a tree is thrown and loses blocks.** The slope is not the cause: trucks stood on
 14.8° and broke on 0.6°. Clearing the tree ends it, and switching off damage does not.
 
 Nine trucks (KCLang Truck #03) were set down in one world, at the same nine places in every session. Four places had no
@@ -452,11 +452,11 @@ and fell.
 
 ### Pinned beside a parent
 
-**A loose piece with a plain pin is not held for its ground** when it stands beside its parent instead of on it.
-Dumpsters were pinned at the height of the terrain beside a static silo and beside a loose truck, ten at each. After 120
-updates they had moved 0.04 to 0.41 m, and one 2.7 m, as it sank 2.2 m. Three of the 20 had tipped over. Ones that were
-scattered at the same places had moved 0.04 to 0.05 m, and none had tipped over. No dumpster lost a block. The trees
-were cleared first.
+**A dynamic piece with a plain pin is not held for its ground** when it stands beside its parent instead of on it.
+Dumpsters were pinned at the height of the terrain beside a static silo and beside a dynamic truck, ten at each. After
+120 updates they had moved 0.04 to 0.41 m, and one 2.7 m, as it sank 2.2 m. Three of the 20 had tipped over. Ones that
+were scattered at the same places had moved 0.04 to 0.05 m, and none had tipped over. No dumpster lost a block. The
+trees were cleared first.
 
 The planner takes the height of a plain pinned piece from its parent, not from the terrain. So on uneven ground such a
 piece also floats or is buried, which no hold cures. A piece pinned with `OnGround="true"` is held for its ground like a
@@ -468,7 +468,7 @@ scattered one, and is meant for this ([author guide](../Content-XML.md)). So the
 to 2.6 m in 120 updates and turned by up to 26°. The held rest moved 0.15 m at most, and whole pieces 0.13 m.
 
 **Holding the parts too changes nothing for the converted content.** A throw-away change put the parts back like the
-grids of the piece while that waited for its ground. It was tried on the eight loose pieces that come apart when their
+grids of the piece while that waited for its ground. It was tried on the eight dynamic pieces that come apart when their
 helper blocks go, and on Rusty Beeriev Plane 01, which can break as it tips over: at two places each, four times with
 the change and four times without. The pieces moved and turned alike. The parts of the plane came 9.8 to 11.2 m without
 the change and 10.5 to 10.7 m with it, the wheel of KCLang Truck #02 5.2 and 5.3 m at most. How long each part was held

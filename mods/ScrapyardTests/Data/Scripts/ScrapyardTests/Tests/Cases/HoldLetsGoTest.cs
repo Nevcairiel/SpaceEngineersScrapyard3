@@ -19,7 +19,7 @@ using VRageMath;
 namespace Scrapyard.Tests.Cases
 {
     /// <summary>
-    /// A loose piece that never gets ground under it: a dumpster spawned high over the test
+    /// A dynamic piece that never gets ground under it: a dumpster spawned high over the test
     /// planet by a runner and log of the case's own. The hold keeps it where it came for 60
     /// ticks, then lets it go with one warning, and it falls. Without the limit it would hang
     /// there for ever. Its grid is removed again.

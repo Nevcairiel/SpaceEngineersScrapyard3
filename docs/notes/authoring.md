@@ -839,7 +839,7 @@ bounds. Neither proves that it is the same build.
 - The chat shows a command only if the parser reads the exact id back from it. There is no way to write some quotes in
   an id, and then it suggests a tracked copy.
 - The command for a child is `/sy measure as "<id>"`, and `fixed as` or `ground as` only if the author chose the
-  placement. A loose paste of a `ForceStatic` definition is measured as Fixed, and `fixed as` would be refused for it.
+  placement. A dynamic paste of a `ForceStatic` definition is measured as Fixed, and `fixed as` would be refused for it.
   If the author did choose Fixed there, the suggested command is refused with **Static pieces require ground
   placement.**, which names the solution. That was accepted.
 - Without this advice a plain measurement of a pasted Fence #01 gave a pin that looked right and stood turned by 90°.
@@ -1160,7 +1160,7 @@ the current limits.
   suspension from a deliberate or a cumulative one. It measures how long a trial holds through adjustment and Copy, on
   dirt and on a deck, and how soon it is refused on vehicles that are moved. It keeps the pose at the start as the
   reference, the 2 cm for positions, that a loss stays, and the fresh check of the server at Copy. A wider limit counts
-  only for a loose piece with at least two confirmed wheels. A change of the limits needs a plan of its own and
+  only for a dynamic piece with at least two confirmed wheels. A change of the limits needs a plan of its own and
   Hendrik's approval.
 
 ### Wheel marks

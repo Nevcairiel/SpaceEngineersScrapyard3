@@ -247,7 +247,7 @@ namespace Scrapyard.Tests
                     BoundingBox own = grid.Box.Value;
                     GroundFit under = GroundSamples.Under(terrain, ground, right, forward, up, new Vector2D(own.Min.X, own.Min.Z), new Vector2D(own.Max.X, own.Max.Z), false);
                     double depth = under.High - (pivot + own.Min.Y);
-                    if (!(depth <= ContentValidator.LooseGridInGround + tolerance))
+                    if (!(depth <= ContentValidator.DynamicGridInGround + tolerance))
                         return "a small grid of it starts " + Text(depth) + " m in the ground";
                 }
             }

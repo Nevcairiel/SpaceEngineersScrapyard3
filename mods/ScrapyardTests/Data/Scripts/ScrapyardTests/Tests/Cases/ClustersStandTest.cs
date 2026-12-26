@@ -24,7 +24,7 @@ namespace Scrapyard.Tests.Cases
     /// <summary>
     /// Plans and spawns three of the recorded example clusters through the session's
     /// runner, leaves each alone for a while and measures what its pieces did: whether the
-    /// static ones stand where they were planned, how far the loose ones moved while they
+    /// static ones stand where they were planned, how far the dynamic ones moved while they
     /// settled, and whether anything lost blocks. The server has no player, so the pieces
     /// are far from anyone. What was measured is written to ClusterStands.Actual.txt in
     /// the mod's storage; every grid is removed again.
@@ -42,7 +42,7 @@ namespace Scrapyard.Tests.Cases
 
         // The limits.
         private const double StaticMoved = 0.01, StaticTurned = 0.1;
-        // Loose pieces settle: a wheelbarrow comes to lie on its legs at 11°. A piece of
+        // Dynamic pieces settle: a wheelbarrow comes to lie on its legs at 11°. A piece of
         // several grids sinks into its wheels: a harvester 0.8 m here and up to 1.4 m on
         // other ground, leaning up to 10°.
         private const double LooseMoved = 1, LooseWithPartsMoved = 2, LooseTurned = 15, LooseUnderGround = 0.5;
@@ -361,7 +361,7 @@ namespace Scrapyard.Tests.Cases
                     _wrong.Add(name + ": it is " + Number(stand.OffParent, "0.00") + " m from its place on its parent");
             }
             else if (stand.Moved > (stand.Expected > 1 ? LooseWithPartsMoved : LooseMoved) || stand.Turned > LooseTurned)
-                _wrong.Add(name + ": a loose piece moved " + Number(stand.Moved, "0.00") + " m and turned " + Number(stand.Turned, "0.0") + "°");
+                _wrong.Add(name + ": a dynamic piece moved " + Number(stand.Moved, "0.00") + " m and turned " + Number(stand.Turned, "0.0") + "°");
 
             // Only for a piece of one grid: the box of one with wheels or other parts is
             // around all of them as they were saved, and it moves in itself as it settles.

@@ -186,7 +186,7 @@ A case implements `IGameTest`. It goes into `GameTestList` and into `tools/InGam
 
 - `PlanBuilder` gives a piece a `MaxSlope` of 90° and a `MaxHeightVariation` of 1000 m unless the test sets others. The
   reach of a piece without a static grid is worked out from these limits, so it is about a kilometre. The check that a
-  plan's `Radius` is not over its `RadiusBound` then can't fail. Give a loose piece real limits in such a test, for
+  plan's `Radius` is not over its `RadiusBound` then can't fail. Give a dynamic piece real limits in such a test, for
   example `.Limits(25, 3)`.
 - A test that `<Defaults>` are applied must not use the built-in value. The built-in `MaxSlope` is 25, so a test with
   `MaxSlope="25"` passes with the defaults ignored. `RegistryMergerTests` uses 22.
@@ -207,7 +207,7 @@ These need a trick to reach what they test.
 | The director throws | `runner-block-budget` | Through `ScrapyardSession.UpdateEngine`. The plan gets no sample in that tick and goes on in the next |
 | The ground of a deleted planet | `director-spawns` | The world's origin from the tick after the close. This is the game's own answer |
 | A prefab that can't be read | `pieces-stand` | The job fails, with one error line and no grid left. The next truck stands |
-| A loose piece with no ground under it | `hold-lets-go` | A dumpster 300 m up. Held 60 ticks, at most 3 mm off between two updates, one warning, then 5.15 m lower after 60 more |
+| A dynamic piece with no ground under it | `hold-lets-go` | A dumpster 300 m up. Held 60 ticks, at most 3 mm off between two updates, one warning, then 5.15 m lower after 60 more |
 | A grid emptied by processing | `processing-clears` | The harvester without its wheel. Five of six grids come, each tracked under its own index |
 | A pasted copy | `clusters-tracked` | Never tracked. Claiming or closing it leaves the cluster as it is |
 | A grid merged into the cluster's | `clusters-tracked` | Without an owner nothing changes. With a player's block the cluster ends |
@@ -227,7 +227,7 @@ These need a trick to reach what they test.
 - **`commands-spawn` runs as sender 0 and brings its own admin check,** as sender 0 has no rank in the test world. The
   refusal of the real sender 0 is in `signal-session`. No player is in it, so `here`, a player who controls nothing and
   a GPS entry pasted into the chat are run by no test. Hendrik tried `here` and a pasted entry, and both worked.
-- **A repeat is compared at the same age,** as a loose piece settles after it was let go. `commands-spawn` holds the
+- **A repeat is compared at the same age,** as a dynamic piece settles after it was let go. `commands-spawn` holds the
   truck and its repeat about 180 m away against each other, each on the map of its own site, in the update after its job
   ended. Measured against the settled first truck, the wheelbarrow on its roof was 0.42 m and 62.6° off. At the same age
   the trucks were 0.065 m and under 0.001° apart in four runs (allowed 0.2 m and 0.1°), and the wheelbarrow, held
@@ -387,7 +387,7 @@ need no admin rights, which is why they are used and not symbolic links. **Never
 - Five grids near the start are the respawn vehicle. They count as player grids for the clearance checks. A case that
   needs clear ground takes a place away from the start.
 - Trash removal is off, as the [admin guide](../Admin-Guide.md#set-up-the-world) asks for. No player is on the server,
-  so the game could take small loose pieces of a case.
+  so the game could take small dynamic pieces of a case.
 - `.gitattributes` keeps git from touching the line endings of worlds and prefabs.
 - The session's name decides where the game stores what a mod writes for the world. The committed world is called
   `SY Test`, so a server started by hand on it uses the folder `Saves\SY Test` and not the world's own. The run script
@@ -530,7 +530,7 @@ theme's id, so a theme does the same whatever else is checked. In `Themes.txt`:
 | What | Limit |
 | --- | --- |
 | A piece | Moves 1 m, or 2 m with several grids, and leans 15° |
-| One pinned to a loose piece | The same move, measured from its place on that. It may lean any way |
+| One pinned to a dynamic piece | The same move, measured from its place on that. It may lean any way |
 | Its other grids and parts | Move 2.5 m |
 | A static grid | Stays static, moves 0.01 m, turns 0.1° |
 | The largest grid at the end | Slower than 0.1 m/s |
@@ -539,7 +539,7 @@ theme's id, so a theme does the same whatever else is checked. In `Themes.txt`:
 - `moved` and `turned` follow the largest grid.
 - On the example mod dumpsters moved 0.03 to 0.05 m, trucks 0.03 to 0.50 m and harvesters 0.73 to 0.83 m (measured). One
   thing is over a limit there: a part splits off Rail Bridge 1A and ends some 9 m from where it came loose.
-- Every static grid is measured, as the largest grid can be a loose one. On Rail Bridge 1A it is a train car.
+- Every static grid is measured, as the largest grid can be a dynamic one. On Rail Bridge 1A it is a train car.
 - **How a line of pieces joins** has no limit. After the pieces of a spawn comes a row for each of its lines, such as
   `Hangar 01, place 17, line Track of piece 0: 3 pieces, steps 0.12 -0.31 m, holes 0.0 20.0 m`. A step is the height of
   a piece over the one before it, a hole the open ground between the two. A line that starts at an `Offset` begins with
@@ -687,7 +687,7 @@ Seen by a player in one Farm at both places, with no error found far out:
 | Ground, water tower | slope 4.24°, low -0.47, high 0.53, bottom -0.97 m | the same |
 | Loot, symbol off the centre of the container | 1.4 cm | 0.7 cm |
 
-- The dumpster is loose and settles by itself, so 1 cm in X is no sign of an error.
+- The dumpster is dynamic and settles by itself, so 1 cm in X is no sign of an error.
 - The figures for Loot were worked out from screenshots, where one pixel is about 1 cm. Both mean "no difference found".
 - The distance of the marker was not compared with `/sy clusters` far out.
 
@@ -722,7 +722,7 @@ run.
    testing mod. Stop the server gracefully.
    - The saved table must be the old one, line for line, apart from the clock and one cluster. `table-saved-first` makes
      that one for a grid that is in no world, so it ends at the load.
-   - All grids must be there, the static ones exactly where they were. Loose ones may still settle: they moved by up to
+   - All grids must be there, the static ones exactly where they were. Dynamic ones may still settle: they moved by up to
      0.34 m when the save came 19 ticks after the cluster was placed.
 3. **Load another copy with the testing mod and the cases of the second session,** with the notes of the first. A case
    whose first half the old build didn't have fails, and that is no fault.
@@ -971,7 +971,7 @@ with core and example. Look first that the places are free.
 
 **What stands on what**
 
-- The wheelbarrow in the truck's bed: Fixed. A loose build on bare ground: Ground. A static hangar as the child: it
+- The wheelbarrow in the truck's bed: Fixed. A dynamic build on bare ground: Ground. A static hangar as the child: it
   needs Ground, and Fixed is refused.
 - A mobile build across the edge of a deck: the automatic choice is refused, the clipboard and the parent stay. Then try
   Fixed and Ground by hand with the same parent. This check stayed inconclusive so far.
@@ -1278,7 +1278,7 @@ Hendrik approved this list.
 | Two pieces that count the uses of one prefab | Each holds the prefab only while it is built, so an overlap is chance. `prefab-loader-counts` covers the counting |
 | `SpawnRunner` passes on an owner of 0 | A rule for callers. The commands and the director refuse such a faction |
 | Paths through a client | The dev server has none. Some were seen in player runs with one account |
-| `EnableSelectivePhysicsUpdates` on | An empty server then simulates nothing, so the suite can't answer it. By reading, a loose piece far from every player stays where it was set until one comes near. The setting is off by default and the engine warns about it |
+| `EnableSelectivePhysicsUpdates` on | An empty server then simulates nothing, so the suite can't answer it. By reading, a dynamic piece far from every player stays where it was set until one comes near. The setting is off by default and the engine warns about it |
 | That the ends the tracker holds are released when it unloads | The session is over by then, nothing depends on it |
 | `Director.TakeOut`, that a job uses `ThemeDraw`, the asking of a cluster's other grids after a split, which armour part `split-three-parts` closes | No difference shows from outside, or the case can't choose the part |
 

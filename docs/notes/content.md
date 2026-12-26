@@ -456,8 +456,8 @@ Read in the game's code:
 
 - Two blocks that could give the facing disagree when their forward or their up is more than 0.5° apart
   (`OrientationPick.SameWithinDegrees`).
-- A loose grid of a static structure, small or large, is below the ground when it reaches more than 0.05 m under it
-  (`ContentValidator.LooseGridInGround`).
+- A dynamic grid of a static structure, small or large, is below the ground when it reaches more than 0.05 m under it
+  (`ContentValidator.DynamicGridInGround`).
 
 ### Checking the measures
 
@@ -507,7 +507,7 @@ LiteNPCSpawner (`SpawnManager.cs`, `Profiles/SpawnGroup.cs`, `Manipulations.cs`,
 
   None would have found anything in the converted content. A mistake of this kind shows in the step `themes` of the
   content check, as a slot that finds no room. What the converted content did need was built instead: the warning about
-  a large loose grid of a static structure in the ground. Warehouse #01, #02 and #02b have one. They stay so, as no
+  a large dynamic grid of a static structure in the ground. Warehouse #01, #02 and #02b have one. They stay so, as no
   block was lost.
 - **`RootName` keeps its slow case,** as [content files come with a mod](#how-a-load-runs).
 - **The "ownership" detector of a model is not counted** in what can have an owner, as definitions don't say it.

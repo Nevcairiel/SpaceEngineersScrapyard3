@@ -16,7 +16,7 @@ namespace Scrapyard.Engine.Spawning
             if (resetOwnership)
                 warnings.Add("the world resets ownership in this load (ResetOwnership). Every grid that was in the save, also what the engine spawned earlier, loses its owner; the game turns the setting off again once the world is loaded");
             if (selectivePhysics)
-                warnings.Add("the world updates physics selectively (EnableSelectivePhysicsUpdates). A dedicated server then does not simulate grids far from every player, so loose pieces spawned out there do not settle until someone comes near");
+                warnings.Add("the world updates physics selectively (EnableSelectivePhysicsUpdates). A dedicated server then does not simulate grids far from every player, so dynamic pieces spawned out there do not settle until someone comes near");
             return warnings;
         }
     }

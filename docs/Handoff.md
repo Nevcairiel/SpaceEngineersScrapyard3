@@ -24,7 +24,7 @@ and `git log -6 --oneline` on `master`, here and in SY-Content.
 uploaded. Since then a player can notice that 96 places are tried for a cluster, that trees are cleared, that a line by
 `Offset` goes on without its first piece, and that a cluster is built at the best of four sites. For an author, `Yaw` on
 a structure and the weight of a pool in a pool have changed. `<Pose>`, `Poses`, several numbers in `Yaw` and the warning
-about a large loose grid in the ground are new.
+about a large dynamic grid in the ground are new.
 
 **The converted mod was never uploaded,** not even as a test item. Hendrik saw it in two worlds that were made for a
 tour, with the director off. Nobody has seen its signals, its datapads in play, or a client on a server with it. The
@@ -59,7 +59,7 @@ the schema and every command has an entry, and when its examples load without er
 ## For Hendrik to decide
 
 - **The texts of the schema, the settings file and `/sy help`** are to be reworded before the wiki, as Hendrik decided.
-  They use other words than the guides (dynamic for loose, footprint for box), and leave some things out: that a tick is
+  They use other words than the guides (site for cluster, footprint for box), and leave some things out: that a tick is
   1/60 s, that the world has to be stopped before the settings file is changed, where the ids come from, what `here`
   means, which commands are for authors only. Hendrik reviews the new wording before it goes in. It is
   proposed beside the old one in `texts-proposal.md` in `SY-Texts-Work`.

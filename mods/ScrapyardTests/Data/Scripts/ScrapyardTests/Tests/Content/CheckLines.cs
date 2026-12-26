@@ -19,7 +19,7 @@ namespace Scrapyard.Tests.Content
         // the largest, which the other figures are measured by.
         private const double MostStaticMoved = 0.01, MostStaticTurned = 0.1;
 
-        // A loose piece settles. One of several grids sinks into its wheels, and its own grids
+        // A dynamic piece settles. One of several grids sinks into its wheels, and its own grids
         // move against each other: a harvester's by up to 2.2 m.
         private const double MostMoved = 1, MostMovedWithParts = 2, MostTurned = 15, MostOthersMoved = 2.5;
 
@@ -101,7 +101,7 @@ namespace Scrapyard.Tests.Content
 
         private static string Stood(string mod, string head, int number, double slope, PieceStanding stand)
         {
-            // One pinned to a loose piece goes along with it, and leans as that does.
+            // One pinned to a dynamic piece goes along with it, and leans as that does.
             bool onLoose = !double.IsNaN(stand.OffParent);
             double moved = onLoose ? stand.OffParent : stand.Moved;
 
