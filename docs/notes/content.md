@@ -408,7 +408,7 @@ Read in `MyPlanetaryEncountersGenerator` (`SpaceEngineers.Game.SessionComponents
 - The footprint is the union of each grid's `CalculateBoundingBox()` (`MyCubeGridExtensions`: block cells from `Min`,
   the definition's `Size` and the orientation, in the grid's own metres). The game doesn't turn subgrids into the frame
   of the main grid first. That is only right for prefabs of one grid.
-- How the game checks the slope and the free space with this box stands in the [notes on planning](../Scrapyard-Implementation-Notes.md).
+- How the game checks the slope and the free space with this box stands in the [notes on planning](planning.md).
 
 ## Measuring a prefab
 

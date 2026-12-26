@@ -84,6 +84,9 @@ are the main list. Besides them:
   change in it too. It has to arrive, and the later changes as well. Only the arithmetic says that it fits.
 - **Pins of the example mod.** The truck and the wheelbarrow in the hangar stand 0.5 m over its floor and drop when they
   come. The wheelbarrow on the Farm's truck falls over. Hendrik decides whether they should stand lower.
+- **Planning time** was not measured again since a job compares up to four sites. It takes 1031 terrain samples instead
+  of 667 on average. A tick is still held to 500, so nothing points at a problem. Look at it in the next run that
+  times planning.
 
 ## Work folders
 

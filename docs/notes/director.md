@@ -179,7 +179,7 @@ straight line. For any distance that matters here it is the same. What follows w
 ## The checks of a site
 
 The two checks of the engine and the two of the game's side are in `SiteChecks.cs`, `GridsCheck` and `SafeZonesCheck`.
-What the game says about safe zones is in the notes on [planning](../Scrapyard-Implementation-Notes.md).
+What the game says about safe zones is in the notes on [planning](planning.md).
 
 **Grids near a place** are found with `MyGamePruningStructure.GetAllTopMostEntitiesInSphere(ref sphere, list,
 MyEntityQueryType.Both)`:
@@ -221,7 +221,7 @@ first version.
 ## The search for a site
 
 How candidates are drawn, compared and taken is in [the design](../Scrapyard-Reimplementation-Design.md#52-choosing-a-site). Why candidates fail,
-and what more of them bring, is in the notes on [planning](../Scrapyard-Implementation-Notes.md).
+and what more of them bring, is in the notes on [planning](planning.md).
 
 **What the best of four sites gains, by theme** (`Director.PlansPerJob`; the four were decided by Hendrik). It was
 measured on the dev server with the converted content, 1000 jobs of each theme. The figures are the share of the pieces

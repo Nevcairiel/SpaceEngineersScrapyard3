@@ -262,7 +262,7 @@ short one. The table has the longest tick of each creation, without the first us
   planned and spawned was 18 to 30 ms, against 16.7 ms with nothing going on. The first grid came 4 to 8 ticks after
   `PlanAndSpawn`, and the job ended after 9 to 18. So the defaults of `Spawn.BlocksPerTick` (1000) and
   `Spawn.SamplesPerTick` (500) stayed as they were.
-- **Many small pieces in one job** come far from the timeout of 600 ticks for a piece, see [planning](../Scrapyard-Implementation-Notes.md).
+- **Many small pieces in one job** come far from the timeout of 600 ticks for a piece, see [planning](planning.md).
 
 ## Loading prefabs
 
@@ -397,7 +397,7 @@ prefab.
 - `IsUnsupportedStation = true` skips that test and keeps every part static. So it is left false.
 - Pieces of more than 1024 blocks that still overlap terrain keep their state without a check of each block.
 - **Measured:** a static piece that is buried by 0.02 m or more stays static after a split. So the engine needs no rule
-  for it. The numbers are in [planning](../Scrapyard-Implementation-Notes.md).
+  for it. The numbers are in [planning](planning.md).
 
 ## Splits
 
@@ -417,7 +417,7 @@ happens to the grids, after the check for disconnected parts:
 - No example prefab falls apart when its helper blocks are removed. The hangar loses nothing: it is one static grid of
   535 blocks, also 120 ticks later. The testing mod has two prefabs that do fall apart, for the cases `split-parts` and
   `split-three-parts`.
-- **A part split off a held piece is not held.** How far such parts move is in [planning](../Scrapyard-Implementation-Notes.md), why it was left
+- **A part split off a held piece is not held.** How far such parts move is in [planning](planning.md), why it was left
   under [Left on purpose](#left-on-purpose).
 - **Closing a piece closes only the grids that the game created for it,** not the parts that came loose of them. Why
   this is enough is in [tracking](tracking.md).
@@ -499,7 +499,7 @@ Read:
 - **A plain pinned piece is not held for ground.** It lies on its parent's grid, which has collision. A piece pinned
   with `OnGround="true"` is held for its ground as a scattered one is.
 - **A plain pinned piece beside its parent,** at the height of the terrain, is not held either. Some sink in or tip
-  over, measured in [planning](../Scrapyard-Implementation-Notes.md). `OnGround="true"` is meant for this use, see the [author
+  over, measured in [planning](planning.md). `OnGround="true"` is meant for this use, see the [author
   guide](../Content-XML.md#pinned-at-a-fixed-spot).
 - **By reading, one place is open to a needless wait.** The rays run along the piece's up. A level piece exactly at one
   of the six places where a world axis through the planet's centre meets the ground could get no hit (see [Rays, terrain
@@ -664,7 +664,7 @@ run:
   the ground. That was not looked into.
 
 **What helps against it** was tried with trucks at nine places, five of them with a tree in the box. The sessions and
-their numbers are in [planning](../Scrapyard-Implementation-Notes.md). What it means for the code:
+their numbers are in [planning](planning.md). What it means for the code:
 
 - **The slope is not the cause.** Trucks stand on 14.8° and break on 0.6°.
 - **Protection from damage only hides it.** The truck keeps its blocks and is thrown all the same, up to 131 m.
@@ -1001,7 +1001,7 @@ says otherwise:
   its pieces were spawned and asked for what has power and works. No player was near, so no trap was seen to go off.
 - **A part that splits off a held piece is not held.** Decided by Hendrik on 26 December 2026. Holding the parts too was
   tried on the nine loose pieces of the converted content that come apart, and changed nothing: the parts roll and fall,
-  they are not thrown. The numbers are in [planning](../Scrapyard-Implementation-Notes.md).
+  they are not thrown. The numbers are in [planning](planning.md).
 - **Trees in a building with no loose piece near stay.** Decided by Hendrik on 26 December 2026. Clearing them once a
   player comes and the ground loads would, by reading, leave the tree in sight of that player until a rejoin, with
   nothing to walk into. Loading the ground at the spawn needs something loose set down there for it.
