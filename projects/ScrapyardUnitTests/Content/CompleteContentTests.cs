@@ -168,7 +168,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(OriginKind.PoolProfile, registry.Structures["Complete/Tank"].Origins["MaxSlope"].Kind);
             Assert.Equal(0.6f, registry.Structures["Complete/Hangar"].Slots[1].Chance);
             Assert.Contains("Defaults.Signal", ContentSchema.Find("Theme", "Signal").Attribute("Colour").Omission);
-            Assert.Contains("profile", ContentSchema.Find("Pool", "Entry").Attribute("MaxSlope").Omission);
+            Assert.Contains("from its Profile", ContentSchema.Find("Pool", "Entry").Attribute("MaxSlope").Omission);
         }
 
         [Fact]

@@ -5,90 +5,91 @@ namespace Scrapyard.Engine.Content.Schema
 {
     public static partial class ContentSchema
     {
-        private const string ModLost = "An error in the manifest header or defaults excludes this mod's content.";
-        private const string PieceLost = "An invalid structure is rejected along with entries that need it.";
-        private const string ProfileLost = "An invalid profile cannot supply values to its users.";
-        private const string IdRule = "Duplicate definitions of the same kind lose all copies.";
-        private const string SharedId = " Pools and structures, including inline prefabs, share names within a mod. A collision removes both.";
-        private const string OwnerRule = "Write a nonempty faction tag without surrounding whitespace.";
-        private const string ThemeOnly = "Only on a theme definition. Extensions can add slots only.";
-        private const string NoLoot = "An empty string suppresses inherited loot. A missing set leaves the piece without that loot.";
-        private const string AnchorPool = "A non-line anchor cannot reach a pool with positive NothingWeight through positive-weight entries, even indirectly. "
-            + "This removes the theme, or the offending entry if a foreign pool extension introduced the path. "
-            + "An anchor line skips the nothing option on its first draw only. Later draws can leave gaps.";
-        private const string WeightRule = "Zero disables selection and produces a warning.";
+        private const string ModLost = "a mistake in SchemaVersion, Id or Defaults costs all content of the mod.";
+        private const string PieceLost = "the structure is left out, with the entries that need it.";
+        private const string ProfileLost = "the profile can't be used, and gives no values to what names it.";
+        private const string IdRule = "If two of a kind have the same Id in this mod, both are lost.";
+        private const string SharedId = " A structure and a pool can't have the same Id either.";
+        private const string OwnerRule = "Without spaces around it.";
+        private const string EntryWithPrefab = "Only together with Prefab. An entry with Ref and this is left out.";
+        private const string ThemeOnly = "Not together with Mode=\"Extend\".";
+        private const string NoLoot = "Loot=\"\" means none. If the set doesn't exist, the grid gets none.";
+        private const string AnchorPool = "An anchor must always give a grid. So its pool, and any pool below that, can't have a NothingWeight, or the theme is left out. "
+            + "If another mod's addition is the reason, only that entry is. "
+            + "An anchor with a Line may have one: its first grid always comes, and the later ones can leave gaps.";
+        private const string WeightRule = "0 means never, and gives a warning.";
 
-        private const string OneOfThem = "With several numbers each piece takes one, all as likely; one written twice counts twice.";
-        private const string PoseOrder = "Applied in the order Roll, Pitch, Yaw about the level axes of the piece's frame.";
+        private const string OneOfThem = "With several numbers each grid takes one, all as likely. One written twice counts twice.";
+        private const string PoseOrder = "Roll comes first, then Pitch, then Yaw.";
 
         private static string BooleanText(bool value) => value.ToString().ToLowerInvariant();
         private static string NumberText(float value) => value.ToString(CultureInfo.InvariantCulture);
 
         private static void Documents()
         {
-            var manifest = Element(null, ContentRules.Manifest, "Defines a content mod in " + ContentFileReader.ManifestPath + ".",
-                "The loader skips mods without a manifest.", ModLost, Presence.Required,
-                "The manifest supplies definitions first, followed by its listed files in order. World settings belong in world storage.");
-            manifest.Field(Fields.Version, "Selects the supported content format.", "Required.");
-            manifest.Field(Fields.ModId, "Qualifies local definitions and references.", "Required.",
-                constraints: "The first mod with this Id wins.");
-            Element(null, ContentRules.Content, "Groups definitions in one file listed by a manifest.",
-                "Each listed file needs this root.", "The file is skipped.", Presence.Required);
-            var file = Element(ContentRules.Manifest, "File", "Loads another ScrapyardContent document.",
-                "Only inline definitions are read if no files are listed.", "A bad path or unreadable file is skipped.", repeatable: true);
-            file.Field(Fields.File, "Path relative to the mod root.", "Required.",
-                constraints: "Outer whitespace is trimmed. Stay inside the mod. A repeated path is read once.");
-            var defaults = Element(ContentRules.Manifest, "Defaults", "Supplies fallback values to this mod's definitions.",
-                "Use built-in behaviour. Themes must supply their own owner.", ModLost);
-            defaults.Field(Fields.Owner, "Default faction tag for themes.", "Every theme must supply its own.", constraints: OwnerRule);
+            var manifest = Element(null, ContentRules.Manifest, "The first element of " + ContentFileReader.ManifestPath + ", which makes a mod a content mod.",
+                "Scrapyard takes nothing from the mod.", ModLost, Presence.Required,
+                "What stands in the manifest is read first, then its files in their order. The settings of a world don't belong here.");
+            manifest.Field(Fields.Version, "The version of this format, always " + ContentRules.Version.Description + ".", "Required.");
+            manifest.Field(Fields.ModId, "The name of your mod, by which other mods and admins name your content.", "Required.",
+                constraints: "Choose it for good. If two mods have the same, only the first is used.");
+            Element(null, ContentRules.Content, "The first element of a file that the manifest lists.",
+                "Required.", "the file is left out.", Presence.Required);
+            var file = Element(ContentRules.Manifest, "File", "Another file with content.",
+                "only what stands in the manifest is read.", "the file is left out.", repeatable: true);
+            file.Field(Fields.File, "The path from the folder of your mod, such as Scrapyard/Farm.xml.", "Required.",
+                constraints: "Keep it out of the Data folder. A path outside the mod isn't read, and one that stands there twice is read once.");
+            var defaults = Element(ContentRules.Manifest, "Defaults", "Values that hold for your whole mod, where nothing else is written.",
+                "the built-in values hold, and each theme needs an Owner of its own.", ModLost);
+            defaults.Field(Fields.Owner, "The tag of the faction that owns the clusters of your themes.", "each theme needs one of its own.", constraints: OwnerRule);
             Surface(defaults, true);
-            defaults.Field(Fields.Spacing, "Minimum clearance for slots.", NumberText(ContentDefaults.Spacing) + ".", units: "m");
+            defaults.Field(Fields.Spacing, "How far the grids of a slot stay away from the others of the cluster.", NumberText(ContentDefaults.Spacing) + ".", units: "metres");
         }
 
         private static void Id(SchemaElement e)
         {
-            e.Field(Fields.Id, "Names this definition.", "Required.", constraints: IdRule);
+            e.Field(Fields.Id, "The name by which others refer to it.", "Required.", constraints: IdRule);
         }
 
         private static void Extend(SchemaElement e, string adds)
         {
-            e.Field(Fields.Id, "Names the definition or extension target.", "Required.",
-                constraints: IdRule + (e.Name == "Pool" ? SharedId : "") + " On an extension use " + Fields.Target.Expected + ".");
-            e.Field(Fields.Mode, "Adds " + adds + " to an existing definition.", "Define a new one.",
-                constraints: "Extensions keep the original definition's other settings.", invalid: "The extension is rejected. The target is unchanged.");
+            e.Field(Fields.Id, "The name by which others refer to it.", "Required.",
+                constraints: IdRule + (e.Name == "Pool" ? SharedId : "") + " With Mode=\"Extend\" it is " + Fields.Target.Expected + ".");
+            e.Field(Fields.Mode, "Mode=\"Extend\" adds " + adds + " that exists, mostly one of another mod.", "this is a definition of its own.",
+                constraints: "Nothing else of it can be changed.", invalid: "the addition is left out. What it should add to stays as it is.");
         }
 
         private static void Definitions(string root)
         {
-            var profile = Element(root, "StructureProfile", "Reusable terrain, processing and loot settings.",
-                "Structures can use their own values and mod defaults.", ProfileLost, repeatable: true);
+            var profile = Element(root, "StructureProfile", "A named set of values that several structures share.",
+                "structures have their own values and those from Defaults.", ProfileLost, repeatable: true);
             Id(profile);
             Surface(profile, false);
-            var slotProfile = Element(root, "SlotProfile", "Reusable slot settings and at most one placement.",
-                "Slots supply their own values.", ProfileLost, repeatable: true, exclusiveChildren: true);
+            var slotProfile = Element(root, "SlotProfile", "A named set of values that several slots share, with one placement at most.",
+                "slots have their own values.", ProfileLost, repeatable: true, exclusiveChildren: true);
             Id(slotProfile);
             SlotValues(slotProfile);
 
-            var structure = Element(root, "Structure", "Defines a reusable piece from a game prefab.",
-                "Pieces can also be defined inside entries.", PieceLost, repeatable: true);
+            var structure = Element(root, "Structure", "A building or vehicle, made from a prefab.",
+                "a structure can also be written in an Entry with Prefab.", PieceLost, repeatable: true);
             Structure(structure);
-            var pool = Element(root, "Pool", "Groups weighted alternatives for a slot, anchor or entry.",
-                "Reference a structure directly or write entries in the slot.", "An invalid pool or extension is discarded.", repeatable: true);
-            Extend(pool, "entries");
-            pool.Field(Fields.PoolProfile, "Structure profile for inline prefabs in this block without their own profile.",
-                "No pool profile.", constraints: "Does not affect Ref entries.",
-                invalid: "A malformed reference rejects the pool or extension and dependent inline structures. An unresolved valid name rejects only the inline structures relying on it. A pool still needs a usable entry.");
-            pool.Field(Fields.NothingWeight, "Relative weight of choosing no piece.", NumberText(Fields.NothingWeight.Fallback) + ".",
-                Presence.Conditional, "Forbidden on extensions. " + AnchorPool);
+            var pool = Element(root, "Pool", "Gives one of its entries, by chance.",
+                "a slot can also name a structure, or have entries itself.", "the pool or the addition is left out.", repeatable: true);
+            Extend(pool, "entries to a pool");
+            pool.Field(Fields.PoolProfile, "The StructureProfile for the entries with Prefab that name none.",
+                "none.", constraints: "Entries with Ref don't get it.",
+                invalid: "a name that can't be read costs the pool, together with these structures. If there is no such profile, only these structures are left out.");
+            pool.Field(Fields.NothingWeight, "How often the pool gives no grid, compared with the weights of its entries.", NumberText(Fields.NothingWeight.Fallback) + ".",
+                Presence.Conditional, ThemeOnly + " " + AnchorPool);
 
-            var theme = Element(root, "Theme", "Groups an anchor and its surrounding slots into a cluster.",
-                "No such cluster is available to the director.", "An invalid theme or extension is rejected.", repeatable: true);
-            Extend(theme, "slots");
-            theme.Field(Fields.Owner, "Faction tag for the cluster's grids.", "Use Defaults.Owner. Without either owner the theme is rejected.",
+            var theme = Element(root, "Theme", "A whole cluster: an anchor and the slots around it.",
+                "the director has no such cluster to place.", "the theme or the addition is left out.", repeatable: true);
+            Extend(theme, "slots to a theme");
+            theme.Field(Fields.Owner, "The tag of the faction that owns the clusters of this theme.", "from Defaults. Without one there either, the theme is left out.",
                 Presence.Conditional, ThemeOnly + " " + OwnerRule);
-            theme.Field(Fields.Weight, "Relative chance among eligible themes.", NumberText(Fields.Weight.Fallback) + ".",
+            theme.Field(Fields.Weight, "How often the theme comes, compared with all themes of all mods that fit the planet.", NumberText(Fields.Weight.Fallback) + ".",
                 Presence.Conditional, ThemeOnly + " " + WeightRule);
-            theme.Field(Fields.Loot, "Loot for pieces without their own choice.", "Use Defaults.Loot, then no loot.",
+            theme.Field(Fields.Loot, "The loot for structures that name none themselves.", "from Defaults, else none.",
                 Presence.Conditional, ThemeOnly + " " + NoLoot);
         }
 
@@ -99,44 +100,45 @@ namespace Scrapyard.Engine.Content.Schema
             if (e.Name == "Entry")
             {
                 use = Presence.Conditional;
-                constraints = "Only with Prefab. Using this on a Ref entry drops the entry."
-                    + (string.IsNullOrEmpty(constraints) ? "" : " " + constraints);
+                constraints = (string.IsNullOrEmpty(constraints) ? "" : constraints + " ") + EntryWithPrefab;
             }
             e.Field(field, purpose, omission, use, constraints, units: units);
         }
 
         private static void Surface(SchemaElement e, bool defaults)
         {
-            string from = defaults ? "" : e.Name == "StructureProfile" ? "Use mod defaults, then "
-                : "Use the selected profile, then mod defaults, then ";
-            PieceField(e, Fields.GroundOffset, "Adjusts height from the highest ground below the footprint.", from + NumberText(ContentDefaults.GroundOffset) + ".",
-                constraints: "Negative sinks a static piece. Positive lifts a dynamic one. The opposite sign has no effect.", units: "m");
-            PieceField(e, Fields.MaxSlope, "Steepest fitted ground plane allowed.",
-                from + NumberText(ContentDefaults.MaxSlope) + ".", units: "degrees");
-            PieceField(e, Fields.MaxHeightVariation, "Largest allowed difference in ground height.",
-                from + NumberText(ContentDefaults.MaxHeightVariation) + ".", units: "m");
-            PieceField(e, Fields.Processing, "Processing sets to apply before measurement and spawning.",
-                from + "no processing.", constraints: "Comma-separated. An empty list clears inheritance. Missing sets invalidate affected pieces.");
-            string loot = defaults ? "No fallback loot." : (e.Name == "StructureProfile" ? "" : "Try the selected profile. ")
-                + "Use theme loot or, without a theme, the anchor mod's default.";
-            PieceField(e, Fields.Loot, defaults ? "Default loot for themes and standalone clusters." : "Loot choice for this piece.",
+            string from = defaults ? "" : e.Name == "StructureProfile" ? "from Defaults, else "
+                : "from its Profile, else from Defaults, else ";
+            PieceField(e, Fields.GroundOffset, "Sinks a building or lifts a dynamic grid, counted from the highest ground below its box.", from + NumberText(ContentDefaults.GroundOffset) + ".",
+                constraints: "A building takes only values below 0. As it is sunk by 0.5 m anyway, 0 to -0.5 changes nothing. A dynamic grid takes only values above 0.", units: "metres");
+            PieceField(e, Fields.MaxSlope, "The steepest ground the grid may stand on.",
+                from + NumberText(ContentDefaults.MaxSlope) + ".", constraints: "90 switches the check off.", units: "degrees");
+            PieceField(e, Fields.MaxHeightVariation, "How far the ground below the box may go up and down.",
+                from + NumberText(ContentDefaults.MaxHeightVariation) + ".", constraints: "For a dynamic grid it counts from the slope it lies on.", units: "metres");
+            PieceField(e, Fields.Processing, "The ProcessingRules that change the prefab, with commas between them.",
+                from + "none.", constraints: (defaults ? "A profile or structure with a Processing of its own doesn't get these. "
+                    : "They take the place of those from the Profile and Defaults, they aren't added. ")
+                    + "Processing=\"\" means none. If a set doesn't exist, the structure is left out.");
+            string loot = defaults ? "none." : (e.Name == "StructureProfile" ? "" : "from its Profile, else ")
+                + "from the theme. If placed alone, from Defaults.";
+            PieceField(e, Fields.Loot, defaults ? "The LootRules for your themes, and for your structures when they are placed alone." : e.Name == "StructureProfile" ? "The LootRules for the structures with this profile." : "The LootRules for this structure.",
                 loot, constraints: NoLoot);
         }
 
         private static void Structure(SchemaElement e)
         {
             bool entry = e.Name == "Entry";
-            e.Field(Fields.Prefab, "Game prefab subtype to place.", entry ? "Supply Ref instead." : "Required.",
-                entry ? Presence.Conditional : (Presence?)null, "The prefab must exist and be usable.");
-            PieceField(e, Fields.StructureId, "Local structure name.", "Use the prefab name if it is a valid Id.",
+            e.Field(Fields.Prefab, "The name of the prefab: its SubtypeId in the prefab file, not the name of the file.", entry ? "Ref says what comes." : "Required.",
+                entry ? Presence.Conditional : (Presence?)null);
+            PieceField(e, Fields.StructureId, "The id of the structure.", "the name of the prefab.",
                 IdRule + SharedId, use: Presence.Conditional);
-            PieceField(e, Fields.Profile, "Selects a structure profile.",
-                e.Parent == "Pool" ? "Try the enclosing pool's profile." : "No structure profile.");
-            PieceField(e, Fields.ForceStatic, "Makes the base grid static.", "Keep the prefab's static flags.",
-                "Requires one unambiguous large base grid after processing.");
-            PieceField(e, Fields.Yaw, "Turns the front of the piece clockwise about its up axis, from the facing it has without Yaw.",
-                "Keep the facing of the prefab, or give Up and Forward.",
-                "Excludes Up and Forward. The prefab's cockpit or Remote Control gives the facing, else its main grid.", units: "degrees", use: Presence.Conditional);
+            PieceField(e, Fields.Profile, "The StructureProfile whose values it takes.",
+                e.Parent == "Pool" ? "that of the pool, else none." : "none.");
+            PieceField(e, Fields.ForceStatic, "Makes the base of a building static if the prefab was saved without a station.", "false.",
+                "Needs exactly one large grid that holds all others by rotors, hinges, pistons or wheels.");
+            PieceField(e, Fields.Yaw, "Says where the front is if Scrapyard takes the wrong side, clockwise seen from above.",
+                "the front stays where it was found, or as Up and Forward say.",
+                "180 turns round a vehicle that faces backwards. Without it a cockpit or Remote Control says where the front is, else the grid. Not together with Up and Forward.", units: "degrees", use: Presence.Conditional);
             Surface(e, false);
         }
 
@@ -145,20 +147,20 @@ namespace Scrapyard.Engine.Content.Schema
         private static void Pose(string parent)
         {
             bool profile = parent == "StructureProfile";
-            var pose = Element(parent, "Pose", "One way the piece can lie, such as on its side. Each piece draws one of them.",
-                profile ? "Structures stand as built, or have their own poses." : "Use the poses of the selected profile, else stand as built.",
+            var pose = Element(parent, "Pose", "One way the grid can lie, such as on its side. Each grid draws one of them.",
+                profile ? "structures stand as built, or have their own poses." : "from its Profile, else as built.",
                 profile ? ProfileLost : PieceLost, parent == "Entry" ? Presence.Conditional : Presence.Optional,
-                "Angles count from how the piece stands without a pose. A piece's own poses replace all of its profile's. "
-                + "A single Pose without attributes is the piece as built. Poses that turn the piece exclude Footprint, Pivot, pinned slots and lines with an Offset on it.",
+                "Angles count from how the grid stands without a pose. The poses of a structure replace all of its profile's. "
+                + "A single Pose without attributes is the grid as built. Poses that turn the grid can't go together with a Footprint, a Pivot, a pinned slot or a Line with an Offset on it.",
                 repeatable: true);
-            pose.Field(Fields.Roll, "Rolls the piece to its right. 90 lays it on its right side, 180 on its roof.",
+            pose.Field(Fields.Roll, "Rolls the grid to its right. 90 lays it on its right side, 180 on its roof.",
                 NumberText(Fields.Roll.Fallback) + ".", constraints: PoseOrder, units: "degrees");
-            pose.Field(Fields.Pitch, "Lifts the front. 90 stands the piece on its tail.",
+            pose.Field(Fields.Pitch, "Lifts the front. 90 stands the grid on its tail.",
                 NumberText(Fields.Pitch.Fallback) + ".", constraints: PoseOrder, units: "degrees");
-            pose.Field(Fields.PoseYaw, "Turns the piece clockwise on the map, like the Yaw of a slot.",
-                NumberText(Fields.PoseYaw.Fallback) + ".", constraints: PoseOrder + " The Yaw of a structure instead says which side is its front.", units: "degrees");
-            pose.Field(Fields.Weight, "How likely this pose is among the poses of the piece.",
-                NumberText(Fields.Weight.Fallback) + ".", constraints: "Doesn't change how often the piece itself comes. " + WeightRule + " One pose needs a weight above zero.");
+            pose.Field(Fields.PoseYaw, "Turns the grid clockwise, seen from above.",
+                NumberText(Fields.PoseYaw.Fallback) + ".", constraints: PoseOrder + " The Yaw of a structure goes the other way, as it says where the front is.", units: "degrees");
+            pose.Field(Fields.Weight, "How often this pose comes, compared with the others of the structure.",
+                NumberText(Fields.Weight.Fallback) + ".", constraints: "Doesn't change how often the grid itself comes. " + WeightRule + " One pose needs a Weight above 0.");
         }
 
         private static void Pieces()
@@ -167,32 +169,31 @@ namespace Scrapyard.Engine.Content.Schema
                 Pose(parent);
             foreach (string parent in new[] { "Pool", "Slot", "Anchor" })
             {
-                var e = Element(parent, "Entry", "Offers a reference or defines an inline structure.",
-                    parent == "Pool" ? "A pool needs a usable positive-weight entry of its own. An empty extension warns." : "Supply Ref on the parent instead.",
-                    "A bad entry is skipped. Invalid inline structure settings can also cost the structure.",
-                    Presence.Conditional, "Exactly one of Ref and Prefab. Only a prefab entry takes structure attributes, geometry or slots.", repeatable: true);
+                var e = Element(parent, "Entry", "One choice of the " + parent.ToLowerInvariant() + ".",
+                    parent == "Pool" ? "Required. A pool needs at least one of its own with a Weight above 0. An addition without any gives a warning." : "Ref says what comes.",
+                    "the entry is left out. If the mistake is in the settings of its structure, that is lost too.",
+                    Presence.Conditional, "Write either Ref for something defined elsewhere, or Prefab for a structure on the spot, which can have everything that a Structure has.", repeatable: true);
                 Structure(e);
-                e.Field(Fields.Ref, "Selects a pool or structure.", "Supply Prefab instead.",
-                    Presence.Conditional, "Cycles are invalid.");
-                e.Field(Fields.Weight, "Relative selection weight in this pool.",
-                    NumberText(Fields.Weight.Fallback) + " for a structure. For a pool, the sum of its entries' weights and its NothingWeight. "
-                    + "The NothingWeight is left out where a piece must be given.", constraints: WeightRule);
+                e.Field(Fields.Ref, "The id of a structure or a pool.", "Prefab says what comes.",
+                    Presence.Conditional, "Pools can't lead back to themselves.");
+                e.Field(Fields.Weight, "How often the entry comes, compared with the others.",
+                    NumberText(Fields.Weight.Fallback) + " for a structure. A pool weighs as much as all its entries together, with its NothingWeight, "
+                    + "except where a grid must come.", constraints: WeightRule);
             }
 
             var builtin = new SignalDef();
             foreach (string parent in new[] { "Defaults", "Theme" })
             {
                 bool theme = parent == "Theme";
-                string fallback = theme ? "Try Defaults.Signal, then " : "";
-                var signal = Element(parent, "Signal", "Sets marker properties independently of the world switch.",
-                    theme ? "Inherit each field from Defaults.Signal, then built-ins." : "Use built-in marker properties.",
-                    "A bad field warns and falls back independently. Duplicate elements lose all copies.",
-                    theme ? Presence.Conditional : Presence.Optional, theme ? ThemeOnly : null);
-                signal.Field(Fields.Enabled, "Allows a marker for this theme.", fallback + BooleanText(builtin.Enabled) + ".");
-                signal.Field(Fields.Label, "Name shown near the crosshair.", fallback + builtin.Label + ".",
-                    constraints: "Outer spaces are trimmed. Line separators are invalid.",
-                    units: "UTF-8 bytes");
-                signal.Field(Fields.Colour, "Marker colour.", fallback + "#" + builtin.Colour.ToString("X6", CultureInfo.InvariantCulture) + ".");
+                string fallback = theme ? "from Defaults.Signal, else " : "";
+                var signal = Element(parent, "Signal", "The marker on the HUD that leads players to a cluster nobody has visited yet.",
+                    theme ? "from Defaults.Signal, else the built-in one." : "the built-in one.",
+                    "the inherited value is used, with a warning. Of two Signal elements neither counts.",
+                    theme ? Presence.Conditional : Presence.Optional, "The admin decides whether markers show at all." + (theme ? " " + ThemeOnly : ""));
+                signal.Field(Fields.Enabled, theme ? "Whether the clusters of this theme have a marker." : "Whether the clusters of your themes have a marker.", fallback + BooleanText(builtin.Enabled) + ".");
+                signal.Field(Fields.Label, "The name a player reads when looking near the marker.", fallback + builtin.Label + ".",
+                    constraints: "A plain letter is one byte, é or ü two.");
+                signal.Field(Fields.Colour, "The colour of the marker.", fallback + "#" + builtin.Colour.ToString("X6", CultureInfo.InvariantCulture) + ".");
             }
         }
     }

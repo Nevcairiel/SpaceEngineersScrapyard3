@@ -3,9 +3,9 @@ Theme Complete/Farm
   Owner  FARM  [Direct Complete/Farm]
   Loot  Complete/ThemeLoot  [Direct Complete/Farm]
   Conditions  atmosphere Any, block Triton, Titan  [Direct Complete/Farm]
-  Signal.Enabled  true  [ModDefaults Complete/Defaults]  Allows a marker for this theme.
-  Signal.Label  Farm wreckage  [Direct Complete/Farm]  Name shown near the crosshair.
-  Signal.Colour  #42B0EF  [ModDefaults Complete/Defaults]  Marker colour.
+  Signal.Enabled  true  [ModDefaults Complete/Defaults]  Whether the clusters of this theme have a marker.
+  Signal.Label  Farm wreckage  [Direct Complete/Farm]  The name a player reads when looking near the marker.
+  Signal.Colour  #42B0EF  [ModDefaults Complete/Defaults]  The colour of the marker.
 
 Anchor  Complete/Anchors
   Declared by Direct Complete/Farm  Scrapyard/Manifest.xml

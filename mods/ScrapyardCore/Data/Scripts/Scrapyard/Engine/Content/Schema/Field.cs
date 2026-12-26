@@ -51,7 +51,7 @@ namespace Scrapyard.Engine.Content.Schema
                 var field = ContentSchema.Find("ScrapyardContent", "Structure").Attribute(Name);
                 if (field == null || field.Binding != this) return;
                 issue.Detail = "Scrapyard skipped this structure because " + Name + " is invalid.";
-                issue.Remedy = "Set " + Name + " to " + Expected + (string.IsNullOrEmpty(field.Units) ? "" : " " + field.Units) + ".";
+                issue.Remedy = "Set " + Name + " to " + Expected + (string.IsNullOrEmpty(field.Units) ? "" : ", in " + field.Units) + ".";
             }
         }
     }

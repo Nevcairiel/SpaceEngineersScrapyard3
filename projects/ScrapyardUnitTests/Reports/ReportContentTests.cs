@@ -231,7 +231,7 @@ namespace Scrapyard.UnitTests.Reports
             var report = ContentReports.Errors(loaded.Log, null, null).Text;
             Assert.StartsWith("Errors\n\n1. Structure Caf\u00e9\n   Mod    Test\n   File   Scrapyard/Manifest.xml\n" +
                 "   MaxSlope = \"f\u00fcnf\"\n\n   Scrapyard skipped this structure because MaxSlope is invalid.\n" +
-                "   Set MaxSlope to a number from 0 to 90 degrees.\n", report);
+                "   Set MaxSlope to a number from 0 to 90, in degrees.\n", report);
             Assert.Equal(1, report.Split(new[] { "f\u00fcnf" }, StringSplitOptions.None).Length - 1);
         }
 

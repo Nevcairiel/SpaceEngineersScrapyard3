@@ -376,36 +376,36 @@ namespace Scrapyard.UnitTests.Content
                 .Element(xs + "annotation").Value;
 
             Assert.DoesNotContain("true or false", Help("Anchor_Line", "FaceParent"));
-            Assert.Contains("Input — a number from 0 to 90.", Help("ScrapyardContent_Structure", "MaxSlope"));
-            Assert.Contains("Input — true or false.", Help("Theme_Signal", "Enabled"));
-            Assert.Contains("Minimum after profile resolution — 1.", Help("Theme_Anchor", "Chance"));
-            Assert.Contains("Each item — an id, or ModId/Id", Help("ScrapyardContent_Structure", "Processing"));
-            Assert.Contains("Omission — false.", Help("Slot_Pinned", "OnGround"));
-            Assert.Contains("Omission — false.", Help("Slot_Scatter", "FaceParent"));
-            Assert.Contains("positive NothingWeight", Help("Theme_Anchor", "Ref"));
-            Assert.Contains("positive-weight entries", Help("ScrapyardContent_Pool", "NothingWeight"));
-            Assert.Contains("first draw only", Help("ScrapyardManifest_Pool", "NothingWeight"));
-            Assert.Contains("foreign pool extension", Help("Theme_Anchor", "Ref"));
-            Assert.Contains("unambiguous large base", Help("Pool_Entry", "ForceStatic"));
+            Assert.Contains("Takes a number from 0 to 90, in degrees.", Help("ScrapyardContent_Structure", "MaxSlope"));
+            Assert.Contains("Takes true or false.", Help("Theme_Signal", "Enabled"));
+            Assert.Contains("At least 1, also when it comes from the profile.", Help("Theme_Anchor", "Chance"));
+            Assert.Contains("Each item is an id, or ModId/Id", Help("ScrapyardContent_Structure", "Processing"));
+            Assert.Contains("If left out: false.", Help("Slot_Pinned", "OnGround"));
+            Assert.Contains("If left out: false.", Help("Slot_Scatter", "FaceParent"));
+            Assert.Contains("can't have a NothingWeight, or the theme is left out", Help("Theme_Anchor", "Ref"));
+            Assert.Contains("any pool below that", Help("ScrapyardContent_Pool", "NothingWeight"));
+            Assert.Contains("its first grid always comes", Help("ScrapyardManifest_Pool", "NothingWeight"));
+            Assert.Contains("another mod's addition", Help("Theme_Anchor", "Ref"));
+            Assert.Contains("exactly one large grid", Help("Pool_Entry", "ForceStatic"));
             foreach (var parent in new[] { "Slot", "Anchor", "Pool" })
                 foreach (var name in new[] { "Profile", "ForceStatic", "GroundOffset", "MaxSlope", "MaxHeightVariation", "Processing", "Loot" })
-                    Assert.Contains("Only with Prefab", Help(parent + "_Entry", name));
+                    Assert.Contains("Only together with Prefab", Help(parent + "_Entry", name));
             foreach (var type in new[] { "Rule_Block", "ProcessingRules_RemoveBlocks", "ProcessingRules_ClearInventories" })
                 foreach (var field in new[] { "Type", "Subtype" })
-                    Assert.Contains("warns and matches nothing", Help(type, field));
-            Assert.Contains("without items removes the rule", Help("LootRules_Rule", "Container"));
-            Assert.Contains("fully dynamic", Help("Structure_Slot", "Pinned"));
-            Assert.Contains("maximum of zero", Help("Theme_Slot", "Count"));
+                    Assert.Contains("gives a warning and matches nothing", Help(type, field));
+            Assert.Contains("the rule is left out, also if the type has no items", Help("LootRules_Rule", "Container"));
+            Assert.Contains("only for dynamic grids", Help("Structure_Slot", "Pinned"));
+            Assert.Contains("With 0 nothing comes, which gives a warning", Help("Theme_Slot", "Count"));
             Assert.Contains("warning", Help("Structure_Slot", "Chance"));
-            Assert.DoesNotContain("ordinary slot", Help("Theme_Anchor", "Chance"));
-            Assert.Contains("another mod's extension", Help("Theme_Slot", "Required"));
-            Assert.Contains("omitted Required counts as true", Help("Entry_Slot", "Profile"));
-            Assert.Contains("collision removes both", Help("Pool_Entry", "Id"));
-            Assert.Contains("For a pool, the sum of its entries' weights and its NothingWeight.", Help("Pool_Entry", "Weight"));
-            Assert.Contains("collision removes both", Help("ScrapyardManifest_Pool", "Id"));
+            Assert.DoesNotContain("With 0", Help("Theme_Anchor", "Chance"));
+            Assert.Contains("In an addition to another mod's theme", Help("Theme_Slot", "Required"));
+            Assert.Contains("counts as required, unless Required is written here", Help("Entry_Slot", "Profile"));
+            Assert.Contains("A structure and a pool can't have the same Id either", Help("Pool_Entry", "Id"));
+            Assert.Contains("A pool weighs as much as all its entries together, with its NothingWeight", Help("Pool_Entry", "Weight"));
+            Assert.Contains("A structure and a pool can't have the same Id either", Help("ScrapyardManifest_Pool", "Id"));
             string profile = Help("ScrapyardContent_Pool", "Profile");
-            Assert.Contains("malformed reference rejects the pool", profile);
-            Assert.Contains("unresolved valid name rejects only the inline structures", profile);
+            Assert.Contains("a name that can't be read costs the pool", profile);
+            Assert.Contains("no such profile, only these structures are left out", profile);
         }
 
         [Theory]

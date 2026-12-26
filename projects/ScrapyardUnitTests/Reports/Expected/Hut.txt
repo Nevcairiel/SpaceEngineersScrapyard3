@@ -7,9 +7,9 @@ Placement
   Forward automatic  Up automatic  Pivot automatic
   Frame  MainGrid, grid 0
   Effective footprint (m)  (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
-  GroundOffset  0.2 m  [Direct Workshop/Hut]  replaces 0.1 m  Adjusts height from the highest ground below the footprint.
-  MaxSlope  20 deg  [Direct Workshop/Hut]  replaces 10 deg  Steepest fitted ground plane allowed.
-  MaxHeightVariation  2 m  [Direct Workshop/Hut]  explicit, same as profile  Largest allowed difference in ground height.
+  GroundOffset  0.2 m  [Direct Workshop/Hut]  replaces 0.1 m  Sinks a building or lifts a dynamic grid, counted from the highest ground below its box.
+  MaxSlope  20 deg  [Direct Workshop/Hut]  replaces 10 deg  The steepest ground the grid may stand on.
+  MaxHeightVariation  2 m  [Direct Workshop/Hut]  explicit, same as profile  How far the ground below the box may go up and down.
 Processing and loot
   Processing  Workshop/Clean  [Direct Workshop/Hut]  explicit, same as profile
   Loot  Workshop/Tools  [Direct Workshop/Hut]  explicit, same as profile

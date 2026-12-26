@@ -227,7 +227,7 @@ namespace Scrapyard.UnitTests.Content
             {
                 var field = ContentSchema.Find(parent, "Entry").Attribute(key);
                 Assert.Equal(Presence.Conditional, field.Use);
-                Assert.Contains("Only with Prefab", field.Constraints);
+                Assert.Contains("Only together with Prefab", field.Constraints);
                 string entry = "<Entry Ref='P' " + key + "='" + value + "'/>";
                 string body = parent == "Pool" ? "<Pool Id='Set'>" + entry + "</Pool>"
                     : "<Theme Id='T' Owner='A'>" + (parent == "Slot"
