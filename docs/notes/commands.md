@@ -155,7 +155,7 @@ Hendrik approved this rule. It decides whether an answer starts with `ERROR` or 
 | Kind | When |
 | --- | --- |
 | Error | A command that is wrong, not allowed or not available. A failed save or edit conflict, a failed lookup, busy, a timeout, an invalid reply, a failed clipboard. Any failed measurement: no parent, a missed pick, unclear support. A failed spawn, or one that added no piece. A setting that was saved but could not be switched live. The one notice on joining when the load had errors |
-| Warning | An edit that was accepted, but with a validation warning, a discovery that can't be undone, a pending file or a log problem. A query that shows a fallback, blocked writes or a service that is not available. A spawn with pieces missing or left out. A prefab group that can only be measured, a result without a pin, a lost parent, a measurement without data for its drawing |
+| Warning | An edit that was accepted, but with a validation warning, a discovery that can't be undone, a pending file or a log problem. A query that shows a fallback, blocked writes or a service that is not available. A spawn with pieces missing or left out, but not one of `/sy spawn`, which says nothing then. A prefab group that can only be measured, a result without a pin, a lost parent, a measurement without data for its drawing |
 | Neither | Help, progress, status, an empty list, clear, a normal pending change, a successful selection or copy. Also a report that was copied and has errors in it, as its content does not decide the kind. A load with warnings only stays silent |
 
 - **The kind comes from the code that knows the outcome,** never from searching the text of the answer.

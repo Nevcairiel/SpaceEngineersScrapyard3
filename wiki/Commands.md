@@ -37,7 +37,8 @@ If no theme or structure has the id, the answer lists up to ten that are there. 
 in the content, the answer says which.
 
 **Long answers.** An answer that is too long for one message comes in several. If a single line is still too long, it
-ends in `…`. A command that gets no answer at all may be too long itself. That only happens with about 2000 letters.
+ends in `…`. A command that gets no answer at all may be too long itself, which only happens with about 2000 letters.
+Only `/sy spawn` is silent when it works.
 
 **The time in front of an answer** is a setting of the game for all chat. `/timestamp off` and `/timestamp on` change
 it, for you only.
@@ -169,16 +170,16 @@ place](#place-a-cluster) to get a second one. The loot is drawn anew.
 /sy structure "<id>" seed 110 at <x> <y> <z>
 ```
 
-If you placed it with one of these two, all of that is in the first answer you got. Otherwise it is in the [world
-log](Logs-and-messages.md#logs), but only if `/sy debug on` was set before the cluster came. Turning it on later helps
-for new clusters only.
+If you placed it with one of these two or with `/sy repeat`, all of that is in the first answer you got. Otherwise it is
+in the [world log](Logs-and-messages.md#logs), but only if `/sy debug on` was set before the cluster came. Turning it on
+later helps for new clusters only.
 
 ## Remove a cluster
 
 There is no command for it. Remove its grids yourself:
 
-1. Find it with `/sy clusters` and go there. If you placed it with `/sy theme` or `/sy structure`, the place is in the
-   first answer you got.
+1. Find it with `/sy clusters` and go there. If you placed it with `/sy theme`, `/sy structure` or `/sy repeat`, the
+   place is in the first answer you got.
 2. Turn on the creative tools on the admin screen (Alt + F10).
 3. Aim at one grid after the other and press Ctrl + X, which cuts it out of the world. The grids of a cluster have the
    faction of the content mod as their owner. Fences and other parts without a terminal have no owner.

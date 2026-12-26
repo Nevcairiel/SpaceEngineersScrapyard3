@@ -103,9 +103,9 @@ were on the sheet. Hendrik reported no difference from the sheet, no more. The t
   to the centre less the average radius, and of equal ones the one with the smaller entity id. That is an approximation:
   the ground of EarthLike is 1095 to 1997 m over its average radius. A case with a moon inside a planet's gravity gets
   the moon.
-- **The spawn commands go by another rule.** For a given place they take `GetClosestPlanet`, the nearest centre among
-  the boxes that hold the place. For a moon in its planet's gravity the two can differ. How far, and why it stays, is in
-  the notes on [commands](commands.md).
+- **The commands that spawn at a place go by another rule.** They take `GetClosestPlanet`, the nearest centre among the
+  boxes that hold the place. For a moon in its planet's gravity the two can differ. How far, and why it stays, is in the
+  notes on [commands](commands.md). `/sy spawn` goes by the director's.
 - **Planets that come and go.** A planet enters the world through `MyEntities.Add`. That raises `OnEntityAdd` after
   `OnAddedToScene`, so its gravity component is there. It is so for the planets of a world and for
   `MyWorldGenerator.AddPlanet`. `Close()` only marks it, and `MyEntities.Remove` raises `OnEntityRemove` at the end of
