@@ -4,10 +4,10 @@
 
 Every command with all its words, in the order of `/sy help`. Only admins can use them.
 
-- What stands in `[ ]` can be left out. Of what stands between `|` you choose one. Replace what stands in `< >`.
+- What stands in `[ ]` can be left out. Of what stands between `|` you choose one. Leave out the `( )`, they only hold a choice together. Replace what stands in `< >`.
 - Leave a space behind `/sy`. Capitals make no difference in the words of a command, but they do in ids. Put a value that has spaces in double quotes. A word in quotes is always a value and never a word of the command.
 - **A place as numbers:** Three numbers x y z with spaces between them. They can have a decimal point and an exponent, such as 3e3.
-- **A place as a GPS entry:** A GPS entry as the game copies it: GPS:name:x:y:z: with GPS in capitals. The name can have spaces. The numbers can't have an exponent. The colour at the end isn't needed.
+- **A place as a GPS entry:** A GPS entry as the game copies it: `GPS:name:x:y:z:` with GPS in capitals. The name can have spaces. The numbers can't have an exponent. The colour at the end isn't needed.
 
 ## /sy help
 
@@ -101,7 +101,7 @@ Examples:
 
 ## /sy clusters
 
-Lists the clusters around you, the nearest first. The first line counts all of them. While you have no place in the world, for example while you are dead, it lists the oldest without distances.
+Lists the clusters around you, the nearest first and at most ten. The first line counts all in this distance. While you have no place in the world, for example while you are dead, it lists the oldest without distances.
 
 ```text
 /sy clusters [within <metres>]
@@ -141,7 +141,7 @@ Examples:
 
 ## /sy settings
 
-Shows the settings of the world, or changes one. A new value is saved. The answer says whether it counts at once or from the next load of the world.
+Shows the settings of the world, or changes one. A new value is saved. The answer says when it counts.
 
 ```text
 /sy settings [group]

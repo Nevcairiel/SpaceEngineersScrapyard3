@@ -104,7 +104,7 @@ Another file with content.
 - **Stands in:** [`ScrapyardManifest`](#scrapyardmanifest). Can be there several times.
 - **If left out:** only what stands in the manifest is read.
 - **If wrong:** the file is left out.
-- **Its text:** The path from the folder of your mod, such as Scrapyard/Farm.xml. Keep it out of the Data folder. A path outside the mod isn't read, and one that stands there twice is read once. Takes a nonempty path. **If left out:** Required.
+- **Its text:** The path from the folder of your mod, such as Scrapyard/Farm.xml. Keep it out of the Data folder. A path outside the mod isn't read, and one that stands there twice is read once. Takes a nonempty path. It can't be empty.
 
 ```xml
 <File>Scrapyard/Farm.xml</File>
@@ -775,9 +775,9 @@ Which way is up, along the axes of the grid's blocks.
 
 | Attribute | What it is | Takes | If left out |
 | --- | --- | --- | --- |
-| `x` | To the right. |  | Required. |
-| `y` | Up. |  | Required. |
-| `z` | To the back, so ahead is negative. |  | Required. |
+| `x` | To the right. | A number. | Required. |
+| `y` | Up. | A number. | Required. |
+| `z` | To the back, so ahead is negative. | A number. | Required. |
 
 ```xml
 <Up x="0" y="0" z="1" />
@@ -794,9 +794,9 @@ Which way is up, along the axes of the grid's blocks.
 
 | Attribute | What it is | Takes | If left out |
 | --- | --- | --- | --- |
-| `x` | To the right. |  | Required. |
-| `y` | Up. |  | Required. |
-| `z` | To the back, so ahead is negative. |  | Required. |
+| `x` | To the right. | A number. | Required. |
+| `y` | Up. | A number. | Required. |
+| `z` | To the back, so ahead is negative. | A number. | Required. |
 
 ```xml
 <Up x="0" y="0" z="1" />
@@ -813,9 +813,9 @@ Which way is up, counted from where the parent faces.
 
 | Attribute | What it is | Takes | If left out |
 | --- | --- | --- | --- |
-| `x` | To the right. |  | Required. |
-| `y` | Up. |  | Required. |
-| `z` | To the back, so ahead is negative. |  | Required. |
+| `x` | To the right. | A number. | Required. |
+| `y` | Up. | A number. | Required. |
+| `z` | To the back, so ahead is negative. | A number. | Required. |
 
 ```xml
 <Up x="0" y="1" z="0" />
@@ -834,9 +834,9 @@ Which way is ahead, along the axes of the grid's blocks.
 
 | Attribute | What it is | Takes | If left out |
 | --- | --- | --- | --- |
-| `x` | To the right. |  | Required. |
-| `y` | Up. |  | Required. |
-| `z` | To the back, so ahead is negative. |  | Required. |
+| `x` | To the right. | A number. | Required. |
+| `y` | Up. | A number. | Required. |
+| `z` | To the back, so ahead is negative. | A number. | Required. |
 
 ```xml
 <Forward x="0" y="1" z="0" />
@@ -853,9 +853,9 @@ Which way is ahead, along the axes of the grid's blocks.
 
 | Attribute | What it is | Takes | If left out |
 | --- | --- | --- | --- |
-| `x` | To the right. |  | Required. |
-| `y` | Up. |  | Required. |
-| `z` | To the back, so ahead is negative. |  | Required. |
+| `x` | To the right. | A number. | Required. |
+| `y` | Up. | A number. | Required. |
+| `z` | To the back, so ahead is negative. | A number. | Required. |
 
 ```xml
 <Forward x="0" y="1" z="0" />
@@ -872,9 +872,9 @@ Which way is ahead, counted from where the parent faces.
 
 | Attribute | What it is | Takes | If left out |
 | --- | --- | --- | --- |
-| `x` | To the right. |  | Required. |
-| `y` | Up. |  | Required. |
-| `z` | To the back, so ahead is negative. |  | Required. |
+| `x` | To the right. | A number. | Required. |
+| `y` | Up. | A number. | Required. |
+| `z` | To the back, so ahead is negative. | A number. | Required. |
 
 ```xml
 <Forward x="1" y="0" z="0" />
@@ -928,9 +928,9 @@ Moves the point by which the grid is placed.
 
 | Attribute | What it is | Takes | If left out |
 | --- | --- | --- | --- |
-| `x` | To the right. | In metres. | Required. |
-| `y` | Up. | In metres. | Required. |
-| `z` | To the back, so ahead is negative. | In metres. | Required. |
+| `x` | To the right. | A number, in metres. | Required. |
+| `y` | Up. | A number, in metres. | Required. |
+| `z` | To the back, so ahead is negative. | A number, in metres. | Required. |
 
 ```xml
 <Pivot x="0" y="0" z="-1.25" />
@@ -947,9 +947,9 @@ Moves the point by which the grid is placed.
 
 | Attribute | What it is | Takes | If left out |
 | --- | --- | --- | --- |
-| `x` | To the right. | In metres. | Required. |
-| `y` | Up. | In metres. | Required. |
-| `z` | To the back, so ahead is negative. | In metres. | Required. |
+| `x` | To the right. | A number, in metres. | Required. |
+| `y` | Up. | A number, in metres. | Required. |
+| `z` | To the back, so ahead is negative. | A number, in metres. | Required. |
 
 ```xml
 <Pivot x="0" y="0" z="-1.25" />
@@ -966,9 +966,9 @@ The corner with the smaller values.
 
 | Attribute | What it is | Takes | If left out |
 | --- | --- | --- | --- |
-| `x` | To the right. | In metres. | Required. |
-| `y` | Up. | In metres. | Required. |
-| `z` | To the back, so ahead is negative. | In metres. | Required. |
+| `x` | To the right. | A number, in metres. | Required. |
+| `y` | Up. | A number, in metres. | Required. |
+| `z` | To the back, so ahead is negative. | A number, in metres. | Required. |
 
 ```xml
 <Min x="-20" y="0" z="-2.5" />
@@ -985,9 +985,9 @@ The corner with the larger values.
 
 | Attribute | What it is | Takes | If left out |
 | --- | --- | --- | --- |
-| `x` | To the right. | In metres. | Required. |
-| `y` | Up. | In metres. | Required. |
-| `z` | To the back, so ahead is negative. | In metres. | Required. |
+| `x` | To the right. | A number, in metres. | Required. |
+| `y` | Up. | A number, in metres. | Required. |
+| `z` | To the back, so ahead is negative. | A number, in metres. | Required. |
 
 ```xml
 <Max x="-15" y="40" z="2.5" />
@@ -1006,9 +1006,9 @@ The spot, counted from the pivot of the parent: x to the right, y up, -z ahead.
 
 | Attribute | What it is | Takes | If left out |
 | --- | --- | --- | --- |
-| `x` | To the right. | In metres. | Required. |
-| `y` | Up. | In metres. | Required without OnGround. With it y doesn't count. |
-| `z` | To the back, so ahead is negative. | In metres. | Required. |
+| `x` | To the right. | A number, in metres. | Required. |
+| `y` | Up. | A number, in metres. | Required without OnGround. With it y doesn't count. |
+| `z` | To the back, so ahead is negative. | A number, in metres. | Required. |
 
 ```xml
 <Offset x="0" y="1" z="5" />
@@ -1025,9 +1025,9 @@ A fixed spot for the first grid, counted from the pivot of the parent.
 
 | Attribute | What it is | Takes | If left out |
 | --- | --- | --- | --- |
-| `x` | To the right. | In metres. | Required. |
-| `y` | Up. | In metres. | nothing changes, as it doesn't count. |
-| `z` | To the back, so ahead is negative. | In metres. | Required. |
+| `x` | To the right. | A number, in metres. | Required. |
+| `y` | Up. | A number, in metres. | nothing changes, as it doesn't count. |
+| `z` | To the back, so ahead is negative. | A number, in metres. | Required. |
 
 ```xml
 <Offset x="24" z="-12" />
@@ -1123,7 +1123,7 @@ Whether the planet has to have an atmosphere (Required), must not have one (Forb
 - **Stands in:** [`Conditions`](#conditions).
 - **If left out:** both are fine.
 - **If wrong:** what the conditions stand in is left out. In Defaults that is all content of the mod.
-- **Its text:** One of the three words, with these capitals. Spaces around it don't matter. Takes Required, Forbidden or Any. **If left out:** Required.
+- **Its text:** One of the three words, with these capitals. Spaces around it don't matter. Takes Required, Forbidden or Any. It can't be empty.
 
 ```xml
 <Atmosphere>Required</Atmosphere>
@@ -1213,7 +1213,7 @@ One text of the set.
 - **Limits:** Title and text together take at most 900 bytes. A plain letter is one byte, ä two. No emoji.
 - **If left out:** the set gives nothing.
 - **If wrong:** the datapad is left out.
-- **Its text:** What the datapad says. The indentation doesn't count. Write {{ for { and }} for }. Put no comment inside. At most 999 characters. **If left out:** Required.
+- **Its text:** What the datapad says. The indentation doesn't count. Write {{ for { and }} for }. Put no comment inside. At most 999 characters. It can't be empty.
 
 | Attribute | What it is | Takes | If left out |
 | --- | --- | --- | --- |

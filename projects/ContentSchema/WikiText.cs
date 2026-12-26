@@ -8,8 +8,8 @@ namespace Scrapyard.Authoring
     /// <summary>Writes the Markdown of a generated page. Lines end with a line feed only.</summary>
     internal sealed class WikiText
     {
-        // XML in a sentence reads better as code: an attribute with its value, a tag, a command.
-        private static readonly Regex Code = new Regex("<[^<>]+>|\\b\\w+=\"[^\"]*\"|(?<![\\w/])/sy(?: \\w+)?\\b");
+        // These read better as code: an attribute with its value, a tag, a command. :x: alone is an emoji.
+        private static readonly Regex Code = new Regex("<[^<>]+>|GPS:name:x:y:z:|\\b\\w+=\"[^\"]*\"|(?<![\\w/])/sy(?: \\w+)?\\b");
         private static readonly Regex Special = new Regex(@"[\\`*_\[\]|]");
 
         private readonly StringBuilder _text = new StringBuilder();

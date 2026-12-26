@@ -47,31 +47,36 @@ namespace Scrapyard.UnitTests.Wiki
         [MemberData(nameof(Pages))]
         public void NoTextLooksLikeATag(string name) => Assert.DoesNotContain("<", new WikiPage(name).WithoutCode());
 
-        // A command alone, such as /sy theme, only names it. What has more words and no placeholder can be typed as it is.
+        // A value for each placeholder of the pages, so that the words around it are read too.
+        private static readonly string[][] Values =
+        {
+            new[] { @"<x> <y> <z>|<place>", "1 2 3" }, new[] { @"<number>|<n>|<cluster id>|<metres>|\[metres\]", "1" }, new[] { @"<id>|<structure>", "Farm" },
+            new[] { @"<group>|\[group\]", "Director" }, new[] { "<key>", "Director.Enabled" }, new[] { "<value>", "true" },
+            // Of a choice the first, and what can be left out is there.
+            new[] { @"\((\w+) \|[^)]*\)", "$1" }, new[] { @"\[([^|\]]*)[^\]]*\]", "$1" }
+        };
+
+        // A command alone, such as /sy theme, only names it.
         [Fact]
         public void EveryCommandExists()
         {
             var wrong = new List<string>();
-            int typed = 0;
+            int read = 0;
             foreach (var page in WikiPage.All.Select(name => new WikiPage(name)))
-                foreach (string command in page.Code().Where(c => Regex.IsMatch(c, "^/sy", RegexOptions.IgnoreCase)))
+                foreach (string code in page.Code().Where(c => Regex.IsMatch(c, "^/sy", RegexOptions.IgnoreCase)))
                 {
+                    string command = Values.Aggregate(code, (text, value) => Regex.Replace(text, value[0], value[1])).Trim();
+                    // The place is pasted behind the word.
+                    if (command.EndsWith(" at", StringComparison.Ordinal)) command += " 1 2 3";
                     string[] words = command.Split(' ');
-                    bool right = words[0] == CommandCatalogue.Prefix;
-                    if (right && words.Length > 1 && command.IndexOfAny(new[] { '<', '[', '(', '|' }) < 0 || command.Contains("\"("))
-                    {
-                        AdminCommand result;
-                        string error;
-                        right = words.Length == 2 && CommandCatalogue.Default.Find(words[1]) != null
-                            // The place is pasted behind the word.
-                            || AdminCommands.TryParse(command.EndsWith(" at", StringComparison.Ordinal) ? command + " 1 2 3" : command, out result, out error);
-                        typed++;
-                    }
-                    else if (right && words.Length > 1 && words[1] != "[help]") right = CommandCatalogue.Default.Find(words[1]) != null;
-                    if (!right) wrong.Add(page.Name + ": " + command);
+                    AdminCommand result;
+                    string error = null;
+                    read++;
+                    if (words[0] != CommandCatalogue.Prefix || command.Contains("<") || !(words.Length == 2 && CommandCatalogue.Default.Find(words[1]) != null)
+                        && !AdminCommands.TryParse(command, out result, out error)) wrong.Add(page.Name + ": " + code + " (" + error + ")");
                 }
             Assert.Empty(wrong);
-            Assert.InRange(typed, 80, int.MaxValue);
+            Assert.InRange(read, 180, int.MaxValue);
         }
 
         [Fact]

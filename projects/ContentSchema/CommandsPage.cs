@@ -13,7 +13,7 @@ namespace Scrapyard.Authoring
             page.Paragraph("Every command with all its words, in the order of `/sy help`. Only admins can use them.");
             page.List(new[]
             {
-                "What stands in `[ ]` can be left out. Of what stands between `|` you choose one. Replace what stands in `< >`.",
+                "What stands in `[ ]` can be left out. Of what stands between `|` you choose one. Leave out the `( )`, they only hold a choice together. Replace what stands in `< >`.",
                 WikiText.Prose(CommandCatalogue.LexicalRules),
                 "**A place as numbers:** " + WikiText.Prose(CommandCatalogue.Coordinates),
                 "**A place as a GPS entry:** " + WikiText.Prose(CommandCatalogue.Gps)

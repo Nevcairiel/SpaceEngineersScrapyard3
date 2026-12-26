@@ -87,7 +87,8 @@ namespace Scrapyard.Authoring
             yield return "**If wrong:** " + WikiText.Prose(e.Invalid);
             if (e.Text != null)
                 yield return "**Its text:** " + About(e, e.Text) + " " + WikiText.Prose(SchemaText.Join(SchemaText.Takes(e.Text), SchemaText.Limit(e.Text)))
-                    + " **If left out:** " + WikiText.Prose(e.Text.Omission);
+                    // Only its values stand in front, so Required would read as one of them.
+                    + (SchemaText.SaysRequired(e.Text.Omission) ? " It can't be empty." : " **If left out:** " + WikiText.Prose(e.Text.Omission));
             var children = e.Children.Where(c => e.ChildUse(c) != Presence.Forbidden).Select(LinkTo).ToList();
             if (children.Count != 0)
                 yield return (e.ExclusiveChildren ? "**Contains one of:** " : "**Can contain:** ") + string.Join(", ", children) + ".";
@@ -102,6 +103,8 @@ namespace Scrapyard.Authoring
         private static string Takes(SchemaValue v)
         {
             string text = SchemaText.Join(SchemaText.Takes(v), SchemaText.Limit(v));
+            // The game reads these numbers itself, so the schema has no text for them.
+            if (v.Binding == null && v.Kind == ValueKind.Number) text = "A number" + (text == "" ? "." : ", i" + text.Substring(1));
             // No capital in front: true and false are written in lower case.
             return WikiText.Prose(text.StartsWith("Takes ", System.StringComparison.Ordinal) ? text.Substring(6) : text);
         }

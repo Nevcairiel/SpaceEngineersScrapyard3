@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using Scrapyard.Authoring;
 using Scrapyard.Engine.Commands;
 using Scrapyard.Engine.Content.Schema;
@@ -19,6 +20,15 @@ namespace Scrapyard.UnitTests.Wiki
     public class WikiReferenceTests
     {
         private static readonly WikiPage Elements = new WikiPage("Content-elements");
+        private static readonly SchemaExamples Examples = new SchemaExamples(RepositoryPaths.Root);
+
+        /// <summary>The rows of the only table of a section, as a reader sees them, when its head is right.</summary>
+        private static IEnumerable<string[]> Table(WikiPage.Section section, params string[] head)
+        {
+            if (section.Rows.Count == 0) return new string[0][];
+            Assert.Equal(head, section.Rows[0]);
+            return section.Rows.Skip(2).Select(r => r.Select(WikiPage.Shown).ToArray());
+        }
 
         [Theory]
         [InlineData("en-US")]
@@ -88,7 +98,8 @@ namespace Scrapyard.UnitTests.Wiki
                 Assert.Equal(e.Omission, WikiPage.Shown(part.Labelled("If left out")));
                 Assert.Equal(e.Invalid, WikiPage.Shown(part.Labelled("If wrong")));
                 Assert.Equal(e.Repeatable, part.Labelled("Stands in")?.EndsWith("Can be there several times.") ?? false);
-                Assert.Equal(e.Text == null ? null : Joined(About(e, e.Text), SchemaText.Takes(e.Text), SchemaText.Limit(e.Text), "If left out: " + e.Text.Omission),
+                Assert.Equal(e.Text == null ? null : Joined(About(e, e.Text), SchemaText.Takes(e.Text), SchemaText.Limit(e.Text),
+                        e.Text.Omission == "Required." ? "It can't be empty." : "If left out: " + e.Text.Omission),
                     WikiPage.Shown(part.Labelled("Its text")));
 
                 var children = e.Children.Where(c => e.ChildUse(c) != Presence.Forbidden).ToList();
@@ -101,9 +112,18 @@ namespace Scrapyard.UnitTests.Wiki
                 var attributes = e.Attributes.Where(a => a.Use != Presence.Forbidden).Select(a => new[]
                 {
                     a.Name, About(e, a), Regex.Replace(Joined(SchemaText.Takes(a), SchemaText.Limit(a)), "^Takes ", ""), a.Omission
-                });
-                Assert.Equal(attributes, part.Rows.Skip(2).Select(r => r.Select(WikiPage.Shown).ToArray()));
-                Assert.Single(part.Blocks);
+                }).ToList();
+                // The schema has no text for a number that the game reads itself.
+                foreach (var row in attributes.Where(r => new[] { "x", "y", "z" }.Contains(r[0])))
+                    row[2] = row[2] == "" ? "A number." : row[2].Replace("In ", "A number, in ");
+                Assert.Equal(attributes, Table(part, "Attribute", "What it is", "Takes", "If left out"));
+
+                // A whole file is shown by its opening tag, everything else in full.
+                string example = Assert.Single(part.Blocks).Value;
+                var samples = e.Parent == null ? new[] { Examples[e.ExampleKey] }
+                    : ContentSchema.All.Where(o => o.Use != Presence.Forbidden && PartOf(parts, o) == part).Select(o => Examples[o.ExampleKey]);
+                Assert.Contains(samples, sample => e.Parent == null ? sample.StartsWith(example) && example.EndsWith(">")
+                    : XNode.DeepEquals(XElement.Parse(sample), XElement.Parse(example)));
             }
         }
 
@@ -128,7 +148,7 @@ namespace Scrapyard.UnitTests.Wiki
         public void TheOverviewListsEveryPartWithItsPurpose()
         {
             Assert.Equal(Parts().Select(p => p.Value.Heading + ": " + WikiPage.Shown(p.Value.Lines[0])),
-                Elements.Sections[0].Rows.Skip(2).Select(r => WikiPage.Shown(r[0]) + ": " + WikiPage.Shown(r[1])));
+                Table(Elements.Sections[0], "Element", "What it is").Select(r => r[0] + ": " + r[1]));
         }
 
         [Fact]
@@ -141,7 +161,7 @@ namespace Scrapyard.UnitTests.Wiki
                 {
                     s.Key, Joined(s.Description, s.RelatedKey == null ? null : "Goes together with " + s.RelatedKey + "."),
                     Joined(s.Default, s.Units, s.DefaultTime == null ? null : "(" + s.DefaultTime + ")"), s.Allowed, s.Counts
-                }), group.Rows.Skip(2).Select(r => r.Select(WikiPage.Shown).ToArray()));
+                }), Table(group, "Setting", "What it does", "Default", "Accepts", "A change in chat counts"));
         }
 
         [Fact]
@@ -164,7 +184,7 @@ namespace Scrapyard.UnitTests.Wiki
                     section.Blocks.Select(b => b.Value));
                 var words = command.Forms.SelectMany(f => f.Groups).SelectMany(g => g.Choices.Select(c =>
                     c.Syntax + "\t" + c.Description + "\t" + (g.Optional ? g.Default + "." : "It is needed.")));
-                Assert.Equal(words.Distinct(), section.Rows.Skip(2).Select(r => string.Join("\t", r.Select(WikiPage.Shown))));
+                Assert.Equal(words.Distinct(), Table(section, "Word or value", "What it does", "If left out").Select(r => string.Join("\t", r)));
                 bool all = command.Forms.All(f => f.Copy);
                 string copies = section.Lines.SingleOrDefault(l => l.Contains("your clipboard"));
                 Assert.Equal(all ? "- The answer goes into your clipboard." : command.Forms.Any(f => f.Copy)

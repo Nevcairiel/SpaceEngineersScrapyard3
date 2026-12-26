@@ -202,8 +202,8 @@ namespace Scrapyard.Engine.Commands
                     "/sy structure Shed at 1 2 3", "/sy structure Shed seed 0 at GPS:Site:1:2:3:" }, anyOptionOrder: true);
 
             string range = ClusterList.DefaultWithin.ToString(CultureInfo.InvariantCulture) + " m";
-            yield return new CommandDefinition(CommandKind.Clusters, "clusters", 4, "Lists the clusters around you, the nearest first.",
-                "The first line counts all of them. While you have no place in the world, for example while you are dead, it lists the oldest without distances.",
+            yield return new CommandDefinition(CommandKind.Clusters, "clusters", 4, "Lists the clusters around you, the nearest first and at most ten.",
+                "The first line counts all in this distance. While you have no place in the world, for example while you are dead, it lists the oldest without distances.",
                 new[] { new CommandGroup("range", range, new CommandArgument(CommandField.Within, "within", "metres",
                     "How far to look. More than 0.", "m", CommandValue.Double)) },
                 new[] { "/sy clusters", "/sy clusters within 2500.5" }, "default " + range);
@@ -228,7 +228,7 @@ namespace Scrapyard.Engine.Commands
             var reset = new CommandGroup("reset", null, new CommandArgument(CommandField.Reset, "reset", null,
                 "Takes the setting out of the file, so that its default counts.", null, CommandValue.Flag));
             yield return new CommandDefinition(CommandKind.Settings, "settings", 6, "Shows the settings of the world, or changes one.",
-                "A new value is saved. The answer says whether it counts at once or from the next load of the world.",
+                "A new value is saved. The answer says when it counts.",
                 new[] { group }, new[] { "/sy settings", "/sy settings Director", "/sy settings Director.Enabled",
                     "/sy settings Spawn.SamplesPerTick 497", "/sy settings reset Director.Enabled" },
                 alternatives: new[] { new CommandForm(key, value), new CommandForm(reset, key) }, copy: true);
