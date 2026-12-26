@@ -719,7 +719,7 @@ run.
 1. Let the first session's cases of the old build save a world with live and ended clusters. Keep it, with the notes
    file of the cases.
 2. **Load a copy with the shipped mods and no case:** `ScrapyardCore` in the world's list of mods in place of the
-   testing mod. Stop the server gracefully.
+   testing mod. `tools/Load-World.ps1` loads such a copy and stops the server gracefully.
    - The saved table must be the old one, line for line, apart from the clock and one cluster. `table-saved-first` makes
      that one for a grid that is in no world, so it ends at the load.
    - All grids must be there, the static ones exactly where they were. Dynamic ones may still settle: they moved by up to
@@ -889,18 +889,18 @@ missing content.
 
 ### A world for Hendrik to look at
 
-The steps `rows` and `tour` of the [content check](#worlds-to-look-at) save a world. It was made playable twice like
-this:
+The steps `rows` and `tour` of the [content check](#worlds-to-look-at) save a world. A tour is made playable like this:
 
-1. The saved world has no player's character. Put the one of the test world into it, in the air before the first row,
-   and make it the controlled entity. `stage_tour.py` in the work folder `SY-Phase12-Part2-Work` does this step and the
-   next.
-2. Give it a session name of its own, Creative, offline, no autosave, no trash removal, a sun that stands still behind
-   the player, and a GPS marker at each cluster whose description names the pieces.
-3. Turn the director off with a `ScrapyardSettings.xml` in the world's storage, so that nothing else comes. The storage
-   goes by the session's name, so a copy of the world needs a folder of that name for its file to be read.
-4. Load the world on the dev server once, with the core and the mod (`load.ps1` in the same folder): no error in the
-   log, and as many grids as before.
+1. `tools/Stage-Tour.py` makes the world to play from it. The saved one has no player's character, so it puts in the one
+   of the test world, in the air before the first row, and makes it the controlled entity. It sets the name, Creative,
+   offline, no autosave, no trash removal, a sun that stands still behind the player, and a GPS marker at each cluster
+   whose description names the grids.
+2. The script also turns the director off with a `ScrapyardSettings.xml` in the world's storage, so that nothing else
+   comes. The storage goes by the session's name, so give the world's folder the same name, or its file isn't read.
+3. The world of the step `rows` has no such script. `Stage-Tour.py` reads the clusters from `Tour.txt`, and `Rows.txt`
+   has another form.
+4. `tools/Load-World.ps1` loads a copy once on the dev server, with the core and the mod. It passes when the log has no
+   error, the stop saved the world, and no grid is lost.
 5. The core and the content mod must be links in `%AppData%\SpaceEngineers\Mods`, under the names in the world's list.
    `tools/Link-Mods.ps1` makes the engine's links only. The one of the content mod is made by hand.
 6. Copy the world into Hendrik's local saves under a name that isn't there yet. Touch no other save. Nothing is uploaded

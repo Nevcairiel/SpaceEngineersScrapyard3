@@ -1,0 +1,135 @@
+<#
+.SYNOPSIS
+    Loads a copy of a world once on the Torch dev server, with the shipped mods and no case,
+    and tells whether it came through.
+
+.DESCRIPTION
+    For a world made with Stage-Tour.py, before anyone plays it, and for one that an older
+    build saved. The world itself is only read. Its copy goes into the server's saves, in
+    place of one with the same folder name, and stays there to be looked at.
+
+    The core and the content mod come from the working copies, under the names in the world's
+    list of mods. The server runs for a while after the load and is then stopped, which saves.
+
+    Exit code 0: loaded, saved, no grid lost, and no error of a mod or the engine in the log.
+              1: one of these is not so.
+              2: the run itself failed.
+    The last line of output is "RESULT: passed", "RESULT: failed" or
+    "RESULT: run failed: <why>".
+
+.PARAMETER World
+    The folder of the world.
+
+.PARAMETER Mod
+    The folder of the content mod in the world's list, the one with Scrapyard\Manifest.xml in it.
+
+.PARAMETER ServerPath
+    The Torch dev server's folder. Default: the environment variable SCRAPYARD_TORCH, else
+    the folder SY-Torch-DevServer next to this repository.
+
+.PARAMETER RunSeconds
+    How long the world runs after it is loaded.
+
+.PARAMETER TimeoutSeconds
+    How long to wait for the load.
+
+.PARAMETER ShowServer
+    Show the server's console window.
+
+.EXAMPLE
+    powershell -File tools\Load-World.ps1 -World "C:\Temp\SY Tour" -Mod mods\ScrapyardExample
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)] [string] $World,
+    [Parameter(Mandatory)] [string] $Mod,
+    [string] $ServerPath = $env:SCRAPYARD_TORCH,
+    [int] $RunSeconds = 60,
+    [int] $TimeoutSeconds = 300,
+    [switch] $ShowServer
+)
+
+$ErrorActionPreference = 'Stop'
+
+. (Join-Path $PSScriptRoot 'RunChecks.ps1')
+. (Join-Path $PSScriptRoot 'DevServer.ps1')
+
+trap {
+    Write-Host $_.InvocationInfo.PositionMessage
+    Exit-RunFailed $_.Exception.Message
+}
+
+function Get-GridCount([string] $of) {
+    $sector = [System.IO.File]::ReadAllText((Join-Path $of 'SANDBOX_0_0_0_.sbs'))
+    return [regex]::Matches($sector, '<MyObjectBuilder_EntityBase xsi:type="MyObjectBuilder_CubeGrid">').Count
+}
+
+$World = (Resolve-Path -LiteralPath $World).ProviderPath.TrimEnd('\')
+$Mod = (Resolve-Path -LiteralPath $Mod).ProviderPath.TrimEnd('\')
+$modId = ([xml][System.IO.File]::ReadAllText((Join-Path $Mod 'Scrapyard\Manifest.xml'))).DocumentElement.GetAttribute('Id')
+if (-not $modId) { Exit-RunFailed "the manifest in $Mod has no Id" }
+
+Write-Source
+Initialize-Server $ServerPath 'MOD_(CRITICAL_)?ERROR: '
+$modsFolder = Join-Path $instance 'Mods'
+& (Join-Path $PSScriptRoot 'Link-Mods.ps1') -GameModsPath $modsFolder | Out-Null
+if ($LASTEXITCODE -ne 0) { Exit-RunFailed 'the mods could not be linked' }
+
+# One of this repository's mods is linked by now, and stays so.
+$link = Join-Path $modsFolder $modId
+$linked = Get-ItemOrNull $link
+if ($linked) {
+    if (-not (Test-IsLink $linked) -or (Get-NormalPath @($linked.Target)[0]) -ne (Get-NormalPath $Mod)) { Exit-RunFailed "in the way: $link" }
+}
+
+$copy = Join-Path $instance (Join-Path 'Saves' (Split-Path -Leaf $World))
+if ((Get-NormalPath $copy) -eq (Get-NormalPath $World)) { Exit-RunFailed 'the world is in the saves of the server already' }
+if (Test-Path -LiteralPath $copy) { Remove-Item -LiteralPath $copy -Recurse -Force }
+Copy-Item -LiteralPath $World -Destination $copy -Recurse
+$before = Get-GridCount $copy
+
+$ready = $false
+$saved = $false
+try {
+    if (-not $linked) { New-Item -ItemType Junction -Path $link -Target $Mod | Out-Null }
+    Set-ServerWorld $copy
+    Write-Step 'Load'
+    Start-Server
+    try {
+        while (-not $ready -and -not $server.HasExited -and $stopwatch.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
+            Start-Sleep -Seconds 1
+            $ready = (Get-RunLog) -match 'Game ready'
+        }
+        if ($ready) {
+            Start-Sleep -Seconds $RunSeconds
+            $asked = [DateTime]::UtcNow
+            Stop-Server
+            $saved = (Get-Item -LiteralPath (Join-Path $copy 'SANDBOX_0_0_0_.sbs')).LastWriteTimeUtc -gt $asked
+        }
+    } finally {
+        End-Server
+    }
+} finally {
+    if (-not $linked -and (Get-ItemOrNull $link)) { Remove-Link $link }
+}
+if (-not $ready) { Exit-RunFailed 'the world was not loaded' }
+
+Write-Step 'Result'
+$lines = (Get-RunLog) -split "`n"
+$after = Get-GridCount $copy
+$modErrors = @(Get-ModErrorLines $lines)
+$engineErrors = @(Get-EngineErrors $lines)
+Write-Host "the copy: $copy"
+Write-Host "loaded: $(@($lines | Where-Object { $_ -match 'Loading session:' } | ForEach-Object { $_.Trim() }) -join '; ')"
+Write-Host "saved by the stop: $saved"
+Write-Host "grids: $before before, $after after"
+if ($modErrors) { $modErrors | ForEach-Object { Write-Host $_ } }
+if ($engineErrors) { Write-EngineErrors $engineErrors }
+
+Write-Host ''
+if ($saved -and $after -ge $before -and -not $modErrors -and -not $engineErrors) {
+    Write-Host 'RESULT: passed' -ForegroundColor Green
+    exit 0
+}
+Write-Host 'RESULT: failed' -ForegroundColor Red
+exit 1
