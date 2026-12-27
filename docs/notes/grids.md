@@ -289,6 +289,9 @@ short one. The table has the longest tick of each creation, without the first us
   before keeps the old prefab, unless the mod includes the copies, as Steam then replaces them. The game's own
   publishing leaves them in the upload (read: `MyWorkshop` filters by extension, and `.sbcB5` isn't in its list). What
   an author does about it is in [the wiki](../../wiki/Start-a-content-mod.md#include-the-sbcb5-files).
+- **The copies can be written outside the game,** and `tools/Publish-Mod.ps1` does so for each package. The game numbers
+  its types by a hash of their names, so the bytes don't depend on the run or the program. Those of all 223 prefab files
+  of the example mods and the converted mod were the same as the game had written.
 - Reading a prefab on a background thread is fine: the game's own `SpawnPrefab` does it, and the engine does it in every
   spawn.
 

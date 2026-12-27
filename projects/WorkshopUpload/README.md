@@ -58,7 +58,7 @@ With `-Description "<text>"` an update also replaces the description. Without it
 
 | Mode | What it does | Needs, besides `-Package` |
 | --- | --- | --- |
-| `stage` | Makes the package and its manifest, then `inspect` | `-Mod` |
+| `stage` | Makes the package with the `.sbcB5` files of its prefabs, and its manifest, then `inspect` | `-Mod` |
 | `inspect` | Compares the package with its manifest. Every mode does this first | `-Approved` |
 | `verify` | Reads the item: id, game, owner, title, tag `mod`, Unlisted. Prints when it was last updated. It says nothing about the content | `-Approved -Id -Title` |
 | `update` | `verify`, then submits visibility, tag, title, description and preview image if given, and content, then `verify` again | `-Approved -Id -Title` |
@@ -92,8 +92,11 @@ The tool waits 90 seconds for each answer of Steam, then says
 
 ## How it works
 
-- The package has the files of the mod that git tracks, without `.gitkeep`, `modinfo.sbmi` and the game's caches
-  (`*.sbcB5`).
+- The package has the files of the mod that git tracks, without `.gitkeep` and `modinfo.sbmi`.
+- **Each prefab file gets a fresh `.sbcB5` beside it,** the binary copy that the game reads in its place. Players have
+  an old one from the version before, and Steam only replaces what the package has. `projects/PrefabCaches` writes them
+  with the game's own code and without starting the game. If one fails, `stage` deletes the package it was making and
+  refuses.
 - The manifest is `<package>.sha256`, beside the package and not in it. It has one line for each file: the SHA-256, two
   spaces, the path in the package. `-Approved` is the SHA-256 of the manifest itself. The program refuses a changed file,
   a file that is not in the manifest, and a link. It compares again right before the content goes up.

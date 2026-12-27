@@ -7,7 +7,8 @@
     "Workshop", first: its rules and items are there. This script knows none of the items.
 
     -Mode stage writes the mod into the folder -Package, from the last commit and not from the
-    working copy, and its manifest beside it as <Package>.sha256. Then it lists the files and
+    working copy, and its manifest beside it as <Package>.sha256. Each prefab file gets a fresh
+    .sbcB5 beside it, and without all of them there is no package. Then it lists the files and
     prints the SHA-256 of the manifest. Every other mode takes that as -Approved, so that what
     goes up is what was approved. Those modes are the ones of projects\WorkshopUpload, which
     are described in projects\WorkshopUpload\README.md.
@@ -70,8 +71,27 @@ function Test-Inside([string] $path, [string] $folder) {
     return "$path\".StartsWith("$folder\", [System.StringComparison]::OrdinalIgnoreCase)
 }
 
+# Builds one of the programs in projects and runs it. Returns whether it did what was asked.
+function Invoke-Project([string] $name, [string[]] $arguments) {
+    # Native programs write to the error stream without having failed.
+    $ErrorActionPreference = 'Continue'
+    $project = Join-Path $repoRoot "projects\$name"
+    $built = & dotnet build $project -c Release -v q --nologo 2>&1
+    if ($LASTEXITCODE -ne 0) { $built | Write-Host; Write-Host "$name does not build"; return $false }
+    $folder = Join-Path $project 'bin\x64\Release\net48'
+    # Steam looks for steam_appid.txt in the current folder.
+    Push-Location $folder
+    try {
+        & (Join-Path $folder "$name.exe") @arguments 2>&1 |
+            Where-Object { "$_" -notmatch 'SteamInternal|breakpad' } |
+            ForEach-Object { "$_" -replace '\b\d{17,20}\b', '[id]' } | Write-Host
+        return $LASTEXITCODE -eq 0
+    } finally {
+        Pop-Location
+    }
+}
+
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$project = Join-Path $repoRoot 'projects\WorkshopUpload'
 $Package = Get-FullPath $Package
 $manifest = "$Package.sha256"
 if (Test-Inside $Package $repoRoot) { Exit-Refused 'the package is inside this repository' }
@@ -100,6 +120,11 @@ if ($Mode -eq 'stage') {
     # What only keeps a folder in git, and what the Mods screen and the game write into a mod.
     Get-ChildItem -LiteralPath $Package -Recurse -Force -File |
         Where-Object { $_.Name -in '.gitkeep', 'modinfo.sbmi' -or $_.Extension -eq '.sbcB5' } | Remove-Item -Force
+    # The game reads only these, and an update leaves old ones where they are. In the package they replace them.
+    if (-not (Invoke-Project 'PrefabCaches' @($Package))) {
+        Remove-Item -LiteralPath $Package -Recurse -Force
+        Exit-Refused 'the .sbcB5 files of the prefabs could not be written'
+    }
 
     $files = @(Get-ChildItem -LiteralPath $Package -Recurse -Force -File | Sort-Object FullName)
     $lines = @($files | ForEach-Object { "$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)  $($_.FullName.Substring($Package.Length + 1))" })
@@ -124,20 +149,5 @@ foreach ($option in @('--id', $Id), @('--title', $Title), @('--description', $De
     if ($option[1]) { $options += $option }
 }
 
-# Native programs write to the error stream without having failed.
-$ErrorActionPreference = 'Continue'
-$built = & dotnet build $project -c Release -v q --nologo 2>&1
-if ($LASTEXITCODE -ne 0) { $built | Write-Host; Exit-Refused 'the upload tool does not build' }
-$folder = Join-Path $project 'bin\x64\Release\net48'
-# Steam looks for steam_appid.txt in the current folder.
-Push-Location $folder
-try {
-    & (Join-Path $folder 'WorkshopUpload.exe') $Mode @options 2>&1 |
-        Where-Object { "$_" -notmatch 'SteamInternal|breakpad' } |
-        ForEach-Object { "$_" -replace '\b\d{17,20}\b', '[id]' } | Write-Host
-    $code = $LASTEXITCODE
-} finally {
-    Pop-Location
-}
-if ($code -ne 0) { Exit-Refused "$Mode failed" }
+if (-not (Invoke-Project 'WorkshopUpload' (@($Mode) + $options))) { Exit-Refused "$Mode failed" }
 exit 0

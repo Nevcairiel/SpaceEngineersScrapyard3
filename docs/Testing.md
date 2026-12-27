@@ -120,7 +120,7 @@ How to upload is in the [readme of the upload tool](../projects/WorkshopUpload/R
 1. Show Hendrik the list of files that `stage` printed and the target, and wait for the approval.
 2. Stop the player server before `update`.
 3. Let the player server and an unchanged client download the item. Compare the hashes of the files on both sides with
-   the manifest, without the caches the game makes. **A stale copy makes the test invalid.** The client can still have
+   the manifest, the `.sbcB5` files too. **A stale copy makes the test invalid.** The client can still have
    an old copy, or load a mod of the same name from its local `Mods` folder. Look in its log which path it loaded.
 
 The dedicated server signs in to Steam anonymously and can download an Unlisted item by its id. Mask account ids in

@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Writes the game's binary copies of a mod's prefabs. A step of tools\Publish-Mod.ps1.
+       It is apart from WorkshopUpload, as the game's libraries bring extension methods that
+       would take the place of .NET's there. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <RootNamespace>Scrapyard.Workshop</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Not copied: the program loads them from the game's folder. -->
+    <Reference Include="VRage">
+      <HintPath>$(SpaceEngineersBin)\VRage.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="VRage.Library">
+      <HintPath>$(SpaceEngineersBin)\VRage.Library.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="VRage.Game">
+      <HintPath>$(SpaceEngineersBin)\VRage.Game.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="ProtoBuf.Net.Core">
+      <HintPath>$(SpaceEngineersBin)\ProtoBuf.Net.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <AssemblyMetadata Include="SpaceEngineersBin" Value="$(SpaceEngineersBin)" />
+  </ItemGroup>
+</Project>
