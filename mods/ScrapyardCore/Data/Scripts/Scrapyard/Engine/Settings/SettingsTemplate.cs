@@ -25,19 +25,24 @@ namespace Scrapyard.Engine.Settings
             if (field.Units.Length != 0) text.Append(' ').Append(field.Units);
             if (field.DefaultTime != null) text.Append(" (").Append(field.DefaultTime).Append(')');
             text.Append(". Accepts ").Append(field.Allowed).Append('.');
-            if (field.RelatedKey != null) text.Append(" Goes together with ").Append(field.RelatedKey).Append('.');
-            text.Append(" A change in chat counts ").Append(field.Counts);
-            return text.Append(". -->").ToString();
+            if (field.Timing != SettingTiming.WorldLoad) text.Append(" A change in chat counts ").Append(field.Counts).Append('.');
+            return text.Append(" -->").ToString();
         }
 
         public static string Render()
         {
             var text = new StringBuilder("<ScrapyardSettings Version=\"1\">\n");
-            text.Append("  <!-- Stop the world before you change this file. Your changes count from the next load.\n")
-                .Append("       To change a setting, take its example out of the comment and write your value.\n")
-                .Append("       A setting that is still inside a comment has its default.\n")
-                .Append("       Make your own backup of this file. Save As and the backups of the game don't include it.\n")
-                .Append("       A tick is 1/60 of a second at full simulation speed: 60 ticks are a second, 3600 a minute. -->\n");
+            text.Append("  <!-- A cluster is one place that Scrapyard has made, such as a farm or a wreck, with all its buildings and vehicles.\n")
+                .Append("       Clusters never disappear by themselves.\n\n")
+                .Append("       It is easiest to change settings in chat, as an admin. For example: /sy settings Director.Enabled false\n")
+                .Append("       This is saved in this file. A change counts from the next load of the world, unless the setting says otherwise.\n\n")
+                .Append("       To change this file, stop the world first. A setting that is inside a comment has its default. To change it,\n")
+                .Append("       remove the comment marks around its line, but not those around the text above it. Then write your value.\n")
+                .Append("       Make your own backup of this file. Save As and the backups of the game don't include it.\n\n")
+                .Append("       The first settings of Director and those of Signals are for everybody. The others are mostly for servers that lag\n")
+                .Append("       and for special cases.\n")
+                .Append("       A tick is 1/60 of a second at full simulation speed: 60 ticks are a second, 3600 a minute.\n")
+                .Append("       More help: https://github.com/Nevcairiel/SpaceEngineersScrapyard3/wiki/Settings -->\n");
             string group = null;
             foreach (Setting field in SettingsCatalogue.All)
             {

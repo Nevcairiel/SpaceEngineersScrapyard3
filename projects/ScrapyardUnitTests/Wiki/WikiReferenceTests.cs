@@ -157,7 +157,7 @@ namespace Scrapyard.UnitTests.Wiki
             foreach (var group in page.Sections.Skip(1))
                 Assert.Equal(SettingsCatalogue.All.Where(s => s.Group == group.Heading).Select(s => new[]
                 {
-                    s.Key, Joined(s.Description, s.RelatedKey == null ? null : "Goes together with " + s.RelatedKey + "."),
+                    s.Key, s.Description,
                     Joined(s.Default, s.Units, s.DefaultTime == null ? null : "(" + s.DefaultTime + ")"), s.Allowed, s.Counts
                 }), Table(group, "Setting", "What it does", "Default", "Accepts", "A change in chat counts"));
         }

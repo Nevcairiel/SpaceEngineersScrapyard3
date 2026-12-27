@@ -145,8 +145,11 @@ namespace Scrapyard.UnitTests.Settings
                 Assert.Contains("Default " + f.Default, help);
                 Assert.Contains(f.Allowed, help);
                 if (f.Units.Length > 0) Assert.Contains(f.Units, help);
-                Assert.Contains(f.Timing == SettingTiming.WorldLoad ? "from the next load of the world" :
-                    f.Timing == SettingTiming.Immediate ? "at once" : "within about 2 seconds", help);
+                // The introduction says it for all that count from the next load.
+                if (f.Timing == SettingTiming.WorldLoad) Assert.DoesNotContain("A change in chat", help);
+                else Assert.Contains("A change in chat counts " + (f.Timing == SettingTiming.Immediate ? "at once" : "within about 2 seconds") + ".", help);
+                if (f.RelatedKey != null) Assert.Contains("Can't be ", f.Description);
+                if (f.RelatedKey != null) Assert.Contains(SettingsCatalogue.Find(f.RelatedKey).Name, f.Description);
                 var element = SettingsTemplate.Active(f, empty.Values);
                 string changed = xml.Replace(example, element);
                 var result = Read(changed);

@@ -17,7 +17,7 @@ namespace Scrapyard.Authoring
                 page.Table(new[] { "Setting", "What it does", "Default", "Accepts", "A change in chat counts" }, group.Select(s => new[]
                 {
                     "`" + s.Key + "`",
-                    WikiText.Prose(s.Description) + (s.RelatedKey == null ? "" : " Goes together with `" + s.RelatedKey + "`."),
+                    WikiText.Prose(s.Description),
                     Default(s), WikiText.Prose(s.Allowed), s.Counts
                 }));
             }
