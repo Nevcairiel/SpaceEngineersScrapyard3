@@ -56,7 +56,8 @@ Hendrik has approved none of these yet. The design is made for the first four.
 - **The Workshop.** The core has its [release item](Testing.md#workshop), Unlisted until Hendrik makes it public. The
   converted mod has none yet, and the core places nothing without a content mod. Hendrik approves each upload.
   Then name both items with their links in the wiki under [Install it](../wiki/Install-and-set-up.md#install-it), as it
-  says only that a content mod is needed.
+  says only that a content mod is needed. The [README](../README.md) says that the converted mod isn't on the Workshop
+  yet, so change that too.
 
 ## Work folders
 
