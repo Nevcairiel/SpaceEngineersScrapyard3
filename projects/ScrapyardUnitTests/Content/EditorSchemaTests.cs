@@ -42,7 +42,7 @@ namespace Scrapyard.UnitTests.Content
         [Theory]
         [InlineData("en-US")]
         [InlineData("de-DE")]
-        public void BothPublishedFilesMatchTheRenderer(string culture)
+        public void ThePublishedFileMatchesTheRenderer(string culture)
         {
             var previous = CultureInfo.CurrentCulture;
             try
@@ -51,8 +51,7 @@ namespace Scrapyard.UnitTests.Content
                 var actual = new EditorSchema(new SchemaExamples(Root)).Render();
                 Assert.DoesNotContain((byte)13, actual);
                 Assert.Equal((byte)'<', actual[0]);
-                foreach (var mod in new[] { "ScrapyardCore", "ScrapyardExample" })
-                    Assert.Equal(File.ReadAllBytes(Path.Combine(Root, "mods", mod, "Scrapyard/Scrapyard.xsd")), actual);
+                Assert.Equal(File.ReadAllBytes(Path.Combine(Root, "mods/ScrapyardCore/Scrapyard/Scrapyard.xsd")), actual);
             }
             finally { CultureInfo.CurrentCulture = previous; }
         }

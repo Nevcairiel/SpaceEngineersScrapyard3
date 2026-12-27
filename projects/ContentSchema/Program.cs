@@ -22,9 +22,10 @@ namespace Scrapyard.Authoring
             using (var reader = XmlReader.Create(new MemoryStream(schema)))
                 schemas.Add(null, reader);
             schemas.Compile();
-            var files = new Dictionary<string, byte[]>(WikiPages.Render(examples));
-            foreach (var mod in new[] { "ScrapyardCore", "ScrapyardExample" })
-                files.Add("mods/" + mod + "/Scrapyard/Scrapyard.xsd", schema);
+            var files = new Dictionary<string, byte[]>(WikiPages.Render(examples))
+            {
+                ["mods/ScrapyardCore/Scrapyard/Scrapyard.xsd"] = schema
+            };
             int result = 0;
             foreach (var file in files)
             {

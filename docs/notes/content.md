@@ -311,11 +311,11 @@ Change these together:
 1. the class in `Engine/Content/Xml`,
 2. the catalogue, with the value in `Fields.cs`, and use the same field in the builder,
 3. the content in `projects/ScrapyardUnitTests/Content/SchemaExamples` and `Content/Complete`,
-4. both copies of the XSD, in `mods/ScrapyardCore` and `mods/ScrapyardExample`, and the reference in `wiki`.
+4. the XSD in `mods/ScrapyardCore` and the reference in `wiki`.
 
-Checks that depend on inherited values stay in the resolver. The first of these commands writes both copies of the XSD
-and the three pages, also after a change to a setting or a command. The second reports a missing or stale file with an
-exit code other than 0 and writes nothing. Run them from the root of the repository:
+Checks that depend on inherited values stay in the resolver. The first of these commands writes the XSD and the three
+pages, also after a change to a setting or a command. The second reports a missing or stale file with an exit code other
+than 0 and writes nothing. Run them from the root of the repository:
 
 ```powershell
 dotnet run --project projects/ContentSchema -- --write

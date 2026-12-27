@@ -136,7 +136,8 @@ the package:
     gh workflow run site.yml -f commit=<commit>
 
 - **Not with every push,** as an editor would then suggest what the mod on the Workshop doesn't know yet.
-- The commit has to be pushed. The start page is always the one on `master`, so run it also after a change to that.
+- The commit has to be pushed, and its id be given in full. The start page is always the one on `master`, so run it also
+  after a change to that.
 - The domain is set in the Pages settings of the repository, and a CNAME of `1f0.de` points to `nevcairiel.github.io`.
   Cloudflare's proxy stays off for it.
 
