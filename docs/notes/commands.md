@@ -135,7 +135,7 @@ the message's ticket. Anyone else gets nothing. No test covers this, as the case
 
 ### How a reply is written
 
-Hendrik's rules, for each new command too:
+The maintainer's rules, for each new command too:
 
 - Say the outcome once. If one short line is enough, that is the whole reply, without a heading.
 - With several lines, a short heading or summary stands beside `SY`. Each detail starts on a new line at the left. No
@@ -150,7 +150,7 @@ Hendrik's rules, for each new command too:
 
 ### Errors and warnings
 
-Hendrik approved this rule. It decides whether an answer starts with `ERROR` or `WARNING`.
+The maintainer approved this rule. It decides whether an answer starts with `ERROR` or `WARNING`.
 
 | Kind | When |
 | --- | --- |
@@ -196,8 +196,8 @@ An error or a warning in a reply also shows a short caption for 180 ticks (`Comm
 - **The mod draws the caption itself.** `ShowMessage` takes no colour, and the game has no amber font. `Fonts.sbc` has
   Red, Green, Blue, White, DarkBlue, Debug and a few for links, so a game notification can't be amber either.
   `MyScreenSpaceText.DrawPixels` draws the White font with a tint and a black shadow.
-- **It stands at 50 % across and 75 % down,** as Hendrik decided after a test. There it stays clear of the labels of a
-  preview and of the game's own reminder to paste.
+- **It stands at 50 % across and 75 % down,** as the maintainer decided after a test. There it stays clear of the labels
+  of a preview and of the game's own reminder to paste.
 - **It reserves its rectangle for the frame** (`AlertBounds`), so that the labels of a preview make room.
 - **It is hidden with the minimal HUD, and its time runs on.** The row in chat stays.
 - **It costs no memory per frame.** 20,000 draws each for idle, error, warning and hidden HUD allocated nothing. That
@@ -237,17 +237,18 @@ from it too, so its descriptions are written for an admin. The game shows only t
 - **Ahead of the player** (`SpawnPlace.Ahead`) starts at `IMyPlayer.GetPosition()` and goes the way the controlled
   entity faces, along the ground. The distance is what the anchor's box reaches from its pivot plus 10 m, so the anchor
   stays 10 m away whichever way the planner turns it. Other pieces of a theme can still lie around the player.
-- **Hendrik decided that.** At first the anchor came exactly where the player stood, where it couldn't be looked at.
+- **The maintainer decided that.** At first the anchor came exactly where the player stood, where it couldn't be looked
+  at.
 - **What the player controls counts,** their character or the seat they sit in, not their spectator camera. For a player
   who controls nothing the game gives the position zero.
 - **The planet** is what `MyGamePruningStructure.GetClosestPlanet` gives: the nearest centre among the planets whose
   voxel box holds the place. The place must be within 1000 m over that planet's highest ground (`MostOverPlanet`).
-- **The director chooses differently, and it stays so,** as Hendrik decided. Of the planets whose gravity reaches the
-  player it takes the one with the smallest distance to the centre less the average radius. The two differ only where a
-  small body hangs so low that its voxel box reaches the ground of a larger one. For a moon of 19 km diameter its centre
-  must be less than 16 km (along an axis of the box) to 28 km (towards a corner) over the ground. On the moon itself
-  both agree. Under such a body the command normally answers that the place is on no planet, as it is more than 1000 m
-  over the highest ground of the small one. So nothing is placed on the wrong planet.
+- **The director chooses differently, and it stays so,** as the maintainer decided. Of the planets whose gravity reaches
+  the player it takes the one with the smallest distance to the centre less the average radius. The two differ only
+  where a small body hangs so low that its voxel box reaches the ground of a larger one. For a moon of 19 km diameter
+  its centre must be less than 16 km (along an axis of the box) to 28 km (towards a corner) over the ground. On the moon
+  itself both agree. Under such a body the command normally answers that the place is on no planet, as it is more than
+  1000 m over the highest ground of the small one. So nothing is placed on the wrong planet.
 - **The site is used as given.** The reply writes it with 17 digits (`"G17"`). `"R"` does not always give a number back
   as it was on .NET Framework, about one coordinate in 180,000.
 
@@ -286,8 +287,8 @@ from it too, so its descriptions are written for an admin. The game shows only t
   takes no seed and `…:3:here` is no `here`.
 - **The error for a name that is too long doesn't quote the word.** The word ends at the name's first space then.
 
-Seen by a player: Hendrik used `here` and pasted a GPS entry into the game's chat, and both worked. Typing coordinates
-for a repeat had been a nuisance before, which is where both come from.
+Seen by a player: the maintainer used `here` and pasted a GPS entry into the game's chat, and both worked. Typing
+coordinates for a repeat had been a nuisance before, which is where both come from.
 
 ### Ids and names
 
@@ -308,7 +309,7 @@ along the ground at the player's place, clockwise from north. `up` is away from 
   compass and names neither pole north.
 - **North is the pole at world -Y, by choice.** There the mod HUD Compass (Steam Workshop 1469072169) puts its N, and
   players read their bearings off it. With north at +Y the list said SE for a cluster that the compass showed to the NW.
-  Hendrik saw both: first the wrong bearing, and later that the corrected one agrees with the compass.
+  The maintainer saw both: first the wrong bearing, and later that the corrected one agrees with the compass.
 - **How HUD Compass works** (read in its `Data/Scripts/Zkillerproxy/Compass/Client.cs`, `Client.Draw`):
   - A comment there calls `PlanetCenter + (0, AverageRadius, 0)`, the +Y pole, north. But the direction it shows as N is
     `PlayerRelativeNorth = (a × d) × d`, with `a` the player to that pole and `d` the player to the centre. That is
@@ -490,9 +491,9 @@ These paths are tested with faults that the unit tests inject. No physical write
 
 ### Recovery at the start
 
-What an admin has to do is in the wiki under [Repair the settings](../../wiki/Settings.md#repair-the-settings).
-Hendrik decided that only a partial write that is certain is restored. What the server does with the three files, where
-the first row that fits counts:
+What an admin has to do is in the wiki under [Repair the settings](../../wiki/Settings.md#repair-the-settings). The
+maintainer decided that only a partial write that is certain is restored. What the server does with the three files,
+where the first row that fits counts:
 
 | `ScrapyardSettings.xml` | `.pending` | What happens |
 | --- | --- | --- |
@@ -679,12 +680,12 @@ exception.
 
 ## Left on purpose
 
-- **A label such as `Fuel / Water` is withheld in a report** (`UnsafeSlash`). Hendrik left it. The content isn't touched
-  by it, and the wiki says what `[path withheld]` means.
+- **A label such as `Fuel / Water` is withheld in a report** (`UnsafeSlash`). The maintainer left it. The content isn't
+  touched by it, and the wiki says what `[path withheld]` means.
 - **A command over 1983 bytes gets no answer.** The server only logs it. It has happened with a real client: `/sy theme`
-  with an unknown id of 2800 characters made a message of 2827 bytes. Ids of 80, 320 and 720 characters got through.
-  Hendrik left it, as such a line is an error in any case.
-- **No player has seen an answer that was cut to fit.** Hendrik counts it as covered by the automated tests.
+  with an unknown id of 2800 characters made a message of 2827 bytes. Ids of 80, 320 and 720 characters got through. The
+  maintainer left it, as such a line is an error in any case.
+- **No player has seen an answer that was cut to fit.** The maintainer counts it as covered by the automated tests.
 - **Ahead of the player is measured from the block they control, not from its grid.** From the cockpit of a large ship
   the anchor can come inside that ship. `at` with a place avoids it.
 - **Some ids with a double quote can't be typed:** those that also have a space, or that begin with the quote. Quotes

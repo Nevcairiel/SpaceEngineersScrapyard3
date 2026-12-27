@@ -78,8 +78,8 @@ Read in the source (`Sandbox.ModAPI.MyAPIUtilities`).
   is treated the same.
 - `SerializeFromXML<T>` returns `default(T)` for an empty text and doesn't throw. So check for an empty file first.
 - `XmlSerializer`, `XmlReader` and `XDocument` are not on the whitelist. That is why the content is read with the game's
-  `SerializeFromXML`, and unknown names are found by our own scan of the text (`UnknownNameScan`). Hendrik decided this
-  against writing an XML reader of our own.
+  `SerializeFromXML`, and unknown names are found by our own scan of the text (`UnknownNameScan`). The maintainer
+  decided this against writing an XML reader of our own.
 
 ## Iterators
 

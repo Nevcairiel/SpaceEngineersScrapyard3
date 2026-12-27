@@ -225,7 +225,7 @@ These need a trick to reach what they test.
   discovered by `SignalScan.Discover`, with a position that the case gives.
 - **`commands-spawn` runs as sender 0 and brings its own admin check,** as sender 0 has no rank in the test world. The
   refusal of the real sender 0 is in `signal-session`. No player is in it, so `here`, a player who controls nothing and
-  a GPS entry pasted into the chat are run by no test. Hendrik tried `here` and a pasted entry, and both worked.
+  a GPS entry pasted into the chat are run by no test. The maintainer tried `here` and a pasted entry, and both worked.
 - **A repeat is compared at the same age,** as a dynamic piece settles after it was let go. `commands-spawn` holds the
   truck and its repeat about 180 m away against each other, each on the map of its own site, in the update after its job
   ended. Measured against the settled first truck, the wheelbarrow on its roof was 0.42 m and 62.6° off. At the same age
@@ -250,9 +250,9 @@ the result file, a unit test beside its assembly.
 
 ### Prefab measures
 
-`example-prefabs-measured` holds the example's prefabs against `mods/ScrapyardTests/Expected/PrefabMeasures.txt`.
-Hendrik decided that the measures are recorded once, reviewed against the prefab files, and must match from then on. So
-before the new text is copied over the old one, check against the files:
+`example-prefabs-measured` holds the example's prefabs against `mods/ScrapyardTests/Expected/PrefabMeasures.txt`. The
+maintainer decided that the measures are recorded once, reviewed against the prefab files, and must match from then on.
+So before the new text is copied over the old one, check against the files:
 
 - each structure is oriented by the block that is expected,
 - static and small grids and their parents are as in the file,
@@ -396,8 +396,8 @@ need no admin rights, which is why they are used and not symbolic links. **Never
 
 - `Directory.Build.props` holds the path to the game's `Bin64` in `SpaceEngineersBin`. On a machine with the game
   elsewhere, set the property in `Directory.Build.local.props` in the repository's root. Git ignores that file.
-- The projects of the mods use the packages `Mal.Mdk2.References` and `Mal.Mdk2.ModAnalyzers` as in Hendrik's other
-  mods, here without the packager.
+- The projects of the mods use the packages `Mal.Mdk2.References` and `Mal.Mdk2.ModAnalyzers` as in the maintainer's
+  other mods, here without the packager.
 - **The whitelist analyzer covers linked and generated files too.** It rejects `InternalsVisibleTo` and the assembly
   attributes the SDK generates (`MDK01`). So `GenerateAssemblyInfo` stays off in projects that use it, and a type that a
   unit test needs is `public`.
@@ -577,7 +577,7 @@ theme's id, so a theme does the same whatever else is checked. In `Themes.txt`:
   can stand on 12 % of the tour's area instead of 52 %, and there are about 1/40 of them. The mean slope is 4°, as at
   the first place.
 - Such a world has no character of a player, as a save of the server has none. How to make it playable is under [A world
-  for Hendrik to look at](#a-world-for-hendrik-to-look-at).
+  for the maintainer to look at](#a-world-for-the-maintainer-to-look-at).
 
 ## Far from the origin
 
@@ -596,8 +596,8 @@ axis, which hardly any test sees.
 - **`positions-reloaded`** checks in the second session that the save changed none of them.
 - Its tolerances are 1e-9 for the up direction, 1 mm for the site and 0.02 m for the rest. The game gives the ground on
   a lattice of 4 to 8 mm, which rounding alone can step over.
-- **Why it is no part of every run:** it runs all cases again. Hendrik decided that it runs at the end of a phase,
-  before a release and after a change to code that handles world positions.
+- **Why it is no part of every run:** it runs all cases again. The maintainer decided that it runs at the end of a
+  phase, before a release and after a change to code that handles world positions.
 
 ### What a far test must look like
 
@@ -783,8 +783,8 @@ The suite has no client and draws nothing. So what a player sees, and what goes 
 
 ### Rules
 
-- Prepare short instructions for Hendrik, who plays. Ask only for what differs from the sheet. Account ids, passwords
-  and private logs stay out of the repository.
+- Prepare short instructions for the maintainer, who plays. Ask only for what differs from the sheet. Account ids,
+  passwords and private logs stay out of the repository.
 - **Take a fresh copy of the world for each run.** Keep a clean one, one with broken settings and one with changed
   content apart, with a session name each. The settings file goes by the session's name, so two saves with one name
   share it. Save As and the game's backups leave that file out, so copy it by hand. Switch the autosave off for a local
@@ -847,7 +847,7 @@ For a later test copy the unused world, not a played one: check that it has no `
 still place its cluster. A refusal can have three causes that are easy to mix up: no admin, unsuitable ground, or
 missing content.
 
-### A world for Hendrik to look at
+### A world for the maintainer to look at
 
 The steps `rows` and `tour` of the [content check](#worlds-to-look-at) save a world. A tour is made playable like this:
 
@@ -863,11 +863,11 @@ The steps `rows` and `tour` of the [content check](#worlds-to-look-at) save a wo
    read, the log has no error, the stop saved the world, and no grid is lost. It prints whether the director is on.
 5. The core and the content mod must be links in `%AppData%\SpaceEngineers\Mods`, under the names in the world's list.
    `tools/Link-Mods.ps1` makes the engine's links only. The one of the content mod is made by hand.
-6. Copy the world into Hendrik's local saves under its own name. If that is there already, make the world again with
-   another. Touch no other save. Nothing is uploaded for this.
+6. Copy the world into the maintainer's local saves under its own name. If that is there already, make the world again
+   with another. Touch no other save. Nothing is uploaded for this.
 7. Write a sheet of one page: how to start, the rows with what belongs in each, what to look for, and what is known
-   already and needs no note. Hendrik only flies past, for 10 to 15 minutes, and notes what looks wrong. Don't ask for
-   anything to be placed or measured.
+   already and needs no note. The maintainer only flies past, for 10 to 15 minutes, and notes what looks wrong. Don't
+   ask for anything to be placed or measured.
 
 ### Proving that something was saved
 
@@ -900,7 +900,7 @@ This works while the player is connected (seen by a player, and read in the game
 
 ## Checks with a player
 
-Each was passed by Hendrik unless something else is said. Repeat one after a change to what it covers.
+Each was passed by the maintainer unless something else is said. Repeat one after a change to what it covers.
 
 ### The authoring tool
 
@@ -1083,8 +1083,8 @@ With `/sy debug on` each Measure pick that worked writes
 when the hit block is known. `Parent` stands for a parent pick, else the placement is named.
 
 - A pick that was refused leaves no line. Ground and Loot write none at all.
-- It doesn't say if the view was that of a character, a cockpit or a camera. Hendrik picked from a cockpit and through a
-  camera block, and both work.
+- It doesn't say if the view was that of a character, a cockpit or a camera. The maintainer picked from a cockpit and
+  through a camera block, and both work.
 
 ### Rovers for wheel checks
 
@@ -1092,7 +1092,7 @@ when the hit block is known. `Parent` stands for a parent pick, else the placeme
   trial by a wheel. Take a pasted rover whose wheels are grids of their own.
 - The survey of the wheels ran in the game with the cart of six wheels only, on a deck and on level terrain. Slopes, a
   wheel on terrain with the next one on a deck, tyres in the air and more than eight wheels are covered by simulated
-  tests alone. Hendrik saw four ticks on a rover on terrain and on a deck.
+  tests alone. The maintainer saw four ticks on a rover on terrain and on a deck.
 
 ### Tracking and saving
 
@@ -1132,7 +1132,7 @@ candidates, and then shows as open with a retry.
 
 Only this shows a real visit. Repeat it after a change to discovery, delivery or the drawing. Use a copy of the unused
 planet world, and start with `/sy director off`. The defaults are 8 km to see a marker, 2 km from the cluster's edge to
-discover it, and 3 seconds visible in every 15. Hendrik saw it alone on the dedicated server, the pause in single
+discover it, and 3 seconds visible in every 15. The maintainer saw it alone on the dedicated server, the pause in single
 player.
 
 1. Signals off. Stand still. Spawn cluster A within discovery range with `/sy theme Farm seed <n> at <x> <y> <z>`, and B
@@ -1217,7 +1217,7 @@ The suite doesn't use it, and this is why (read in the game's code).
 
 ### Points without a test
 
-Hendrik approved this list.
+The maintainer approved this list.
 
 | Point | Why |
 | --- | --- |
@@ -1243,8 +1243,8 @@ Hendrik approved this list.
 
 ### What no player has tried
 
-Hendrik decided not to check these by hand. What was tried in a similar form is under
-[checks with a player](#checks-with-a-player). Start here when somebody reports a fault in one of them.
+The maintainer decided not to check these by hand. What was tried in a similar form is under [checks with a
+player](#checks-with-a-player). Start here when somebody reports a fault in one of them.
 
 - **Two players at once,** in anything: who gets an answer, a report or a marker, one player discovering a cluster while
   the other stays away, and two authors with the tool. The unit tests simulate two clients.

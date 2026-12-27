@@ -23,8 +23,8 @@ Never upload the probe to the Workshop.
   tool, as spectator and without focus.
 - That a paste causes no Inspect, no Clear and no write to the clipboard.
   One of them fails the run. Without a reliable signal that the whitelist
-  allows, the gesture stays off. Bring the trace and the alternatives to
-  Hendrik.
+  allows, the gesture stays off. Bring the trace and the alternatives to the
+  maintainer.
 
 ## Prepare a fresh copy
 
@@ -125,4 +125,4 @@ from empty to nonempty and back to empty between two recorded inputs.
 Overlapping previews can hide a single grid's lifetime. A missing event
 does not rule out paste. Keep affected gestures disabled
 through paste, dismissal and neutral rearming until a reliable guard is
-demonstrated. Bring unresolved cases to Hendrik before enabling them.
+demonstrated. Bring unresolved cases to the maintainer before enabling them.

@@ -119,7 +119,7 @@ The definitions are in `Data/Authoring/SYAuthoringTool.sbc`.
 - **The assignment is read at every sample of the input,** as it can be changed while the tool is in the hand. The hint
   on the strip comes from the same reading.
 - `IMyGui` tells whether the chat is open and whether the cursor is visible.
-- Hendrik wants the panels to stay on show while the chat is open. The keys belong to the chat then.
+- The maintainer wants the panels to stay on show while the chat is open. The keys belong to the chat then.
 
 ## Measuring one piece from another
 
@@ -245,8 +245,8 @@ A ground pin is only measured if exactly one planet's gravity reaches each of th
 - The parent ends when its owner disconnects, gets a new connection or loses the rights, and when the world unloads. The
   rights of everybody with a parent or a waiting request are checked in every update.
 - A pick that fails leaves a valid parent alone.
-- **The author always picks the parent,** as Hendrik decided. A step was planned in which the tool would propose the
-  grid under a child. It was dropped: choosing the parent takes the same two clicks as checking and confirming a
+- **The author always picks the parent,** as the maintainer decided. A step was planned in which the tool would propose
+  the grid under a child. It was dropped: choosing the parent takes the same two clicks as checking and confirming a
   proposal, and the choice stays for further children. A crate on a truck that is measured from a hangar gets a pin to
   the hangar.
 - Selection needs the table of clusters. If that couldn't be read, there is no selection in this session. `UnloadEngine`
@@ -259,8 +259,8 @@ A ground pin is only measured if exactly one planet's gravity reaches each of th
 - Two different things within 3 mm of each other at the front are refused, and the author has to aim again.
 - **For measuring, the grid is enough.** The block is only named in the report. If none is found, both fields for it
   stay empty, as cell zero is a valid cell. The parent remembers the block of its first pick, and stays valid when that
-  block goes. Never take that block for Loot, which needs its own pick. Hendrik approved this after clear hits on two
-  ships were refused only because no exact block was found.
+  block goes. Never take that block for Loot, which needs its own pick. The maintainer approved this after clear hits on
+  two ships were refused only because no exact block was found.
 - **Aim a test ray at a wheel at the centre of its occupied cells.** A wheel has several cells. The origin of its grid
   missed the wheel in a test, and its collision surface can lie outside the cells.
 - **The server can hit a grid that the client doesn't have.** A ray at a grid far away resolved on the server, and the
@@ -400,7 +400,7 @@ moved or gone. A missing part of the group that was hit, or two groups that were
 - **What doesn't prove that no parent is selected:** a generation of 0, a timeout, a lost selection and a reply that
   can't be read. Only one thing says it for certain: the highest bit (128) of the byte with the failure, `EmptyMiss`, on
   a parent pick that hit nothing. In doubt the client is "uncertain" and doesn't suggest commands for a child. A new
-  parent or a confirmed `clear` ends that. Hendrik chose to keep the packet format.
+  parent or a confirmed `clear` ends that. The maintainer chose to keep the packet format.
 
 ### When a parent is lost
 
@@ -424,8 +424,8 @@ moved or gone. A missing part of the group that was hit, or two groups that were
 - The contents of the clipboard are never logged. With `Logging.Debug` on, the log has the grid that was hit, the cell,
   the block and the reference grid of each successful pick. A pick that is refused leaves no line.
 - **The chat shows names instead of entity ids.** The long numbers pushed the count of the grids out of sight. Equal
-  names get a number, only within that reply. Forward, Up and Yaw each start a line of their own. Hendrik confirmed that
-  it fits without wrapping at his UI scale.
+  names get a number, only within that reply. Forward, Up and Yaw each start a line of their own. The maintainer
+  confirmed that it fits without wrapping at their UI scale.
 
 ## What a build stands on
 
@@ -594,24 +594,24 @@ on terrain, at new places and in new poses, 120 in all.
   full armour cubes, so only the first plane can help there. The dumpster read as a live grid faces up, as processing
   took its Remote Control. So the survey finds terrain and the export explains that the heading is missing. With its
   definition it exports.
-- Hendrik tried it on the stock client: fixed on the three starter ships, ground on a rover, thin feet and an inverted
-  build.
+- The maintainer tried it on the stock client: fixed on the three starter ships, ground on a rover, thin feet and an
+  inverted build.
 
 This says nothing about all vehicles, only about these.
 
 ### Budget and cost
 
-- A survey may take 24 positions and 72 physics casts, by Hendrik's decision. A position costs up to three. A second try
-  on a tyre is a position of its own. He wants to see measured cost and coverage before the budget is raised. Instead he
-  accepted that a build whose overhang lies close to terrain can ask for an explicit mode.
+- A survey may take 24 positions and 72 physics casts, by the maintainer's decision. A position costs up to three. A
+  second try on a tyre is a position of its own. The budget is only raised once cost and coverage are measured. Until
+  then it is accepted that a build whose overhang lies close to terrain can ask for an explicit mode.
 - The survey took 0.33 to 0.51 ms in the median. The peaks were 0.79 and 0.85 ms, and 2.57 ms while the PC was building
   something else. With vertical rays it was 0.04 ms.
 - It runs only for a command or a click, never by itself.
 
 ### How to test a change of the survey
 
-The limits for a change of the contact rules, tolerances or positions were set before tuning, and approved by Hendrik.
-The harness for these trials isn't in the repository.
+The limits for a change of the contact rules, tolerances or positions were set before tuning, and approved by the
+maintainer. The harness for these trials isn't in the repository.
 
 - **120 poses that were not used for tuning:** six families, each ten times on a grid and ten times on terrain. The
   families are thin wing, fin or skid; landing gear, unlocked; connector, not connected; wheels on suspensions; plain
@@ -716,7 +716,7 @@ measurements and reports besides that:
 The default pivot takes each wheel as a cylinder (`WheelCylinder`). The radius is half of the shorter side of its cells
 in X and Z, the width is that of its cells in Y. So the pivot stays where it is when a wheel turns about a fixed axle.
 The eight corners of every block, wheels too, still count in the measured box and in the box of each grid. Approved by
-Hendrik.
+the maintainer.
 
 - **It isn't the collision radius.** The small 3×3 wheel has 750 mm of cells and 670 mm of tyre. The 80 mm cancel out in
   a fixed pin that was saved and measured in the same pose. Both ways, the prefab file and the live build, must give the
@@ -779,7 +779,7 @@ wheels in the same hangar:
 | --- | ---: | ---: | ---: |
 | Slot as first written, drops to the floor | +500 mm | +274 mm | 0 |
 | Parked upright | 0 mm | −226 mm | 0 |
-| Hendrik's tilted pin, which is good | −489 mm | −31 mm | 80 |
+| The maintainer's tilted pin, which is good | −489 mm | −31 mm | 80 |
 
 - The lowest cell of the tilted truck is that of a `SmallSymbolK`, which is nearly empty. Half blocks and slopes count
   as full cells too.
@@ -860,8 +860,9 @@ bounds. Neither proves that it is the same build.
 In Measure, Shift + LMB repeats the pick of the current mode with `MeasureRole.Definition`: the suggested definition, or
 the one the role on show already uses. Otherwise a second Shift + LMB would copy the uncorrected live pin.
 
-- **It isn't applied by itself,** as decided by Hendrik. It rests on the grid's name alone, and a renamed or rebuilt
-  grid would get a wrong pin without a word. Choosing with the mouse wheel was dropped, as there is only one suggestion.
+- **It isn't applied by itself,** as decided by the maintainer. It rests on the grid's name alone, and a renamed or
+  rebuilt grid would get a wrong pin without a word. Choosing with the mouse wheel was dropped, as there is only one
+  suggestion.
 - **The server checks the grid.** Only it knows what a ray hits, and a wrong parent pick would have replaced the
   selection before the client noticed. The request carries the entity id of the main grid (`MeasureRequest.Expect`).
   `SelectionService.Pick` refuses a group without it before it resolves the build, as a tracked build would answer with
@@ -921,12 +922,12 @@ the wiki under [A Yaw or both axes](../../wiki/Measure-a-build.md#a-yaw-or-both-
 - The server, the messages, the preview and Ground keep their full precision. `PinXml.Number` is exact, and
   `GroundOffset` uses it too.
 
-**Why so.** Hendrik chose four decimals and 0.005°. That turns a point 10 m from the pivot by up to 0.873 mm, on top of
-the 1 mm, and more farther out. Of four real pins the wheelbarrow's changed most, by 0.003935°, so a stricter limit
-would soon give the long text again. `Forward` and `Up` each within the limit are not enough, as their errors add up.
-Rounding must never save a pin that was refused, so it starts from an accepted text only. The check covers the parent's
-own frame. If a parent farther up is tilted, a live measurement doesn't know it, and the heading through that chain
-isn't promised.
+**Why so.** The maintainer chose four decimals and 0.005°. That turns a point 10 m from the pivot by up to 0.873 mm, on
+top of the 1 mm, and more farther out. Of four real pins the wheelbarrow's changed most, by 0.003935°, so a stricter
+limit would soon give the long text again. `Forward` and `Up` each within the limit are not enough, as their errors add
+up. Rounding must never save a pin that was refused, so it starts from an accepted text only. The check covers the
+parent's own frame. If a parent farther up is tilted, a live measurement doesn't know it, and the heading through that
+chain isn't promised.
 
 Both kinds of rounded pins were pasted on the client and looked right. A truck spawned from its copied pin settled 0.306
 mm and 0.000039° from the measured one.
@@ -945,7 +946,7 @@ A fixed pin whose child is tilted by at most 1° against its parent is copied wi
   pivot below, so the tyres at the high end get into the floor. With 0.8° and axles 3 m from the middle that is 4 cm.
 - The panel names the tilt from 0.05° on, as less would read as 0.0°. The tool says nothing in chat. The command does,
   below `Forward` and `Up`, which stay the measured ones.
-- Hendrik set the limit, and that there is no switch for it.
+- The maintainer set the limit, and that there is no switch for it.
 
 ## Panels
 
@@ -959,9 +960,9 @@ A fixed pin whose child is tilted by at most 1° against its parent is copied wi
 - **The details stay when the tool is put away.** Only the tool in hand shows controls. The time bar follows the 1,200
   ticks of Measured.
 - **Feedback** has two rows of its own below: red errors for 300 ticks, green confirmations for 180. The five seconds
-  for errors were Hendrik's request. The caption comes from a local text. `ToolControls` only keeps the code and the
-  action. A new measurement, a loss of rights or putting the tool away clears it. It doesn't depend on the alerts of the
-  chat.
+  for errors were the maintainer's request. The caption comes from a local text. `ToolControls` only keeps the code and
+  the action. A new measurement, a loss of rights or putting the tool away clears it. It doesn't depend on the alerts of
+  the chat.
 - **If an error needs the room of the strip,** the controls yield and the tool takes no click. A panel that can't be
   drawn cancels pending copies of the tool. A caption already given can come back later, up to its first deadline.
 - **Without panel** the ordinary labels of the preview can still appear.
@@ -978,7 +979,7 @@ Traps:
   row that is there, as the default limits are in **Frame**, or make it optional. `GroundDepthTests` checks the fullest
   panel at two resolutions, on a made-up canvas.
 - **`Requested` in Ground is only for a step that the server has to answer.** It was once shown during a Copy too. All
-  rows below jumped down and back, which Hendrik saw as a flicker. A Copy shows **Copying…** in the row of the
+  rows below jumped down and back, which the maintainer saw as a flicker. A Copy shows **Copying…** in the row of the
   confirmation.
 - **`HudPanel.Draw` without a colour is for panels without ruler and time bar.** With one of these, pass the accent, or
   it is drawn in no colour.
@@ -1121,9 +1122,9 @@ or runtime was not tested. Nothing relies on it, as the client never samples.
   hold a step of 0.01.
 - Each step of a turn of the wheel is checked. At most eight count per tick. The rest is dropped with a message and
   never carried over. Turning up and back within one update sends nothing.
-- **A step that changes nothing is warned about and can be copied,** decided by Hendrik. That is an offset above 0 on a
-  piece with a static grid, one below 0 on a fully dynamic piece, and one below 0 where the minimum burial already puts
-  a static piece lower. The value is copied as shown and never set to 0, as it can matter on other ground.
+- **A step that changes nothing is warned about and can be copied,** decided by the maintainer. That is an offset above
+  0 on a piece with a static grid, one below 0 on a fully dynamic piece, and one below 0 where the minimum burial
+  already puts a static piece lower. The value is copied as shown and never set to 0, as it can matter on other ground.
 
 ### When a Copy writes
 
@@ -1142,7 +1143,7 @@ or runtime was not tested. Nothing relies on it, as the client never samples.
 
 ### What counts as movement
 
-These values were chosen, not measured. Only Hendrik decides on a change.
+These values were chosen, not measured. Only the maintainer decides on a change.
 
 | What | Limit, inclusive |
 | --- | --- |
@@ -1170,8 +1171,8 @@ current ones keep. In five trials with movement the selection was already lost b
 chassis alone can't explain that. The limits stay, and so does the fresh check at Copy. On a deck a driven wheel at 4
 rad/s moved the chassis by 57 mm and the hub by 30 mm, which counts as loaded motion.
 
-**What was tried, and what a new attempt has to do.** Hendrik put this off on 20 December 2026: the release is fine with
-the current limits.
+**What was tried, and what a new attempt has to do.** The maintainer put this off on 20 December 2026: the release is
+fine with the current limits.
 
 - *The trials.* Seven of about 125 s each on a rover of 43 blocks with four wheels of 0.75 m radius, the handbrake on,
   four on dirt and three on a deck. Three held: two of four on dirt, one of three on the deck. The others were lost
@@ -1187,8 +1188,8 @@ the current limits.
   suspension from a deliberate or a cumulative one. It measures how long a trial holds through adjustment and Copy, on
   dirt and on a deck, and how soon it is refused on vehicles that are moved. It keeps the pose at the start as the
   reference, the 2 cm for positions, that a loss stays, and the fresh check of the server at Copy. A wider limit counts
-  only for a dynamic piece with at least two confirmed wheels. A change of the limits needs a plan of its own and
-  Hendrik's approval.
+  only for a dynamic piece with at least two confirmed wheels. A change of the limits needs a plan of its own and the
+  maintainer's approval.
 
 ### Wheel marks
 
@@ -1222,8 +1223,8 @@ the current limits.
 - At most 20 edges can each leave four pieces after the cuts by three panels: 80 quads, and up to 32 dashes for each
   piece of the 16 edges that aren't guides.
 - Submitting the outline with depth took 0.164 to 0.168 ms in the median against 0.050 to 0.053 ms for plain lines,
-  measured on the client at 3440 × 1440. The time between two frames stayed at 16.67 ms. That was before Hendrik asked
-  for thicker lines, and wasn't measured again.
+  measured on the client at 3440 × 1440. The time between two frames stayed at 16.67 ms. That was before the maintainer
+  asked for thicker lines, and wasn't measured again.
 
 ### Budget
 
@@ -1520,8 +1521,8 @@ The suite draws nothing. Only unit tests and players can check these texts.
   asked to choose. A wrong mode doesn't come of it, as far as can be read in our code.
 - **The survey asks for a mode where it could know better.** An explicit mode always helps, and a wrong pin would be
   worse:
-  - overhangs close to terrain, which Hendrik accepted. In a trial all twelve were refused, also three with clearances
-    of about 25, 60 and 100 mm;
+  - overhangs close to terrain, which the maintainer accepted. In a trial all twelve were refused, also three with
+    clearances of about 25, 60 and 100 mm;
   - long winged hulls on a cross slope. The wing downhill can lie lower than the belly that carries the weight, and take
     all 24 positions. In a simulation 20 of 152 readings of such hulls, on large grids with over 128 blocks at 12°,
     stayed open;
@@ -1546,9 +1547,9 @@ The suite draws nothing. Only unit tests and players can check these texts.
 - **No warning when a pinned piece doesn't fit** into its parent ([why](#nothing-warns-when-a-piece-doesnt-fit)).
 - **Ground pins with differently turned wheels** can move along a slope ([figures](#ground-pins)).
 - **One measurement gives one pin.** Measuring many children and exporting them together was tried, with up to 64 slots
-  or 65,536 bytes. Hendrik dropped it. The author writes the `Ref`. If XML with placeholders is ever written again, put
-  a comma into the placeholder: it makes the `Ref` invalid as an id, so that the loader reports and drops that slot
-  alone. A colon isn't enough.
+  or 65,536 bytes. The maintainer dropped it. The author writes the `Ref`. If XML with placeholders is ever written
+  again, put a comma into the placeholder: it makes the `Ref` invalid as an id, so that the loader reports and drops
+  that slot alone. A colon isn't enough.
 - **A match of a copied build** can't tell a replaced block or two equal linked grids
   ([facing](#the-facing-of-a-copied-piece)).
 - **A split during an applied pick.** If the child's grid splits while a guest's Shift + LMB is on its way, the red line
@@ -1562,11 +1563,11 @@ The suite draws nothing. Only unit tests and players can check these texts.
 - **A gap in the paste guard.** If a whole preview came and went between two input samples and its events were missed
   too, a click would get through. That worked in a scratch test and was never seen in the game.
 - **The wheel offers other rules on a spawned piece.** The click then uses the piece's own rules and doesn't say that
-  the choice was ignored. The panel names the set that was used. Decided by Hendrik.
+  the choice was ignored. The panel names the set that was used. Decided by the maintainer.
 - **After a failed start of the engine** Measure can say **No reply. Check your connection.** and a report **Retry once
   connected**. The cause is in the server's log. Read in the source, never tried.
 - **Picks name the wrong block** on some slopes, beside some tyres and behind blocks without collision
   ([figures](#which-block-a-hit-belongs-to)).
 - **The Measure box can stand off the visible sides,** as it goes around whole block cells. On a dumpster, whose sides
-  are half blocks, that is about 25 cm (seen by a player). Hendrik accepted it. The Ground preview goes around whole
-  cells too.
+  are half blocks, that is about 25 cm (seen by a player). The maintainer accepted it. The Ground preview goes around
+  whole cells too.

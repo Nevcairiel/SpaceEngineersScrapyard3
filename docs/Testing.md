@@ -103,12 +103,12 @@ How to upload is in the [readme of the upload tool](../projects/WorkshopUpload/R
 
 ### Rules
 
-- **Hendrik approves each upload:** the exact package, the exact target item and the change note. He also decides after
-  a creation that may have failed whether another one is made.
+- **The maintainer approves each upload:** the exact package, the exact target item and the change note. They also
+  decide after a creation that may have failed whether another one is made.
 - **Always update these items, never create a replacement.**
 - **An item is Unlisted (value 3) from its very first submission.** Never publish it with another visibility first. If
-  no tool can guarantee that, stop before the upload and ask Hendrik. Anyone with the link can open an Unlisted item,
-  and Steam leaves it out of its global search ([Steam's visibility
+  no tool can guarantee that, stop before the upload and ask the maintainer. Anyone with the link can open an Unlisted
+  item, and Steam leaves it out of its global search ([Steam's visibility
   rules](https://partner.steamgames.com/doc/api/ISteamRemoteStorage#ERemoteStoragePublishedFileVisibility)).
 - **Never publish from the game's Mods screen.** It makes the item public (read in the game's code).
 - **Upload only what `stage` made.** The testing mod, tools, server configuration, logs and credentials never go
@@ -120,8 +120,8 @@ How to upload is in the [readme of the upload tool](../projects/WorkshopUpload/R
 1. Write a simple change note for the players and admins: a few short sentences or a short list on what is different for
    them since the last upload, in the words of the wiki. Leave out the code, the tests and this project. If nothing
    changes in play, say so.
-2. Show Hendrik the change note, the list of files that `stage` printed and the target, and wait for the approval of all
-   three.
+2. Show the maintainer the change note, the list of files that `stage` printed and the target, and wait for the approval
+   of all three.
 3. Stop the player server before `update`.
 4. Let the player server and an unchanged client download the item. Compare the hashes of the files on both sides with
    the manifest, the `.sbcB5` files too. **A stale copy makes the test invalid.** The client can still have an old copy,

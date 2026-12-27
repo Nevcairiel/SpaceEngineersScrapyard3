@@ -117,7 +117,7 @@ namespace Scrapyard.UnitTests.Content
         public void AMistypedRequiredCostsTheSlotOnly()
         {
             // "Requried" is an unknown name, so the slot is left out. Its owner stays: a
-            // mistyped name doesn't make a slot Required (decided with Hendrik).
+            // mistyped name doesn't make a slot Required (decided by the maintainer).
             ContentRegistry registry = Load("<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Silo\" Requried=\"true\">" + Scatter + "</Slot></Theme>");
 
             Assert.Single(Errors);

@@ -14,8 +14,8 @@ on purpose* of its topic. The rules are in [CLAUDE.md](../CLAUDE.md), how to run
 The engine is complete for a first release, and the old Scrapyard is converted to it in SY-Content. Run `git status -sb`
 and `git log -6 --oneline` on `master`, here and in SY-Content.
 
-**What comes next is Hendrik's choice:** one of the [later features](#later-features), or what is needed [before a public
-release](#before-a-public-release). No plan is under way.
+**What comes next is the maintainer's choice:** one of the [later features](#later-features), or what is needed [before
+a public release](#before-a-public-release). No plan is under way.
 
 **The test items on the Workshop have old builds.** The one of the core has `979c636`. Since then a player can
 notice that 96 places are tried for a cluster, that trees are cleared, that a line by
@@ -23,36 +23,36 @@ notice that 96 places are tried for a cluster, that trees are cleared, that a li
 a structure and the weight of a pool in a pool have changed. `<Pose>`, `Poses`, several numbers in `Yaw` and the warning
 about a large dynamic grid in the ground are new.
 
-**The converted mod was only looked at.** Hendrik saw it in two worlds that were made for a tour, with the director off.
-Nobody has seen its signals or its datapads in play. The engine was tested for that with the example mod.
+**The converted mod was only looked at.** The maintainer saw it in two worlds that were made for a tour, with the
+director off. Nobody has seen its signals or its datapads in play. The engine was tested for that with the example mod.
 
 **The results of the last full content check** are in the folder `check` of SY-Content, which git ignores. Compare the
 next run with them.
 
-**In Hendrik's game folder** is the junction `Mods\Scrapyard` to `Content` in SY-Content. Of the test saves **SY11
-Project Review Local** and **SY12 Themes** are left. The second is the first tour, with the vehicles as they were before
-poses and yaws.
+**In the maintainer's game folder** is the junction `Mods\Scrapyard` to `Content` in SY-Content. Of the test saves
+**SY11 Project Review Local** and **SY12 Themes** are left. The second is the first tour, with the vehicles as they were
+before poses and yaws.
 
 **The older documents** (plans, reviews, the roadmap and the notes in the order they were written) are in git at the tag
 `docs-before-clean-up`, here and in SY-Content.
 
 ## Later features
 
-Hendrik has approved none of these yet. The design is made for the first four.
+The maintainer has approved none of these yet. The design is made for the first four.
 
 - **[Datapad leads and deferred sites](Design.md#15-planned-datapad-leads-and-deferred-sites)** and **[starter
   help](Design.md#16-planned-starter-help).**
 - **[Water and the rest that isn't built](Design.md#12-not-built).**
 - **A [public API](Design.md#13-extension-points) for other mods.**
-- **Processing rules that switch a block off or disarm it,** instead of removing it. Hendrik may want them later.
+- **Processing rules that switch a block off or disarm it,** instead of removing it. The maintainer may want them later.
 - **The pivot and the axes of a piece in the outline of the tool.** Today an author has to measure a second build to see
   which way a piece faces.
 
 ## Before a public release
 
-- **The Workshop.** The core has its [release item](Testing.md#workshop), Unlisted until Hendrik makes it public. It
-  places nothing without a content mod. Hendrik approves each upload. Then name the item with its link in the wiki under
-  [Install it](../wiki/Install-and-set-up.md#install-it).
+- **The Workshop.** The core has its [release item](Testing.md#workshop), Unlisted until the maintainer makes it public.
+  It places nothing without a content mod. The maintainer approves each upload. Then name the item with its link in the
+  wiki under [Install it](../wiki/Install-and-set-up.md#install-it).
 
 ## Work folders
 

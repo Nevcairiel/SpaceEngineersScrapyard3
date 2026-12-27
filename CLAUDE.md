@@ -5,6 +5,9 @@ Where it and the other folders outside this repository are is in
 `CLAUDE.local.md`, which git ignores. Give their names in committed files,
 not their paths.
 
+"The maintainer" is the person who runs this project and gives you your
+tasks in the chat.
+
 - **Opus leads and implements.** It writes the plan, defines the
   architecture, develops each task, runs the checks, fixes findings and
   keeps the documents up to date.
@@ -19,28 +22,28 @@ not their paths.
   phase or plan, over the whole of it. Not after single tasks. Opus alone
   does the re-checks, unless Fable found critical or major issues: then
   it goes back to Fable once they are fixed.
-- **Astra reviews only when Hendrik asks for it.** Do not start Astra on
-  your own.
-- **Hendrik approves plans.** Commit the reviewed and approved plan before
-  implementation, in one commit with the handoff's change of what is next.
-  A small plan, such as one for a single command, is reviewed and approved
-  too but not committed: keep it outside the repository and leave the
-  handoff alone.
+- **Astra reviews only when the maintainer asks for it.** Do not start
+  Astra on your own.
+- **The maintainer approves plans.** Commit the reviewed and approved plan
+  before implementation, in one commit with the handoff's change of what
+  is next. A small plan, such as one for a single command, is reviewed and
+  approved too but not committed: keep it outside the repository and leave
+  the handoff alone.
 - **Opus commits as it sees fit.** Prefer small, frequent commits on
   `master`, each one complete and with its unit tests passing. They need
-  no separate approval. Use no attribution lines. Push only when Hendrik
-  asks.
+  no separate approval. Use no attribution lines. Push only when the
+  maintainer asks.
 
-Report each finished task to Hendrik with its commits and test results.
-Opus owns the documents under `docs/`. While work is under way, the
-[handoff](docs/Handoff.md) has its state and the next step.
+Report each finished task to the maintainer with its commits and test
+results. Opus owns the documents under `docs/`. While work is under way,
+the [handoff](docs/Handoff.md) has its state and the next step.
 
 ## Working rules
 
-- Ask Hendrik one decision at a time, with a recommendation.
-- **Hendrik's approval is needed** for each upload to the Workshop (the
-  exact package and target), for changes to example content and before
-  deleting anything in the work folders.
+- Ask the maintainer one decision at a time, with a recommendation.
+- **The maintainer's approval is needed** for each upload to the Workshop
+  (the exact package and target), for changes to example content and
+  before deleting anything in the work folders.
 - **Work folders go into `Work`,** which is next to this repository. Make
   a new one there for evidence, logs, patches and copies that no commit
   holds, named after its phase or task.
@@ -67,7 +70,7 @@ Opus owns the documents under `docs/`. While work is under way, the
   ones only if cheap, without a re-check. List the rest in the report.
   Fixes get commits of their own.
 - A re-check covers only the fixes and what they touch. If critical or
-  major findings remain after two re-checks, bring them to Hendrik.
+  major findings remain after two re-checks, bring them to the maintainer.
 - Documents and pure moves are reviewed with the next task.
 - Give the reviewer the plan, diff and evidence, not the developer's
   opinion of them.

@@ -285,8 +285,8 @@ short one. The table has the longest tick of each creation, without the first us
 - **The game keeps a binary copy of each file** next to it (`<file>.sbcB5`) and reads that from then on. It does not
   compare dates. So an edited `.sbc` is ignored while its copy exists. The mod folders are links into the repository, so
   the copies appear there. `tools/Run-Tests.ps1` and `tools/Check-Content.ps1` delete them before a run.
-- **An update from the Workshop doesn't remove these copies** (from Hendrik, not tested here). Whoever had the mod
-  before keeps the old prefab, unless the mod includes the copies, as Steam then replaces them. The game's own
+- **An update from the Workshop doesn't remove these copies** (from the maintainer, not tested here). Whoever had the
+  mod before keeps the old prefab, unless the mod includes the copies, as Steam then replaces them. The game's own
   publishing leaves them in the upload (read: `MyWorkshop` filters by extension, and `.sbcB5` isn't in its list). What
   an author does about it is in [the wiki](../../wiki/Start-a-content-mod.md#include-the-sbcb5-files).
 - **The copies can be written outside the game,** and `tools/Publish-Mod.ps1` does so for each package. The game numbers
@@ -377,8 +377,8 @@ prefab.
   gone. This was counted by neighbouring cells, so it is a lower bound. 11 grids are in separate parts in the file
   already.
 - **So the engine asks for the check itself,** in the spawn's callback, for each grid that spawned with fewer blocks
-  than its prefab has (`MyCubeGrid.DetectDisconnectsAfterFrame`). Hendrik decided that the parts come loose right at the
-  spawn. The measures taken at load (grids, parents, static flags, lowest points) describe the grids before that.
+  than its prefab has (`MyCubeGrid.DetectDisconnectsAfterFrame`). The maintainer decided that the parts come loose right
+  at the spawn. The measures taken at load (grids, parents, static flags, lowest points) describe the grids before that.
 - **The old mod removed the blocks from the live grid,** when a player came within 2800 m and no sooner than 7.5 to 10 s
   after the spawn. The game then split the grid. It matched the name of the live block, which is a [generated
   one](#reading-grids-and-groups) when none is saved. `Name` in a rule matches only the custom name in the file.
@@ -835,8 +835,8 @@ It sets four trucks and three buildings over trees at one wooded place.
 
 ## Damage and spawn protection
 
-There is no spawn protection: every grid is created with block damage on (`PieceBuilder.Reset` sets
-`DestructibleBlocks = true` and `Immune = false`, whatever the prefab's file says). Hendrik decided this, see [Left on
+There is no spawn protection: every grid is created with block damage on (`PieceBuilder.Reset` sets `DestructibleBlocks
+= true` and `Immune = false`, whatever the prefab's file says). The maintainer decided this, see [Left on
 purpose](#left-on-purpose). If one is ever built, this is what is known:
 
 - The builder has the field `MyObjectBuilder_CubeGrid.DestructibleBlocks`. On a live grid it is
@@ -1012,27 +1012,28 @@ says otherwise:
 
 - **A founder whose identity is gone isn't noticed.** After "Remove owner" on the admin screen a faction can keep the id
   of its deleted founder, see [the admin screen](#owner-builder-and-block-limits). `OwnerCheck` then sees a founder, and
-  later clusters belong to nobody without an error. Hendrik decided to leave it. The wiki says never to use the
+  later clusters belong to nobody without an error. The maintainer decided to leave it. The wiki says never to use the
   button on a cluster's grid.
 - **Two pins of the example's hangar stand 0.5 m over its floor,** and the wheelbarrow on the Farm's truck falls over.
-  Hendrik left them, as no block is lost. Where they come to rest was [measured](#how-spawned-pieces-stand).
-- **No spawn protection.** Decided by Hendrik on 25 December 2026. In four whole checks of the converted content 7735
-  pieces were spawned and watched for 15 s, and 253 lost blocks. 221 lost one panel that only a marker block held. 24
-  (Warehouse #03a to #03c) lost one block, as their dynamic shelves are built into the floor. Both happen every time,
+  The maintainer left them, as no block is lost. Where they come to rest was [measured](#how-spawned-pieces-stand).
+- **No spawn protection.** Decided by the maintainer on 25 December 2026. In four whole checks of the converted content
+  7735 pieces were spawned and watched for 15 s, and 253 lost blocks. 221 lost one panel that only a marker block held.
+  24 (Warehouse #03a to #03c) lost one block, as their dynamic shelves are built into the floor. Both happen every time,
   and protection would not help. The other 8 lost blocks as they tipped over, fell or were pushed, and all of them are
   wrecks: Rusty Beeriev Plane 01 (3 of 12, at most 8 of 1863 blocks) and 03 (1 of 12), Excavator #02 (2 of 16), Tower
   Crane #01 (1 of 8) and Rail Ballast 2C (1 of 11, 26 of 1746 blocks). Protection does not help against a tree either:
   the piece is thrown all the same.
-- **Live devices of a prefab are not switched off.** Decided by Hendrik on 26 December 2026: it is left to the author,
-  who can remove blocks with `<RemoveBlocks>`. The converted content has armed warheads, sensors and turrets that are
-  meant as traps. Clearing them would take those away in silence. Its old spawn profiles cleared nothing either. 60 of
-  its pieces were spawned and asked for what has power and works. No player was near, so no trap was seen to go off.
-- **A part that splits off a held piece is not held.** Decided by Hendrik on 26 December 2026. Holding the parts too was
-  tried on the nine dynamic pieces of the converted content that come apart, and changed nothing: the parts roll and
-  fall, they are not thrown. The numbers are in [planning](planning.md).
-- **Trees in a building with no dynamic piece near stay.** Decided by Hendrik on 26 December 2026. Clearing them once a
-  player comes and the ground loads would, by reading, leave the tree in sight of that player until a rejoin, with
-  nothing to walk into. Loading the ground at the spawn needs something dynamic set down there for it.
+- **Live devices of a prefab are not switched off.** Decided by the maintainer on 26 December 2026: it is left to the
+  author, who can remove blocks with `<RemoveBlocks>`. The converted content has armed warheads, sensors and turrets
+  that are meant as traps. Clearing them would take those away in silence. Its old spawn profiles cleared nothing
+  either. 60 of its pieces were spawned and asked for what has power and works. No player was near, so no trap was seen
+  to go off.
+- **A part that splits off a held piece is not held.** Decided by the maintainer on 26 December 2026. Holding the parts
+  too was tried on the nine dynamic pieces of the converted content that come apart, and changed nothing: the parts roll
+  and fall, they are not thrown. The numbers are in [planning](planning.md).
+- **Trees in a building with no dynamic piece near stay.** Decided by the maintainer on 26 December 2026. Clearing them
+  once a player comes and the ground loads would, by reading, leave the tree in sight of that player until a rejoin,
+  with nothing to walk into. Loading the ground at the spawn needs something dynamic set down there for it.
 - **Boulders stay,** as nothing that was tried lasts and none was met in a box.
 - **Wild crops stay,** although they have a collision. They are rare: 17 of the 372 clusters had one in their circle,
   against 144 with a tree. Whether one harms a dynamic piece, and whether one can be cleared, was not tried.

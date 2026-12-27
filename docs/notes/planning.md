@@ -313,8 +313,8 @@ and 1000 others. Of 12,623 candidates 6 % were planned. All others failed for th
 
 ### Why a job tries 96 candidates
 
-With 24 candidates the search only stopped too early. Hendrik decided on 96 (`Director.MaxCandidatesPerJob`). These ways
-were compared, with one plan a job:
+With 24 candidates the search only stopped too early. The maintainer decided on 96 (`Director.MaxCandidatesPerJob`).
+These ways were compared, with one plan a job:
 
 | Search | Found, of 100 | Found, of 1000 | Samples a job (1000) | Most | Game thread a job |
 |---|---|---|---|---|---|
@@ -376,8 +376,8 @@ another:
 
 **2 m is what these buildings can take.** Their floor is 2.5 m over their bottom, and the bottom is set at least 0.5 m
 under the lowest ground (`Spawn.StaticBurial`). With more variation the ground can come through the floor. 2.5 m would
-need them not to be sunk at all, for 3 to 4 more sites in 100. So Hendrik decided to keep 2 m. For rougher ground the
-prefabs need a deeper foundation. If they are too rare in play, their themes can get more weight.
+need them not to be sunk at all, for 3 to 4 more sites in 100. So the maintainer decided to keep 2 m. For rougher ground
+the prefabs need a deeper foundation. If they are too rare in play, their themes can get more weight.
 
 **A line goes on after a first piece that found no ground,** if it has an `Offset`. Before that was built, 41 pieces of
 track were missing in the clusters of a check, 23 of them never tried. With it 421 of 966 pieces of track stood instead
@@ -603,11 +603,11 @@ engine clears trees is in [grids](grids.md).
   on. The query can't see the surface detail. Accepted, as authors keep it small with `MaxSlope`.
 - **Ground that players dug isn't looked at.** The [design](../Design.md#52-choosing-a-site) says why. Neither are the
   material of the ground and boulders. Water is [planned](../Design.md#12-not-built).
-- **No thread of its own for planning.** Hendrik decided this with the figures under [What planning
+- **No thread of its own for planning.** The maintainer decided this with the figures under [What planning
   costs](#what-planning-costs). It would save well under a millisecond in most ticks. It would need rules for
   cancelling, for exceptions and for checking the site again.
-- **No cheap look at the ground before a plan** (also decided by Hendrik). It takes five samples, the middle and four
-  points at the anchor's reach, and skips a candidate when they differ by over 1.5 times the anchor's
+- **No cheap look at the ground before a plan** (also decided by the maintainer). It takes five samples, the middle and
+  four points at the anchor's reach, and skips a candidate when they differ by over 1.5 times the anchor's
   `MaxHeightVariation`. That skipped 86 % of the bad candidates and 0.1 % of the good ones, and cost no job its site.
   Nine samples were no better. A look over the whole cluster's circle is no use: at the same limit it skips 77 % of the
   good ones. It saves samples and finds nothing more. It becomes worth it only when samples are scarce, with larger
@@ -618,13 +618,13 @@ engine clears trees is in [grids](grids.md).
   worth the code.
 - **No other theme when one finds no site.** With 96 candidates it would fill 96 of the 97 places of 1000 that stay
   empty. It is mostly the example's Works that steps in, which would then have 37 % of the sites, against 35 % with 96
-  alone and 39 % with 24. Hendrik decided to leave it, as the next attempt draws a new theme anyway.
+  alone and 39 % with 24. The maintainer decided to leave it, as the next attempt draws a new theme anyway.
 - **Wide buildings keep a `MaxHeightVariation` of 2 m** ([why](#sites-with-the-converted-content)).
 - **The `Loose` profile of the example keeps a `MaxSlope` of 12°.** It was lowered from 15° because a truck broke on a
-  slope of 14.3°. That reason was wrong, as a tree stood there. Hendrik decided to keep 12°, as it is example content
-  and more slope would find hardly more sites.
-- **Parts that split off a held piece are not held.** Hendrik decided to leave it, as holding them [made no
+  slope of 14.3°. That reason was wrong, as a tree stood there. The maintainer decided to keep 12°, as it is example
+  content and more slope would find hardly more sites.
+- **Parts that split off a held piece are not held.** The maintainer decided to leave it, as holding them [made no
   difference](#parts-that-split-off).
 - **The 100,000 samples of a piece are a constant,** no setting. It is a guard against a mistyped footprint.
 - **The steps in a line of pieces stay as they are.** Pieces that sink to meet their neighbours in height were tried,
-  and Hendrik dropped it.
+  and the maintainer dropped it.

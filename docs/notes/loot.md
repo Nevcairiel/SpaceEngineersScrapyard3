@@ -235,8 +235,8 @@ The game counts UTF-16 units. It cuts the text at 1000 (`MyObjectBuilder_Datapad
   text in pieces of 42 UTF-16 units (256 / `GetMaxByteCount(1)`). A surrogate pair on the edge of a piece writes 2 bytes
   more than the length it announced. It wasn't seen in a session. A single surrogate never reaches our check, as the XML
   reader refuses the file.
-- **The byte limit is reached first.** 999 ASCII letters and a title of one letter are already 1000 bytes. Hendrik
-  decided to keep the check of the text's length for the day `MaxBytes` is raised.
+- **The byte limit is reached first.** 999 ASCII letters and a title of one letter are already 1000 bytes. The
+  maintainer decided to keep the check of the text's length for the day `MaxBytes` is raised.
 - **What is measured.** The errors are independent, and each leaves out that one entry. Text and title are measured
   after cleaning, as they are given to the game. A title that is blank or has a wrong brace is measured as written.
   Characters outside the plane are looked for before the cleaning, so one error doesn't hide another.
@@ -356,9 +356,9 @@ measured,** in which each container was emptied before it was filled.
 
 ## Left on purpose
 
-- **Loot never takes anything out of an inventory.** Hendrik decided this. An earlier version emptied each picked block
-  a few ticks after the spawn. What a player had put in by then would have been lost. MES and LiteNPCSpawner only add,
-  too. And eleven prefabs of the old Scrapyard have datapads that were placed by hand. An author who wants empty
+- **Loot never takes anything out of an inventory.** The maintainer decided this. An earlier version emptied each picked
+  block a few ticks after the spawn. What a player had put in by then would have been lost. MES and LiteNPCSpawner only
+  add, too. And eleven prefabs of the old Scrapyard have datapads that were placed by hand. An author who wants empty
   containers uses `ClearInventories`.
 - **Limits of the queue that were accepted:**
   - When the clock of the cluster table stands at `long.MaxValue`, the wait before the fill never ends. Only a save that
@@ -372,7 +372,7 @@ measured,** in which each container was emptied before it was filled.
 - **An exception in a lookup of the game while content is validated,** for example of a container type, leaves the whole
   registry empty: `no content is used, because loading it failed unexpectedly`. It doesn't cost only the one definition.
 - **Loading doesn't tell when a loot rule names a block type that has no inventory.** Such a rule never does anything.
-- **Small cases Hendrik left as they are:**
+- **Small cases the maintainer left as they are:**
   - `<ClearInventories xsi:nil="true"/>` loads as a rule without selectors and so empties every inventory of the piece.
   - The game replaces a token of its localization in a datapad (`{{LOCG:…}}`) on the screen. The text can then be longer
     than the limits the engine checked.

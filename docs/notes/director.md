@@ -63,9 +63,9 @@ How the world reads them is in `GameDirectorWorld.ReadPlayers` and `GamePlayers.
   set from the player's builder when the player is made (`MyPlayer.Init`), without the platform's icon. The builder of a
   joining player takes the identity's `DisplayPlatformName` (read).
 
-**When the identity id changes.** The director keeps a player's record by the identity id, not by the Steam id, as
-Hendrik decided. The id stays the same over a relog, a respawn and a restart of the server. In these cases it changes,
-and the player is then new to the director, with a free first attempt (read):
+**When the identity id changes.** The director keeps a player's record by the identity id, not by the Steam id, as the
+maintainer decided. The id stays the same over a relog, a respawn and a restart of the server. In these cases it
+changes, and the player is then new to the director, with a free first attempt (read):
 
 - The world has permanent death and the player respawns. `MyRespawnComponentBase.ResetPlayerIdentity` makes the new
   identity. `MyPlayerCollection.player_IdentityChanged` takes the old identity's entry out of the table and puts the new
@@ -81,11 +81,12 @@ and the player is then new to the director, with a free first attempt (read):
 After a removal `TryGetSteamId` gives 0 for the old id. The cluster tracker then takes such an owner for no player, as
 it asks `TryGetSteamId(owner) != 0`.
 
-**What was seen with a real player.** The test server has none, so no case shows it. Hendrik played it in single-player,
-as the host: on foot, in a seat, dead and respawned, into orbit and back, and in a safe zone. All of it was fine,
-reported without detail for each. In later sessions, on a server too, remote control far away and the edge of gravity
-were on the sheet. Hendrik reported no difference from the sheet, no more. The travel is kept over a rejoin:
-`/sy director` showed the same distance before leaving and after coming back, and no first free attempt was given again.
+**What was seen with a real player.** The test server has none, so no case shows it. The maintainer played it in
+single-player, as the host: on foot, in a seat, dead and respawned, into orbit and back, and in a safe zone. All of it
+was fine, reported without detail for each. In later sessions, on a server too, remote control far away and the edge of
+gravity were on the sheet. The maintainer reported no difference from the sheet, no more. The travel is kept over a
+rejoin: `/sy director` showed the same distance before leaving and after coming back, and no first free attempt was
+given again.
 
 ## Planets
 
@@ -128,8 +129,8 @@ were on the sheet. Hendrik reported no difference from the sheet, no more. The t
 
 ## Whose turn it is
 
-The rules are in [the design](../Design.md#51-director-loop). Hendrik decided that spawns are distributed fairly among
-all players, that a player gets no new attempt for a while after a landing, and that records are kept by identity.
+The rules are in [the design](../Design.md#51-director-loop). The maintainer decided that spawns are distributed fairly
+among all players, that a player gets no new attempt for a while after a landing, and that records are kept by identity.
 
 **Simpler rules were tried in simulated runs of the director, not in a game.** Each went wrong:
 
@@ -203,8 +204,8 @@ What the game says about safe zones is in the notes on [planning](planning.md).
 live cluster, though `GridsCheck` keeps off every grid that stands there. It looks like the same work twice. It isn't:
 the ground of a cluster stays taken when one of its grids was towed away.
 
-**What further checks could use.** Dug ground, water, trees and boulders are not checked, as Hendrik decided for the
-first version.
+**What further checks could use.** Dug ground, water, trees and boulders are not checked, as the maintainer decided for
+the first version.
 
 - *Dug ground* shows in these calls, which gave the following 1 m under the surface or at it (tested once):
   - `MyVoxelBase.GetMaterialAt(ref Vector3D)` gave `Ice_03`.
@@ -223,9 +224,9 @@ first version.
 How candidates are drawn, compared and taken is in [the design](../Design.md#52-choosing-a-site). Why candidates fail,
 and what more of them bring, is in the notes on [planning](planning.md).
 
-**What the best of four sites gains, by theme** (`Director.PlansPerJob`; the four were decided by Hendrik). It was
-measured on the dev server with the converted content, 1000 jobs of each theme. The figures are the share of the pieces
-of lines that found no room, by the number of sites with a plan that were compared:
+**What the best of four sites gains, by theme** (`Director.PlansPerJob`; the four were decided by the maintainer). It
+was measured on the dev server with the converted content, 1000 jobs of each theme. The figures are the share of the
+pieces of lines that found no room, by the number of sites with a plan that were compared:
 
 | Theme | 1 | 2 | 4 | 8 | 8 tries at the same site | As built, with 4 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -254,8 +255,8 @@ of lines that found no room, by the number of sites with a plan that were compar
 **Ways that were not taken:**
 
 - **Learning from earlier jobs.** The idea was to prefer ground near clusters that stand and to avoid ground near
-  candidates that failed. It was not tried, as Hendrik decided. The site would then depend on more than the seed, the
-  player's place and the content, and the design promises that the same ones give the same site.
+  candidates that failed. It was not tried, as the maintainer decided. The site would then depend on more than the seed,
+  the player's place and the content, and the design promises that the same ones give the same site.
 - **Stopping at the first failure that comes from the map alone.** The same content will fail again on the same kind of
   ground, so the job could give up early. But a rejection doesn't say whether the ground or the content caused it. The
   job is bounded by `MaxCandidatesPerJob` instead. A rejected candidate costs only about 50 terrain samples. A theme
@@ -267,8 +268,8 @@ of lines that found no room, by the number of sites with a plan that were compar
 
 - The checks are asked a last time when the plan is handed to the spawn runner. The first grid usually came 2 to 7 ticks
   after that, and up to 19 at the first use of a theme (measured).
-- **There is no second check before the anchor,** as Hendrik decided. For players that is accepted by arithmetic: one
-  who flies at 100 m/s moves under 30 m in the time planned for (4 to 8 ticks, with a margin), against a
+- **There is no second check before the anchor,** as the maintainer decided. For players that is accepted by arithmetic:
+  one who flies at 100 m/s moves under 30 m in the time planned for (4 to 8 ticks, with a margin), against a
   `MinPlayerDistance` of 2500 m. A ship that flies in after the check isn't seen.
 - **The terrain isn't looked at a second time.** This was decided when a plan was handed over in the tick it was
   finished. Since a job compares up to four sites, a kept plan can wait some ticks while the others are planned. The
@@ -318,19 +319,19 @@ time goes.
   check can refuse for a player or a grid that came by. It can also refuse because the plan reaches higher than the
   level circle its candidate was checked with, which can bring a tall piece too near to a player. For a tower of 60 m
   that stands alone that was 9 of 3000 jobs (measured).
-- **A job whose planet is deleted goes on,** and its cluster can end up at the origin of the world. Hendrik decided
-  twice to leave it: a job lasts some ticks, and an admin deletes planets while setting up a world, not in play.
+- **A job whose planet is deleted goes on,** and its cluster can end up at the origin of the world. The maintainer
+  decided twice to leave it: a job lasts some ticks, and an admin deletes planets while setting up a world, not in play.
 - **The grid query that is a frame behind** is left as it is. It matters only for a grid that grows into the clearance
   in the very frame of the check, and only by the width of the new block.
 - **A failed attempt waits a whole minute** (`RetryDelayTicks`). It was asked whether it should be less, and left.
 - **When several players arrive in the same run,** the order in which the world lists them decides who is first.
 - **A respawn counts as it comes.** Within `HeadingLifeTicks` it gives a heading from the place of death, and one far
-  away counts as travelled. Hendrik decided to leave both.
+  away counts as travelled. The maintainer decided to leave both.
 - **`PlayersCheck` reads the players once for each candidate,** and the world works out the planet and the safe zone of
   each of them every time. That was cheap with made-up players. If it ever shows with many real ones, read them once per
   update.
-- **Limits that only a broken collaborator or a save edited by hand reaches.** They came up in reviews, and Hendrik left
-  them:
+- **Limits that only a broken collaborator or a save edited by hand reaches.** They came up in reviews, and the
+  maintainer left them:
   - *Calls back into the director while it works:* an unload or a switch-off from within the draw of a number, a switch
     off and on again within one evaluation, a switch-off or an unload from within the reading of the players.
   - *Something that throws where nothing should:* a handle whose `Progress` throws while its job is cancelled isn't

@@ -254,8 +254,8 @@ namespace Scrapyard.UnitTests.Commands
         [Fact]
         public void WhatTheListCalledSouthEastHudCompassPutToTheNorthWest()
         {
-            // Hendrik's hand test of 2026-12-11: a cluster that /sy clusters put to the SE stood
-            // to the NW by the mod HUD Compass. With north at +Y, as the list had it, this
+            // A hand test by a player on 2026-12-11: a cluster that /sy clusters put to the SE
+            // stood to the NW by the mod HUD Compass. With north at +Y, as the list had it, this
             // offset was SE; the compass puts it to the NW, and so does the list now.
             var offset = new Vector3D(0, -100, -100);
 

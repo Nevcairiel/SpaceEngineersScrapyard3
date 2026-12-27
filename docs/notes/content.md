@@ -189,8 +189,8 @@ What an id means is in the [design](../Design.md#41-discovery-and-loading). `Con
   pools can't overflow the program's. It runs once without the extensions of other mods and once with them. A cycle that
   exists only through an extension so costs the extension and not the target.
 - **The warning about a loot rule that fills nothing** looks at the structures that can get the set, whichever mod they
-  are from, as Hendrik decided. Looking at all structures of the set's own mod was tried and was wrong both ways. It
-  said nothing about a set that only one structure names when some other structure of the mod had the block. And it
+  are from, as the maintainer decided. Looking at all structures of the set's own mod was tried and was wrong both ways.
+  It said nothing about a set that only one structure names when some other structure of the mod had the block. And it
   warned a mod whose set is only used by the structures of other mods.
 - **The warning about a pinned offset "far outside" its parent** starts one longest side of the parent's box beyond that
   box. The number was picked and only tried on the example content. If it warns about a pin that is meant, or misses a
@@ -411,9 +411,9 @@ What else matters in the code:
   turned.
 - Where a written `Up` and `Forward` are not quite square, up stays and forward gives way, as up decides what the bottom
   is.
-- The pivot is the bottom centre, as Hendrik decided. The box is computed in the turned frame first, and then the origin
-  is moved to the pivot. A `Footprint` is read from the default pivot and moves the pivot to its own bottom centre.
-  `Pivot` is added last.
+- The pivot is the bottom centre, as the maintainer decided. The box is computed in the turned frame first, and then the
+  origin is moved to the pivot. A `Footprint` is read from the default pivot and moves the pivot to its own bottom
+  centre. `Pivot` is added last.
 - Each grid spawns at `GridMeasure.ToPiece` times the planned world matrix. `ToPiece` is the saved matrix of the grid
   times the inverse of the frame.
 
@@ -494,11 +494,11 @@ Read in the game's code:
 
 ## How the old mods placed a prefab
 
-**The engine does not reproduce how MES or the game's `SpawnPrefab` placed things,** as Hendrik decided. It has its own
-simple rules, and old content is converted once. What follows is what such a conversion needs. It was read in MES
-(`Spawning/PrefabSpawner.cs`, `PrefabContainer.cs`, `PathPlacements.cs`, `BehaviorSpawnHelper.cs`, `Manipulation/*`), in
-LiteNPCSpawner (`SpawnManager.cs`, `Profiles/SpawnGroup.cs`, `Manipulations.cs`, `BehaviorManager.cs`) and in the game's
-`MyPrefabManager`.
+**The engine does not reproduce how MES or the game's `SpawnPrefab` placed things,** as the maintainer decided. It has
+its own simple rules, and old content is converted once. What follows is what such a conversion needs. It was read in
+MES (`Spawning/PrefabSpawner.cs`, `PrefabContainer.cs`, `PathPlacements.cs`, `BehaviorSpawnHelper.cs`,
+`Manipulation/*`), in LiteNPCSpawner (`SpawnManager.cs`, `Profiles/SpawnGroup.cs`, `Manipulations.cs`,
+`BehaviorManager.cs`) and in the game's `MyPrefabManager`.
 
 - **Position.** `CreateGridsFromPrefab` puts the centre of the prefab's bounding sphere, in the saved frame, on the
   spawn point. Then all grids are turned about the [block that gives the
@@ -520,10 +520,10 @@ LiteNPCSpawner (`SpawnManager.cs`, `Profiles/SpawnGroup.cs`, `Manipulations.cs`,
 
 ## Left on purpose
 
-- **An unknown planet in `Conditions` gives no warning,** as Hendrik decided. A mistyped name can't be told from a
-  planet mod that isn't loaded. Content that names several such mods would warn in every world without them.
-- **Four warnings at load that were proposed are not built,** as Hendrik decided on 26 December 2026. They are for
-  things that load well and then never work or work badly:
+- **An unknown planet in `Conditions` gives no warning,** as the maintainer decided. A mistyped name can't be told from
+  a planet mod that isn't loaded. Content that names several such mods would warn in every world without them.
+- **Four warnings at load that were proposed are not built,** as the maintainer decided on 26 December 2026. They are
+  for things that load well and then never work or work badly:
   - a `MaxSlope` of 30° or more, where planets add surface detail that the planner doesn't see,
   - a scattered slot whose spacing to its parent is over its largest `Distance`, so that it can never be placed,
   - a scattered slot under a piece that is pinned inside a building, which can never be placed either,

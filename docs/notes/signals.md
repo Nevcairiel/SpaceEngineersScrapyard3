@@ -140,8 +140,8 @@ not measured.
   zero at 0.15. `MyGuiManager.CalculateHudSize` gives the HUD a width of 1 and the height of the screen's height divided
   by its width. The names of the markers fade by the same figures.
 - The distance stays under the icon and goes from scale 0.7 to 0.5. The markers do the same.
-- The game's `AppendDistance` writes kilometres with more digits. For the markers Hendrik chose at most one decimal and
-  no trailing zeros, for metres and kilometres.
+- The game's `AppendDistance` writes kilometres with more digits. For the markers the maintainer chose at most one
+  decimal and no trailing zeros, for metres and kilometres.
 
 ## Messages between server and client
 
@@ -277,9 +277,9 @@ instead, and without it the same set comes back. The client applied the whole se
 
 ### Registration and renewal
 
-- **A client registers again every 1800 ticks, 30 seconds, also while signals are off.** Hendrik decided this. It takes
-  83 bytes for a player with the answer and the confirmation, without the game's own framing, and carries no markers. It
-  finds a lost registration without a reconnect, so a switch in chat reaches everybody at once.
+- **A client registers again every 1800 ticks, 30 seconds, also while signals are off.** The maintainer decided this. It
+  takes 83 bytes for a player with the answer and the confirmation, without the game's own framing, and carries no
+  markers. It finds a lost registration without a reconnect, so a switch in chat reaches everybody at once.
 - **The registration serves more than signals.** The notice about errors on join waits for it. The reports and the
   authoring tool of a remote client also use its key (`SignalServer.ReportsFor`). A local host doesn't need it for them.
 - **The extra State after 3600 silent ticks** looks doubled. But client and server count their own simulation ticks, and
@@ -376,7 +376,7 @@ how the distance is taken is in the [design](../Design.md#9-signals).
 - **A player can discover a cluster before its marker ever showed.** The discovery range (2000 m) is a setting of its
   own and doesn't follow `MinSpawnDistance` (2500 m). With the defaults 500 m lie between the two. A player who travels
   towards a new cluster can cross them before the first pulse, and a cluster that an admin spawns nearby is discovered
-  at once. Then nobody ever sees its marker. Hendrik set the ranges, and this is [accepted](#left-on-purpose).
+  at once. Then nobody ever sees its marker. The maintainer set the ranges, and this is [accepted](#left-on-purpose).
 - **A beacon in a prefab is independent of the marker.** The structure `Outpost` of the example mod is the game's
   `P24_Alien1`. It has a large beacon that is on, with the text `Strange Signal` and a radius of 8000 m. It stays on the
   HUD after the discovery and looks like a marker that wasn't removed.
@@ -385,11 +385,11 @@ how the distance is taken is in the [design](../Design.md#9-signals).
 
 `SignalHud` calls the game, `SignalView` decides what is drawn. It creates no GPS entries.
 
-- **The active camera decides the range and the distance shown,** the body what is sent and what is discovered. On
-  Hendrik's wish this was changed during a test, when the display of a ship steered from afar still showed the distance
-  from the character. A camera can bring up a marker that was sent already, but can't fetch another one. In play, a
-  change to a drone's camera changed the caption from about 3.6 km to 540 m and brought up a marker 7.6 km from the
-  camera and 8.5 km from the body. On the way back it went again.
+- **The active camera decides the range and the distance shown,** the body what is sent and what is discovered. On the
+  maintainer's wish this was changed during a test, when the display of a ship steered from afar still showed the
+  distance from the character. A camera can bring up a marker that was sent already, but can't fetch another one. In
+  play, a change to a drone's camera changed the caption from about 3.6 km to 540 m and brought up a marker 7.6 km from
+  the camera and 8.5 km from the body. On the way back it went again.
 - **Without a live body nothing is drawn,** whatever the client still has. So the markers are hidden also when the empty
   set that the server sends after a death is lost.
 - **One clock for the pulses.** It starts with the first marker that is really drawn. A hidden HUD, or a set out of
@@ -464,7 +464,7 @@ What it takes is in the [design](../Design.md#42-definition-types). In the code:
 ## Left on purpose
 
 - **A UI scale below 100 % displaces the markers.** A mod can neither read the scale nor draw outside the shrunk window,
-  see [the UI scale](#the-ui-scale). Hendrik decided to leave it.
+  see [the UI scale](#the-ui-scale). The maintainer decided to leave it.
 - **A cluster can be discovered before its marker showed.** The two ranges are separate settings, see
   [discovery](#discovery).
 - **Just under 1 km a marker can say `1000 m`.** The unit is chosen before the rounding, so 999.96 m gives `1000 m` and

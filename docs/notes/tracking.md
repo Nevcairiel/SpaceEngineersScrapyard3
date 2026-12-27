@@ -214,8 +214,8 @@ file (01_211_019). For all else here it wasn't.
 
 ### The memory of ended clusters
 
-- It is ten minutes: 36000 ticks, the default of `Tracking.EndedClusterMemoryTicks`. It was an hour. Hendrik changed it
-  when a world with ten ended clusters around one spot kept the director out of the area for the whole hour
+- It is ten minutes: 36000 ticks, the default of `Tracking.EndedClusterMemoryTicks`. It was an hour. The maintainer
+  changed it when a world with ten ended clusters around one spot kept the director out of the area for the whole hour
   (`the area is full (12 of 10)`). That was far too long.
 - For that time an ended entry keeps a new cluster off the old footprint and counts toward the area's limit. Why is in
   the [design](../Design.md#54-ended-cluster-memory).
@@ -462,7 +462,7 @@ the wiki under [Set up the world](../../wiki/Install-and-set-up.md#set-up-the-wo
   world loaded with `ResetOwnership` keeps counting too.
 - **A table cut exactly between two lines reads as a valid, shorter one.** The text has no count of its lines, so the
   clusters after the cut are lost without a message. A cut in the middle of a line is refused.
-- **The director's records of players are not saved.** Hendrik wants a first attempt for everyone after a restart
+- **The director's records of players are not saved.** The maintainer wants a first attempt for everyone after a restart
   ([design](../Design.md#51-director-loop)). Saving them had been built and was taken out. Should it ever come back:
   - Nothing of the game carries a mod's data for an identity or a player. `IMyIdentity`, `IMyPlayer` and
     `MyObjectBuilder_Identity` have no storage. A character can have mod storage, but a respawn makes a new character

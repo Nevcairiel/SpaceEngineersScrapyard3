@@ -232,7 +232,8 @@ have the same number of pixels on every planet, so the relief of a small one is 
 
 - The 0.5 m of that setting allow for terrain between the samples.
 - The offset counts from the highest ground and not from the ground at the pivot. From the pivot, the high side was
-  buried by the offset plus the rise up to it, and the result depended on where the pivot was. Hendrik decided this.
+  buried by the offset plus the rise up to it, and the result depended on where the pivot was. The maintainer decided
+  this.
 - The high side is never buried by more than the larger of the offset and the difference in height plus 0.5 m.
   `MaxHeightVariation` limits that difference, so foundations are the author's job.
 
@@ -284,7 +285,7 @@ ways](../wiki/Structures.md#let-a-grid-lie-in-several-ways).
 - `Defaults` take no poses. As profiles don't inherit, a profile with poses repeats what the plain one says, such as
   `MaxSlope`.
 
-What was not chosen, and why (Hendrik's decisions):
+What was not chosen, and why (the maintainer's decisions):
 
 - *A list on the entry,* `Roll="0 90 -90"`, is the shortest, but has no weights and is unclear with two angles.
 - *A free random tilt* needs no list. But the size isn't known beforehand, so the piece would need room for any angle or
@@ -301,9 +302,9 @@ content.
 - If the conditions of its entries leave the pool of an anchor empty on a planet, the theme can't come there.
 - **An entry that names a pool and has no `Weight` weighs what that pool weighs together,** at every level, with its
   `NothingWeight`. Its pieces then come as often as if they stood in the outer pool. With a fixed weight of 1 the sum
-  had to be worked out by hand, and again after each change of the inner pool. Hendrik decided that. A choice such as
-  `Weight="Sum"` would have left the fragile case as the default, and a weight that multiplies the sum would need
-  fractions for sets that should be equally common.
+  had to be worked out by hand, and again after each change of the inner pool. The maintainer decided that. A choice
+  such as `Weight="Sum"` would have left the fragile case as the default, and a weight that multiplies the sum would
+  need fractions for sets that should be equally common.
 - The price: sets that should be equally common each need `Weight="1"`. A written 1 isn't the same as no weight.
 - Only entries that can be drawn on the planet count, and no `NothingWeight` where a piece must be given. A pool that
   can give nothing on the planet weighs 0, even if it has a `NothingWeight`.
@@ -350,8 +351,8 @@ so pieces of different length join. Each has one place and one try.
   `Count` includes it, so a line over bad ground doesn't stretch to make up for it.
 - **With an `Offset` this holds for the first piece too:** the others keep the places and the heading they would have
   with it. In a ring the first piece has eight tries, and without a spot there is nowhere to count the others from.
-- Hendrik set the limits: the engine searches for nothing, turns nothing and adds no piece beyond the `Count`, and there
-  is no setting for it.
+- The maintainer set the limits: the engine searches for nothing, turns nothing and adds no piece beyond the `Count`,
+  and there is no setting for it.
 - The later pieces of a line with an `Offset` keep no `Spacing` from the line's parent, as the author put the line
   there. But they may not overlap it, also when the first piece doesn't stand. Only the piece at the `Offset` may.
 - A roll of "nothing" leaves a hole as long as the last real piece before it. The first piece is drawn among real
@@ -387,11 +388,11 @@ What an author writes is under [Loot and datapads](../wiki/Loot-and-datapads.md)
   defaults of the anchor's mod count.
 - **How much ends up in a container is the business of the container type,** as in the game itself. The tables stay
   vanilla definitions.
-- **Loot adds and takes nothing out** (Hendrik's decision). At first each matched block was emptied a few ticks after
-  the spawn. What a player puts into a container in that time would be lost. MES and LiteNPCSpawner do it the other way
-  too: loot only adds, and clearing is a switch of its own that empties the prefab's data before the spawn. And eleven
-  of the old prefabs have datapads placed by hand, which clearing would have thrown away. So an author who wants empty
-  containers says so with `ClearInventories`.
+- **Loot adds and takes nothing out** (the maintainer's decision). At first each matched block was emptied a few ticks
+  after the spawn. What a player puts into a container in that time would be lost. MES and LiteNPCSpawner do it the
+  other way too: loot only adds, and clearing is a switch of its own that empties the prefab's data before the spawn.
+  And eleven of the old prefabs have datapads placed by hand, which clearing would have thrown away. So an author who
+  wants empty containers says so with `ClearInventories`.
 - Only the first inventory of a block is filled.
 
 **Datapads** go into a different block each, among those that the rule just filled, so one always lies with loot. The
@@ -558,8 +559,8 @@ of the players who are eligible and whose area has room, and makes a job for the
 - A landing has an outcome like any other: the attempt is used, the travel point moves and the cooldown begins. A
   failure costs the player nothing, as they didn't ask for it: no `RetryDelayTicks`, and an open attempt stays open.
 - The draws come from a random of the commands, so the director's own rolls stay as they would have been.
-- It answers only when no cluster came (Hendrik's decision). Grids that are missing from one that stands are in the world
-  log while debug is on, as for any cluster of the director.
+- It answers only when no cluster came (the maintainer's decision). Grids that are missing from one that stands are in
+  the world log while debug is on, as for any cluster of the director.
 
 **Errors.** What throws in the evaluation of one player or in one job is logged, and the rest goes on. A line of the
 same kind is written again only after 3600 ticks and says how many were held back.
@@ -664,11 +665,11 @@ The whole cluster is planned before anything spawns, so nothing ever needs to be
 each other is worked out on a flat map laid on the ground at the site. Each piece then stands on the terrain of its own
 spot.
 
-1. **The anchor** stands at the site with a random heading, and up to eight headings are tried. The reason (Hendrik's
-   decision): a long building fits a slope only when it is turned the right way, as `MaxHeightVariation` counts over its
-   whole footprint. One of 40 × 10 m with 2 m of variation stands on a 5° slope only with its long side within 20° of
-   level. That is about one heading in five, so eight tries find 86 of 100 such sites good. The first look is cheap: the
-   corners and the centre of the footprint, and only then all samples.
+1. **The anchor** stands at the site with a random heading, and up to eight headings are tried. The reason (the
+   maintainer's decision): a long building fits a slope only when it is turned the right way, as `MaxHeightVariation`
+   counts over its whole footprint. One of 40 × 10 m with 2 m of variation stands on a 5° slope only with its long side
+   within 20° of level. That is about one heading in five, so eight tries find 86 of 100 such sites good. The first look
+   is cheap: the corners and the centre of the footprint, and only then all samples.
 2. **Slots depth-first,** in the order written. As soon as a structure stands, its own slots are placed. First come
    those of the anchor, then those of the theme one by one. So what is fixed to a structure is in place before anything
    is scattered around it. A line is the exception: all its pieces are placed first and then their slots, so that what
@@ -709,7 +710,8 @@ staying put causes no spawns at all.
 - **A cluster can't end while it is being placed.** Otherwise an anchor without blocks that can be owned would end a
   cluster whose other pieces are still to come.
 - **The time counts from the end** and not from the spawn. Otherwise a cluster that lived long would vanish with nothing
-  left behind. It is `Tracking.EndedClusterMemoryTicks`, ten minutes by default. Hendrik took it down from an hour.
+  left behind. It is `Tracking.EndedClusterMemoryTicks`, ten minutes by default. The maintainer took it down from an
+  hour.
 - **Time is the engine's own clock:** a count of its updates, saved with the table. So a server that was off overnight,
   or that pauses while empty, lets nothing expire. The wall clock and the clocks of the game aren't used: the play time
   starts at 0 in every session, and the world time is set back by the admin's slider for the time of day. The game's own
@@ -792,8 +794,8 @@ a cluster stand. What an author and an admin see of it is in the wiki
 - *When:* from the start of the job until 600 updates after its end, once in each sector of the surface that is loaded
   with its collision. A dynamic piece loads its own ground some updates after it comes, and that mostly covers the
   buildings of its cluster too.
-- **Only where the ground is loaded** (Hendrik's decision). The engine loads none for it. That would need a short-lived
-  dynamic object at every building, which wasn't tried.
+- **Only where the ground is loaded** (the maintainer's decision). The engine loads none for it. That would need a
+  short-lived dynamic object at every building, which wasn't tried.
 - **A player who has the ground already keeps seeing the tree** until they join again. Clearing it on their client would
   need a message of its own for few cases: the director spawns 2.5 km from every player, so it is mostly a command with
   `here`.
@@ -849,8 +851,8 @@ it is written is in [Ship a faction for your clusters](../wiki/Start-a-content-m
    - Which datapads were used is kept per cluster, so none comes twice in one.
    - Nothing of loot is saved, and nothing is continued after a load.
 3. **Dynamic grids** may settle, slide or roll on uneven ground. That is accepted: on a bad slope it adds to immersion.
-4. **No spawn protection** (Hendrik's decision). Grids are created with block damage on. Protection was meant to keep a
-   vehicle from breaking while it settles.
+4. **No spawn protection** (the maintainer's decision). Grids are created with block damage on. Protection was meant to
+   keep a vehicle from breaking while it settles.
    - *The game offers no clean way.* A grid created with block damage off never takes collision damage again in that
      session. One that is switched off right after the add breaks again once it is switched back, but in one tested case
      not at once.
@@ -1007,8 +1009,8 @@ How an admin uses all this is in the [wiki](../wiki/Home.md). Here are the decis
   change in the middle of a job, a split or a loot fill. A setting may count sooner only where every user of it changes
   at the same moment. The three switches for director, signals and debug count at once, and the ranges and timers of the
   signals at the next scan.
-- **Nothing is reloaded.** There is no command for it and nothing watches the file (Hendrik's decision). There is no
-  command either that writes over a file changed by hand.
+- **Nothing is reloaded.** There is no command for it and nothing watches the file (the maintainer's decision). There is
+  no command either that writes over a file changed by hand.
 - The file has no id of the world in it, so that an admin can copy it to another save as it is.
 - **Game setup.** Four settings of the game matter ([Set up the world](../wiki/Install-and-set-up.md#set-up-the-world)).
   The engine warns at the load and changes none of them, as they belong to the admin.
@@ -1053,17 +1055,17 @@ in the wiki under [Measure a build](../wiki/Measure-a-build.md), and how it work
 authoring](notes/authoring.md). The decisions:
 
 - **Holding the tool gives no rights.** It is hidden from the menu of others, and the server checks each use.
-- **The author always picks the parent.** The tool never proposes one (Hendrik's decision), as a crate on a truck in a
-  hangar can belong to either. The reason is in the notes under [Who owns a selected
+- **The author always picks the parent.** The tool never proposes one (the maintainer's decision), as a crate on a truck
+  in a hangar can belong to either. The reason is in the notes under [Who owns a selected
   parent](notes/authoring.md#who-owns-a-selected-parent).
-- **A suggested definition is never applied by itself** (Hendrik's decision). Shift + left-click repeats the pick with
-  it, and only on the same build. The name of a grid is a hint and no proof.
+- **A suggested definition is never applied by itself** (the maintainer's decision). Shift + left-click repeats the pick
+  with it, and only on the same build. The name of a grid is a hint and no proof.
 - **The nearest hit counts.** The tool never looks past something closer. All grids that are joined by rotors, pistons,
   hinges or wheels are one piece. Connectors and landing gear don't join, so a car parked in a hangar is a piece of its
   own.
 - **The placement is chosen by what carries the child.** A child with a static grid always goes to the ground. For a
-  dynamic one the server looks at up to 24 positions with at most 72 casts, a budget that Hendrik set. If grid and
-  terrain can't be told apart for sure, the author chooses. When a contact counts is in the
+  dynamic one the server looks at up to 24 positions with at most 72 casts, a budget that the maintainer set. If grid
+  and terrain can't be told apart for sure, the author chooses. When a contact counts is in the
   [notes](notes/authoring.md#when-a-contact-counts).
 - **A piece that the engine still tracks is measured with its own definition,** as the record names its structure and
   the index of each grid. Everything else is measured as it stands.
@@ -1083,14 +1085,14 @@ authoring](notes/authoring.md). The decisions:
   fit into one message, the server answers each step. A copy is always a fresh calculation on the server, and it is
   written only if it agrees with the preview on show. In the trial every step was at least a full update faster than one
   that asks the server, and the server made 75 % fewer queries of the terrain. But single looks and copies missed the
-  limits that were set before the trial, so by its rules the server should have answered each step. Hendrik chose the
-  client all the same and took the risk on purpose. The client never samples the terrain itself. That was no faster
+  limits that were set before the trial, so by its rules the server should have answered each step. The maintainer chose
+  the client all the same and took the risk on purpose. The client never samples the terrain itself. That was no faster
   either, and it would have to trust that the height map of the client equals the server's.
-- An offset that changes nothing gives a warning and is still copied, as it can matter on other ground (Hendrik's
+- An offset that changes nothing gives a warning and is still copied, as it can matter on other ground (the maintainer's
   decision).
 - **The preview of loot** compares every rule with the same blocks and counts each block once per rule. It rolls nothing
   and reads no items. The wheel offers every set of rules also on a spawned piece, and the click uses the piece's own
-  without a word about it (Hendrik's decision).
+  without a word about it (the maintainer's decision).
 
 ### 10.5 Logs
 

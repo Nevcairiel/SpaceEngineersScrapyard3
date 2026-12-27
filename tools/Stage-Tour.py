@@ -10,7 +10,7 @@ cluster whose description names its grids. The settings beside it switch the dir
 that nothing else comes. The game looks for them under the world's name, so don't rename the
 folder or the world. Load it once with tools/Load-World.ps1 before anyone plays it.
 
-What else it takes is in docs/notes/testing.md, "A world for Hendrik to look at".
+What else it takes is in docs/notes/testing.md, "A world for the maintainer to look at".
 """
 import argparse
 import copy
