@@ -23,9 +23,8 @@ notice that 96 places are tried for a cluster, that trees are cleared, that a li
 a structure and the weight of a pool in a pool have changed. `<Pose>`, `Poses`, several numbers in `Yaw` and the warning
 about a large dynamic grid in the ground are new.
 
-**The converted mod was never uploaded,** not even as a test item. Hendrik saw it in two worlds that were made for a
-tour, with the director off. Nobody has seen its signals, its datapads in play, or a client on a server with it. The
-engine was tested for all of that with the example mod.
+**The converted mod was only looked at.** Hendrik saw it in two worlds that were made for a tour, with the director off.
+Nobody has seen its signals or its datapads in play. The engine was tested for that with the example mod.
 
 **The results of the last full content check** are in the folder `check` of SY-Content, which git ignores. Compare the
 next run with them.
@@ -53,11 +52,9 @@ Hendrik has approved none of these yet. The design is made for the first four.
 
 - **The schema on the web.** Whether `Scrapyard.xsd` is hosted somewhere, so that content mods need no copy, is decided
   with the publishing. Hendrik wants nothing done about it until then.
-- **The Workshop.** The core has its [release item](Testing.md#workshop), Unlisted until Hendrik makes it public. The
-  converted mod has none yet, and the core places nothing without a content mod. Hendrik approves each upload.
-  Then name both items with their links in the wiki under [Install it](../wiki/Install-and-set-up.md#install-it), as it
-  says only that a content mod is needed. The [README](../README.md) says that the converted mod isn't on the Workshop
-  yet, so change that too.
+- **The Workshop.** The core has its [release item](Testing.md#workshop), Unlisted until Hendrik makes it public. It
+  places nothing without a content mod. Hendrik approves each upload. Then name the item with its link in the wiki under
+  [Install it](../wiki/Install-and-set-up.md#install-it).
 
 ## Work folders
 

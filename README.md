@@ -12,9 +12,7 @@ by chance from a set of buildings and vehicles, so the same kind of place varies
 - The buildings, vehicles and loot come from content mods. Anyone can make one with prefabs and a few XML files, without
   scripts.
 
-Scrapyard places nothing by itself, so a world also needs at least one content mod. The content of the old Scrapyard is
-converted in [a repository of its own](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion). It isn't on
-the Workshop yet.
+Scrapyard places nothing by itself, so a world also needs at least one content mod.
 
 ## Where to start
 
@@ -23,7 +21,7 @@ the Workshop yet.
 | Add Scrapyard to a world | [Install and set up](https://github.com/Nevcairiel/SpaceEngineersScrapyard3/wiki/Install-and-set-up) |
 | Change how it behaves | [Settings](https://github.com/Nevcairiel/SpaceEngineersScrapyard3/wiki/Settings) and [Commands](https://github.com/Nevcairiel/SpaceEngineersScrapyard3/wiki/Commands) |
 | Find out what is wrong | [Logs and messages](https://github.com/Nevcairiel/SpaceEngineersScrapyard3/wiki/Logs-and-messages) |
-| Make your own content | [Start a content mod](https://github.com/Nevcairiel/SpaceEngineersScrapyard3/wiki/Start-a-content-mod), with the [example mod](mods/ScrapyardExample/Scrapyard) to look at |
+| Make your own content | [Start a content mod](https://github.com/Nevcairiel/SpaceEngineersScrapyard3/wiki/Start-a-content-mod). To look at, there is a small [example mod](mods/ScrapyardExample/Scrapyard), and a large one with [the content of the old Scrapyard](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion) |
 | Work on the code | [Development](#development) |
 
 ## Development
