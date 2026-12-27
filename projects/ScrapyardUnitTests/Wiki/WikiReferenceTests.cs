@@ -84,7 +84,7 @@ namespace Scrapyard.UnitTests.Wiki
             // Each allowed place in one part only, and a forbidden one in none.
             var named = parts.SelectMany(p =>
             {
-                var places = Names(p.Value.Labelled("Stands in"));
+                var places = Names(p.Value.Labelled("Goes into"));
                 return places.Count == 0 ? new[] { "/" + p.Key } : places.Select(place => place + "/" + p.Key);
             });
             Assert.Equal(ContentSchema.All.Where(e => e.Use != Presence.Forbidden).Select(e => e.Parent + "/" + e.Name).OrderBy(k => k),
@@ -94,11 +94,11 @@ namespace Scrapyard.UnitTests.Wiki
             {
                 var part = PartOf(parts, e);
                 Assert.Equal(e.Purpose, WikiPage.Shown(part.Lines[0]));
-                Assert.Equal(string.IsNullOrEmpty(e.Constraints) ? null : e.Constraints, WikiPage.Shown(part.Labelled("Limits")));
+                Assert.Equal(string.IsNullOrEmpty(e.Constraints) ? null : e.Constraints, WikiPage.Shown(part.Labelled("Keep in mind")));
                 Assert.Equal(e.Omission, WikiPage.Shown(part.Labelled("If left out")));
-                Assert.Equal(e.Invalid, WikiPage.Shown(part.Labelled("If wrong")));
-                Assert.Equal(e.Repeatable, part.Labelled("Stands in")?.EndsWith("Can be there several times.") ?? false);
-                Assert.Equal(e.Text == null ? null : Joined(About(e, e.Text), SchemaText.Takes(e.Text), SchemaText.Limit(e.Text),
+                Assert.Equal(e.Invalid, WikiPage.Shown(part.Labelled("If it has a mistake")));
+                Assert.Equal(e.Repeatable, part.Labelled("Goes into")?.EndsWith("You can write it several times.") ?? false);
+                Assert.Equal(e.Text == null ? null : Joined(About(e, e.Text), SchemaText.Limit(e.Text),
                         e.Text.Omission == "Required." ? "It can't be empty." : "If left out: " + e.Text.Omission),
                     WikiPage.Shown(part.Labelled("Its text")));
 
@@ -111,12 +111,10 @@ namespace Scrapyard.UnitTests.Wiki
 
                 var attributes = e.Attributes.Where(a => a.Use != Presence.Forbidden).Select(a => new[]
                 {
-                    a.Name, About(e, a), Regex.Replace(Joined(SchemaText.Takes(a), SchemaText.Limit(a)), "^Takes ", ""), a.Omission
+                    a.Name, About(e, a), Joined(SchemaText.Value(a), SchemaText.Limit(a)), a.Omission
                 }).ToList();
-                // The schema has no text for a number that the game reads itself.
-                foreach (var row in attributes.Where(r => new[] { "x", "y", "z" }.Contains(r[0])))
-                    row[2] = row[2] == "" ? "A number." : row[2].Replace("In ", "A number, in ");
-                Assert.Equal(attributes, Table(part, "Attribute", "What it is", "Takes", "If left out"));
+                Assert.DoesNotContain(attributes, row => row.Contains(""));
+                Assert.Equal(attributes, Table(part, "Attribute", "What it does", "Value", "If left out"));
 
                 // A whole file is shown by its opening tag, everything else in full.
                 string example = Assert.Single(part.Blocks).Value;
@@ -128,17 +126,17 @@ namespace Scrapyard.UnitTests.Wiki
         }
 
         private static string About(SchemaElement e, SchemaValue v) => Joined(v.Use == Presence.Ineffective ? "Ignored here." : null,
-            v.Purpose, v.Constraints, v.Invalid == e.Invalid ? null : "If wrong: " + v.Invalid);
+            v.Purpose, v.Constraints, v.Invalid == e.Invalid ? null : "If it has a mistake: " + v.Invalid);
 
         private static WikiPage.Section PartOf(List<KeyValuePair<string, WikiPage.Section>> parts, SchemaElement e) =>
-            parts.Single(p => p.Key == e.Name && (e.Parent == null || Names(p.Value.Labelled("Stands in")).Contains(e.Parent))).Value;
+            parts.Single(p => p.Key == e.Name && (e.Parent == null || Names(p.Value.Labelled("Goes into")).Contains(e.Parent))).Value;
 
         private static string Anchor(string heading) => heading.ToLowerInvariant().Replace(",", "").Replace(' ', '-');
 
         [Fact]
         public void AnAnchorLineHasNoOffsetAndTakesOnlyOneFaceParent()
         {
-            var line = Parts().Single(p => p.Key == "Line" && Names(p.Value.Labelled("Stands in")).Contains("Anchor")).Value;
+            var line = Parts().Single(p => p.Key == "Line" && Names(p.Value.Labelled("Goes into")).Contains("Anchor")).Value;
             Assert.Null(line.Labelled("Can contain"));
             Assert.Equal("false.", line.Rows.Single(r => r[0] == "`FaceParent`")[2]);
             Assert.DoesNotContain(line.Rows, r => r[0] == "`Distance`" || r[0] == "`Yaw`");

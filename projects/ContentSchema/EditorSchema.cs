@@ -22,7 +22,7 @@ namespace Scrapyard.Authoring
         {
             var elements = ContentSchema.All.Where(e => e.Use != Presence.Forbidden).ToList();
             var schema = new XElement(Xs + "schema", new XAttribute(XNamespace.Xmlns + "xs", Xs.NamespaceName),
-                new XComment(" The elements and attributes of Scrapyard content. For your XML editor only: name it in the first element of your files, and never list it in a File element. "),
+                new XComment(" The elements and attributes of Scrapyard content. This file is only for your XML editor: name it in the first element of your files, but never list it in a File element. "),
                 elements.Where(e => e.Parent == null).Select(e => Declaration(e, true)),
                 elements.Where(e => e.Text != null).Select(e => new XElement(Xs + "simpleType",
                     new XAttribute("name", TypeName(e) + "Text"), Documentation(e.Text), Restriction(e.Text))),
@@ -49,12 +49,11 @@ namespace Scrapyard.Authoring
         {
             string sample = _examples[e.ExampleKey];
             // A whole manifest may span pages. Show its actual opening tag in the editor.
-            string example = e.Parent == null ? "Example opening tag " + sample.Substring(0, sample.IndexOf('>') + 1)
-                : "Example " + sample;
+            string example = e.Parent == null ? "Example of its first line: " + sample.Substring(0, sample.IndexOf('>') + 1)
+                : "Example: " + sample;
             var node = new XElement(Xs + "element", new XAttribute("name", e.Name), new XAttribute("type", TypeName(e)),
-                Note(e.Purpose, e.Constraints, e.Repeatable ? "Can be there several times." : null,
-                    Omitted(e.Omission), "If wrong: " + e.Invalid,
-                    example));
+                Note(e.Purpose, SchemaText.Join(e.Constraints, e.Repeatable ? SchemaText.Repeatable : null),
+                    Omitted(e.Omission), Mistaken(e.Invalid), example));
             if (!inChoice)
             {
                 if (e.Use != Presence.Required) node.SetAttributeValue("minOccurs", 0);
@@ -104,13 +103,14 @@ namespace Scrapyard.Authoring
         private static string Omitted(string text) =>
             SchemaText.SaysRequired(text) ? text : "If left out: " + text;
 
+        private static string Mistaken(string text) => "If it has a mistake: " + text;
+
         private XElement Documentation(SchemaValue v)
         {
+            string value = SchemaText.Join(SchemaText.Value(v), SchemaText.Limit(v));
             string example = _examples[v.ExampleKey];
-            return Note(v.Purpose, v.Constraints, SchemaText.Takes(v),
-                SchemaText.Limit(v), Omitted(v.Omission), "If wrong: " + v.Invalid,
-                v.Use == Presence.Ineffective ? "Ignored example" : "Example",
-                v.Name == null ? example.TrimEnd('.') + "." : v.Name + "=\"" + example + "\".");
+            return Note(v.Purpose, v.Constraints, value == "" ? null : "Value: " + value, Omitted(v.Omission), Mistaken(v.Invalid),
+                (v.Use == Presence.Ineffective ? "Ignored example: " : "Example: ") + (v.Name == null ? example : v.Name + "=\"" + example + "\""));
         }
 
         private static XElement Restriction(SchemaValue v)

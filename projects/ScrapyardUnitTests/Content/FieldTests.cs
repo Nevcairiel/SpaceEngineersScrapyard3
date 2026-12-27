@@ -117,7 +117,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Empty(kept.Values.Processing);
             Assert.Equal("", kept.Values.Loot);
             Assert.Equal(0, kept.Values.GroundOffset);
-            const string why = ": expected an id, or ModId/Id for another mod's, without ',' and without spaces around it";
+            const string why = ": expected an id, or ModId/Id for one from another mod, without ',' and without spaces at the start or end";
             Assert.Equal(new[]
             {
                 "MaxSlope=\"100\": expected a number from 0 to 90", "Processing=\"/one\"" + why,
@@ -179,8 +179,8 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(new[] { "Local", "Other/Remote" }, mod.Pools.Select(p => p.Id));
             Assert.Equal(new[]
             {
-                "<Structure> number 2 of this file: Id=\"\": expected an id without '/' or ',' and without spaces around it",
-                "<Pool> number 3 of this file: Id is missing: expected the id of what to add to, or ModId/Id for another mod's, without ',' and without spaces around it"
+                "<Structure> number 2 of this file: Id=\"\": expected a name without '/' or ',' and without spaces at the start or end",
+                "<Pool> number 3 of this file: Id is missing: expected the id of what to add to, or ModId/Id for one from another mod, without ',' and without spaces at the start or end"
             }, log.Messages.Select(m => m.Text));
         }
 
@@ -191,7 +191,7 @@ namespace Scrapyard.UnitTests.Content
             TestContent.Build(log, "<StructureProfile ID='Typo'/><StructureProfile/>");
             Assert.Equal(2, log.ErrorCount);
             Assert.Contains("unknown attribute 'ID'", log.Messages[0].Text);
-            Assert.Equal("<StructureProfile> number 2 of this file: Id is missing: expected an id without '/' or ',' and without spaces around it", log.Messages[1].Text);
+            Assert.Equal("<StructureProfile> number 2 of this file: Id is missing: expected a name without '/' or ',' and without spaces at the start or end", log.Messages[1].Text);
         }
     }
 }

@@ -4,7 +4,7 @@ Theme Complete/Farm
   Loot  Complete/ThemeLoot  [Direct Complete/Farm]
   Conditions  atmosphere Any, block Triton, Titan  [Direct Complete/Farm]
   Signal.Enabled  true  [ModDefaults Complete/Defaults]  Whether the clusters of this theme have a marker.
-  Signal.Label  Farm wreckage  [Direct Complete/Farm]  The name a player reads when looking near the marker.
+  Signal.Label  Farm wreckage  [Direct Complete/Farm]  The name a player sees when looking near the marker.
   Signal.Colour  #42B0EF  [ModDefaults Complete/Defaults]  The colour of the marker.
 
 Anchor  Complete/Anchors

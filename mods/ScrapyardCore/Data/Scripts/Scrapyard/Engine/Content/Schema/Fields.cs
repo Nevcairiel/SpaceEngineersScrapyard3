@@ -54,16 +54,16 @@ namespace Scrapyard.Engine.Content.Schema
         }
 
         private const string ModCharacters = "letters, digits, '_' and '-'";
-        private const string Local = "an id without '/' or ',' and without spaces around it";
-        private const string Qualified = ", or ModId/Id for another mod's, without ',' and without spaces around it";
+        private const string Local = "a name without '/' or ',' and without spaces at the start or end";
+        private const string Qualified = ", or ModId/Id for one from another mod, without ',' and without spaces at the start or end";
         private const string Reference = "an id" + Qualified;
         private const string Metres = "a number or a range such as 5-10, without spaces";
 
         public static readonly Field<string> Version = Choice("SchemaVersion", ContentRules.Version,
             failure: "this engine reads SchemaVersion=\"" + ContentRules.Version.Description + "\" only. This mod's content is not used");
-        public static readonly Field<string> ModId = Text("Id", ContentRules.ModId, "ASCII " + ModCharacters,
+        public static readonly Field<string> ModId = Text("Id", ContentRules.ModId, "letters without accents, digits, '_' and '-'",
             failure: "the manifest needs an Id made of " + ModCharacters);
-        public static readonly Field<string> File = Text("File", ContentRules.Path, "a nonempty path", text: true, remedy: "an empty <File> entry");
+        public static readonly Field<string> File = Text("File", ContentRules.Path, "a path", text: true, remedy: "an empty <File> entry");
         public static readonly Field<string> Id = Text("Id", ContentRules.Id, Local);
         public static readonly Field<string> StructureId = Text("Id", ContentRules.Id, Local, Presence.Optional);
         public static readonly Field<string> Target = Text("Id", ContentRules.RequiredReference, "the id of what to add to" + Qualified);
@@ -116,26 +116,26 @@ namespace Scrapyard.Engine.Content.Schema
         public static readonly Field<float?> HeadingYaw = Candidate(Yaw);
 
         public static readonly Field<AtmosphereRule> Atmosphere = Choice("Atmosphere", ContentRules.Atmosphere, text: true);
-        public static readonly Field<string> Container = Text("Container", ContentRules.Nonempty, "a nonempty name",
+        public static readonly Field<string> Container = Text("Container", ContentRules.Nonempty, "a name",
             remedy: "needs a Container: the id of a container type definition");
-        public static readonly Field<string> BlockType = Text("Type", ContentRules.Nonempty, "a nonempty name",
+        public static readonly Field<string> BlockType = Text("Type", ContentRules.Nonempty, "a name",
             remedy: "a <Block> needs a Type, such as CargoContainer");
         public static readonly Field<string> From = Text("From", ContentRules.RequiredReference, Reference,
             missing: "needs From: the id of a datapad set");
-        public static readonly Field<string> Title = Text("Title", ContentRules.Title, "a nonblank title",
+        public static readonly Field<string> Title = Text("Title", ContentRules.Title, "a title",
             remedy: "needs a Title: the datapad's name in the inventory");
 
         public static readonly Field<bool?> Enabled = Candidate(Choice("Enabled", ContentRules.Boolean, inherit: "setting"));
         public static readonly Field<string> Label = new Field<string>("Label", ContentRules.Label,
-            "one nonblank line without controls, zero-width spaces or direction overrides, at most "
-                + DefinitionBuilder.MaxLabelBytes + " UTF-8 bytes",
+            "one line of text without tabs or invisible characters, at most "
+                + DefinitionBuilder.MaxLabelBytes + " bytes",
             (string raw, out string value, out string reason) =>
             {
                 reason = null;
                 value = DefinitionBuilder.SignalLabel(raw);
                 return value != null;
             }, inherit: "label");
-        public static readonly Field<int?> Colour = Candidate(new Field<int>("Colour", ContentRules.Colour, "#RRGGBB in hexadecimal",
+        public static readonly Field<int?> Colour = Candidate(new Field<int>("Colour", ContentRules.Colour, "# and six digits from 0-9 and A-F, two each for red, green and blue",
             (string raw, out int value, out string reason) =>
             {
                 reason = null;

@@ -582,7 +582,7 @@ namespace Scrapyard.UnitTests.Content
             ContentRegistry registry = Load(Silo + "<Structure Prefab=\"Hut\" Profile=\"" + profile + "\" /><Pool Id=\"P\" Profile=\"" + profile + "\"><Entry Prefab=\"In\" /><Entry Ref=\"Silo\" /></Pool>"
                 + "<Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Silo\" Profile=\"" + profile + "\">" + Scatter + "</Slot></Theme>");
 
-            string expected = "Profile=\"" + profile + "\": expected an id, or ModId/Id for another mod's, without ',' and without spaces around it";
+            string expected = "Profile=\"" + profile + "\": expected an id, or ModId/Id for one from another mod, without ',' and without spaces at the start or end";
             Assert.Equal(new[]
             {
                 expected,
@@ -608,11 +608,11 @@ namespace Scrapyard.UnitTests.Content
 
             Assert.Equal(new[]
             {
-                "<Structure> number 1 of this file: Id=\"A/Silo\": expected an id without '/' or ',' and without spaces around it. "
+                "<Structure> number 1 of this file: Id=\"A/Silo\": expected a name without '/' or ',' and without spaces at the start or end. "
                     + "An id belongs to this mod, and of another mod's content only a pool or a theme can be added to (Mode=\"Extend\"); the rest is used as it is, or written anew in this mod",
-                "<Pool> number 1 of this file: Id=\"B/Mine\": expected an id without '/' or ',' and without spaces around it. "
+                "<Pool> number 1 of this file: Id=\"B/Mine\": expected a name without '/' or ',' and without spaces at the start or end. "
                     + "Write Id=\"Mine\": the Id of a definition is written without the mod id; only a reference and the Id of an extension take one",
-                "<Theme> number 1 of this file: Id=\"A/Farm\": expected an id without '/' or ',' and without spaces around it. An id belongs to this mod; to add to another mod's theme, set Mode=\"Extend\"",
+                "<Theme> number 1 of this file: Id=\"A/Farm\": expected a name without '/' or ',' and without spaces at the start or end. An id belongs to this mod; to add to another mod's theme, set Mode=\"Extend\"",
             }, Errors.Select(m => m.Text));
         }
 

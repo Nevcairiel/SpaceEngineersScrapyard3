@@ -44,8 +44,9 @@ namespace Scrapyard.Authoring
         public string Render()
         {
             var page = new WikiText("Content elements", "the schema of the content");
-            page.Paragraph("Every element that a content file can have, with its attributes. The same texts are in `Scrapyard.xsd`, for your XML editor.");
-            page.Paragraph("A mistake in an attribute costs what stands under *If wrong*. Where it costs something else, the attribute says so.");
+            page.Paragraph("Every element that you can write in a content file, with its attributes. This page is for looking things up. To begin, read [Start a content mod](Start-a-content-mod.md). [Home](Home.md#words) explains words such as *slot* and *dynamic grid*, and [Structures](Structures.md#the-pivot-and-the-box) what the *box* and the *pivot* of a grid are.");
+            page.Paragraph("Your XML editor can show the same texts while you write: see [Connect an editor](Start-a-content-mod.md#connect-an-editor).");
+            page.Paragraph("What is said under *If it has a mistake* is also true for a mistake in one of the attributes, unless that attribute says something else.");
             page.Table(new[] { "Element", "What it is" }, _names.SelectMany(parts => parts).Select(p => new[]
             {
                 p.Link + (p.Heading == p.First.Name ? "" : p.Heading.Substring(p.First.Name.Length)), WikiText.Prose(p.First.Purpose)
@@ -69,9 +70,9 @@ namespace Scrapyard.Authoring
             page.List(Lines(part).Where(l => l != null));
             var attributes = Allowed(e).ToList();
             if (attributes.Count != 0)
-                page.Table(new[] { "Attribute", "What it is", "Takes", "If left out" }, attributes.Select(a => new[]
+                page.Table(new[] { "Attribute", "What it does", "Value", "If left out" }, attributes.Select(a => new[]
                 {
-                    "`" + a.Name + "`", About(e, a), Takes(a), WikiText.Prose(a.Omission)
+                    "`" + a.Name + "`", About(e, a), Value(a), WikiText.Prose(a.Omission)
                 }));
             page.Block("xml", Example(e));
         }
@@ -80,15 +81,14 @@ namespace Scrapyard.Authoring
         {
             var e = part.First;
             if (e.Parent != null)
-                yield return "**Stands in:** " + Words(part.Places.Select(p => LinkTo(p.Parent)), "or")
-                    + (e.Repeatable ? ". Can be there several times." : ".");
-            if (!string.IsNullOrEmpty(e.Constraints)) yield return "**Limits:** " + WikiText.Prose(e.Constraints);
+                yield return "**Goes into:** " + Words(part.Places.Select(p => LinkTo(p.Parent)), "or")
+                    + "." + (e.Repeatable ? " " + SchemaText.Repeatable : "");
+            if (!string.IsNullOrEmpty(e.Constraints)) yield return "**Keep in mind:** " + WikiText.Prose(e.Constraints);
             yield return "**If left out:** " + WikiText.Prose(e.Omission);
-            yield return "**If wrong:** " + WikiText.Prose(e.Invalid);
+            yield return "**If it has a mistake:** " + WikiText.Prose(e.Invalid);
             if (e.Text != null)
-                yield return "**Its text:** " + About(e, e.Text) + " " + WikiText.Prose(SchemaText.Join(SchemaText.Takes(e.Text), SchemaText.Limit(e.Text)))
-                    // Only its values stand in front, so Required would read as one of them.
-                    + (SchemaText.SaysRequired(e.Text.Omission) ? " It can't be empty." : " **If left out:** " + WikiText.Prose(e.Text.Omission));
+                yield return "**Its text:** " + SchemaText.Join(About(e, e.Text), WikiText.Prose(SchemaText.Limit(e.Text) ?? ""),
+                    SchemaText.SaysRequired(e.Text.Omission) ? "It can't be empty." : "**If left out:** " + WikiText.Prose(e.Text.Omission));
             var children = e.Children.Where(c => e.ChildUse(c) != Presence.Forbidden).Select(LinkTo).ToList();
             if (children.Count != 0)
                 yield return (e.ExclusiveChildren ? "**Contains one of:** " : "**Can contain:** ") + string.Join(", ", children) + ".";
@@ -98,16 +98,10 @@ namespace Scrapyard.Authoring
 
         private static string About(SchemaElement e, SchemaValue v) => SchemaText.Join(
             v.Use == Presence.Ineffective ? "**Ignored here.**" : null, WikiText.Prose(SchemaText.Join(v.Purpose, v.Constraints)),
-            v.Invalid == e.Invalid ? null : "**If wrong:** " + WikiText.Prose(v.Invalid));
+            v.Invalid == e.Invalid ? null : "**If it has a mistake:** " + WikiText.Prose(v.Invalid));
 
-        private static string Takes(SchemaValue v)
-        {
-            string text = SchemaText.Join(SchemaText.Takes(v), SchemaText.Limit(v));
-            // The game reads these numbers itself, so the schema has no text for them.
-            if (v.Binding == null && v.Kind == ValueKind.Number) text = "A number" + (text == "" ? "." : ", i" + text.Substring(1));
-            // No capital in front: true and false are written in lower case.
-            return WikiText.Prose(text.StartsWith("Takes ", System.StringComparison.Ordinal) ? text.Substring(6) : text);
-        }
+        // No capital in front: true and false are written in lower case.
+        private static string Value(SchemaValue v) => WikiText.Prose(SchemaText.Join(SchemaText.Value(v), SchemaText.Limit(v)));
 
         private IEnumerable<string> Example(SchemaElement e)
         {
@@ -138,6 +132,6 @@ namespace Scrapyard.Authoring
             .Concat(e.Children.Where(c => e.ChildUse(c) != Presence.Forbidden).Select(c => c.Name)));
 
         private static string Facts(SchemaElement e, SchemaValue v) =>
-            string.Join("\t", v.Name, About(e, v), Takes(v), v.Omission, v.Invalid);
+            string.Join("\t", v.Name, About(e, v), Value(v), v.Omission, v.Invalid);
     }
 }

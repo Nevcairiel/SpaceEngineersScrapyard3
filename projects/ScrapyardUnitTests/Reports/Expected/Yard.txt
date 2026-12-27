@@ -4,7 +4,7 @@ Theme Workshop/Yard
   Loot  none  [built-in]
   Conditions  atmosphere Required  [Direct Workshop/Yard]
   Signal.Enabled  true  [built-in]  Whether the clusters of this theme have a marker.
-  Signal.Label  Salvage  [built-in]  The name a player reads when looking near the marker.
+  Signal.Label  Salvage  [built-in]  The name a player sees when looking near the marker.
   Signal.Colour  #AB12CD  [Direct Workshop/Yard]  The colour of the marker.
 
 Anchor  Workshop/Yard/#theme-anchor

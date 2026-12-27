@@ -251,7 +251,7 @@ namespace Scrapyard.UnitTests.Content
 
             Assert.Equal(3, Log.ErrorCount);
             Assert.Equal("<Structure> number 1 of this file: a structure needs a Prefab", Log.Messages[0].Text);
-            Assert.StartsWith("<Pool> number 2 of this file: Id is missing: expected an id", Log.Messages[1].Text);
+            Assert.StartsWith("<Pool> number 2 of this file: Id is missing: expected a name", Log.Messages[1].Text);
             Assert.Equal("<Entry> number 2 in <Pool> number 3 of this file: a structure needs a Prefab", Log.Messages[2].Text);
             Assert.All(Log.Messages, m => Assert.Null(m.Id));
         }
