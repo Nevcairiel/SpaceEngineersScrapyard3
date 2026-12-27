@@ -33,10 +33,10 @@ namespace Scrapyard.Engine.Settings
         public static string Render()
         {
             var text = new StringBuilder("<ScrapyardSettings Version=\"1\">\n");
-            text.Append("  <!-- Stop the world before you change this file. What you change counts from the next load.\n")
+            text.Append("  <!-- Stop the world before you change this file. Your changes count from the next load.\n")
                 .Append("       To change a setting, take its example out of the comment and write your value.\n")
-                .Append("       What stays a comment has its default.\n")
-                .Append("       Keep a copy of this file yourself. Save As and the backups of the game leave it out.\n")
+                .Append("       A setting that is still inside a comment has its default.\n")
+                .Append("       Make your own backup of this file. Save As and the backups of the game don't include it.\n")
                 .Append("       A tick is 1/60 of a second at full simulation speed: 60 ticks are a second, 3600 a minute. -->\n");
             string group = null;
             foreach (Setting field in SettingsCatalogue.All)
