@@ -228,20 +228,23 @@ A value on the item itself is used first, then the one from its profile, then `D
 ## Connect an editor
 
 An editor such as Visual Studio Code with the extension "XML" by Red Hat can suggest names, explain them and mark
-mistakes. For this it needs the file `Scrapyard.xsd` from the Scrapyard mod. You find it in
-`<Steam>\steamapps\workshop\content\244850\<number>\Scrapyard`, where `<number>` is the one in the address of
-Scrapyard's Workshop page.
-
-Copy it into your `Scrapyard` folder and name it in the first element of each file:
+mistakes. For this, name the schema of Scrapyard in the first element of each file:
 
 ```xml
 <ScrapyardManifest SchemaVersion="1" Id="MyMod"
-    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="Scrapyard.xsd">
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:noNamespaceSchemaLocation="https://scrapyard3.1f0.de/v1/Scrapyard.xsd">
 ```
 
 ```xml
 <ScrapyardContent xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:noNamespaceSchemaLocation="Scrapyard.xsd">
+    xsi:noNamespaceSchemaLocation="https://scrapyard3.1f0.de/v1/Scrapyard.xsd">
 ```
 
-Don't list it in a `File` element. The editor doesn't find every mistake, so also check `/sy errors`.
+- The extension downloads the schema once and keeps it. After an update of Scrapyard, close the editor, delete the
+  folder `%UserProfile%\.lemminx` and open your files again.
+- To work without the internet, copy the file `Scrapyard.xsd` into your `Scrapyard` folder and write `Scrapyard.xsd` in
+  place of the address. You find it in `<Steam>\steamapps\workshop\content\244850\<number>\Scrapyard`, where `<number>`
+  is the one in the address of Scrapyard's Workshop page. Don't list it in a `File` element.
+
+The editor doesn't find every mistake, so also check `/sy errors`.

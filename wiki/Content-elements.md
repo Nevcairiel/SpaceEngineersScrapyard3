@@ -95,7 +95,7 @@ The first element of every file that the manifest lists.
 - **Can contain:** [`StructureProfile`](#structureprofile), [`SlotProfile`](#slotprofile), [`Structure`](#structure), [`Pool`](#pool), [`Theme`](#theme), [`LootRules`](#lootrules), [`DatapadSet`](#datapadset), [`ProcessingRules`](#processingrules).
 
 ```xml
-<ScrapyardContent xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="Scrapyard.xsd">
+<ScrapyardContent xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://scrapyard3.1f0.de/v1/Scrapyard.xsd">
 ```
 
 ## File

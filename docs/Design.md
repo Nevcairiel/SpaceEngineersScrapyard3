@@ -435,7 +435,8 @@ wrong value costs. So the loader and the schema can't drift apart.
   [notes on content](notes/content.md#changing-the-format).
 - **`SchemaVersion` stays 1 until the release.** The weight of a pool in a pool and the `Yaw` of a structure both
   changed what content means without raising it, as the mod isn't public and all content that exists is ours. That
-  reason ends with the release. The attribute is there so that later versions can tell older content apart.
+  reason ends with the release. The attribute is there so that later versions can tell older content apart. The address
+  of the schema on the web has the number too, as `v1`, so that older files keep theirs.
 
 ### 4.3 Conditions
 

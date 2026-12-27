@@ -1,0 +1,49 @@
+# Publishes https://scrapyard3.1f0.de: the start page in the folder site, and the schema of the
+# content files. It is started by hand after an update of the mod on the Workshop, so that an
+# editor suggests nothing that the mod doesn't know yet. See docs/Testing.md, "Around an update".
+name: Site
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: The commit that was uploaded to the Workshop
+        required: true
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: site
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: master
+          path: master
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+          path: released
+          persist-credentials: false
+      # The folder v1 is the SchemaVersion of the content files. Their authors have the address
+      # in their files, so it stays, also when there is a v2.
+      - run: |
+          mkdir -p site/v1
+          cp master/site/index.html site/
+          cp released/mods/ScrapyardCore/Scrapyard/Scrapyard.xsd site/v1/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v5

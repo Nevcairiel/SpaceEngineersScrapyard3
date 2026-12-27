@@ -287,6 +287,10 @@ Both the .NET validator and the Xerces of Java 21 accepted the example documents
 schema). The descriptions were read as that extension gives them, by asking its language server (0.40.1) for the texts of
 a file. Nobody has looked at them in the window of an editor.
 
+**That extension keeps a schema from the web for good.** It downloads it into `.lemminx\cache` in the user's folder and
+never asks again (read in its source, and tested with its language server 0.40.1). It has no command to clear that. Only
+deleting the folder brings a newer schema, which is why the wiki says so.
+
 ### The reference of the wiki
 
 The pages [Content elements](../../wiki/Content-elements.md), [All settings](../../wiki/All-settings.md) and [All

@@ -50,8 +50,6 @@ Hendrik has approved none of these yet. The design is made for the first four.
 
 ## Before a public release
 
-- **The schema on the web.** Whether `Scrapyard.xsd` is hosted somewhere, so that content mods need no copy, is decided
-  with the publishing. Hendrik wants nothing done about it until then.
 - **The Workshop.** The core has its [release item](Testing.md#workshop), Unlisted until Hendrik makes it public. It
   places nothing without a content mod. Hendrik approves each upload. Then name the item with its link in the wiki under
   [Install it](../wiki/Install-and-set-up.md#install-it).

@@ -37,6 +37,7 @@ This repository has the engine, which is the mod on the Workshop, with its examp
 | [tests](tests) | The test world, and small mods that answered single questions about the game |
 | [tools](tools) | Scripts to link, test and publish the mods |
 | [wiki](wiki) | The pages of the wiki. Change them here, as each push replaces what was edited in the browser |
+| [site](site) | The start page of [scrapyard3.1f0.de](https://scrapyard3.1f0.de), which has the XML schema for authors |
 | [docs](docs) | How the engine works and why, and how it is tested |
 
 You need Windows, the .NET SDK and Space Engineers. If your game is in another folder than the one in
