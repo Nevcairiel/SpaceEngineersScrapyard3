@@ -85,13 +85,16 @@ Some things to know:
 The game can export a build as a prefab. Do this in a creative world that you play alone:
 
 1. Give the grid the name that the prefab should have, such as `My Silo`. You can change it in the terminal under Info.
-2. Aim at the grid and press Ctrl + C.
+2. Aim at the grid and copy it, mostly with Ctrl + C. The keys decide what comes along:
+   - Ctrl + C copies the grid with its wheels and everything on rotors, hinges and pistons, and also what is docked to a
+     connector.
+   - Ctrl + Alt + C also copies what is only held by landing gear or a magnetic plate.
+   - Ctrl + Shift + C copies only the grid you aim at, without any subgrids. A vehicle then has no wheels.
 3. Press F11 and choose "Export clipboard to file".
 4. Move the file from `%AppData%\SpaceEngineers\Export` into the `Data\Prefabs` folder of your mod.
 
 - Save buildings, fences and roads as stations. Save vehicles, wrecks and barrels as ships.
-- Wheels, rotors and pistons are exported with the build, and so is what is docked to a connector. Undock a parked
-  vehicle first and make a prefab of its own from it.
+- Undock a parked vehicle before you copy the building, and make a prefab of its own from it.
 - If you change the build later, export it again and replace the file in your mod. Then [delete the `.sbcB5` beside
   it](Try-your-content.md#when-a-changed-prefab-is-ignored).
 

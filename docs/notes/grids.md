@@ -967,6 +967,8 @@ Read in the game's code unless it says otherwise:
     grids is that of a blueprint. A second export counts up the file name, but not the name of the prefab.
   - It sets the owner and the builder of each block to 0. Unlike a blueprint, it has neither the account name nor the
     Steam ID.
+  - What is copied goes by the same groups as for a blueprint: Ctrl + C the logical one, Ctrl + Alt + C the physical one
+    with landing gear and magnetic plates, Ctrl + Shift + C only the grid aimed at (`MySandboxGame`, the default keys).
   - F11 does nothing in multiplayer (`MyDX9Gui.SwitchModDebugScreen`).
 
 ## Faction
