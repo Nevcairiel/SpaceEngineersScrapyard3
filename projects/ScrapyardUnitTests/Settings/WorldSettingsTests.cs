@@ -124,6 +124,7 @@ namespace Scrapyard.UnitTests.Settings
         {
             string xml = SettingsTemplate.Render();
             Assert.DoesNotContain("\r", xml);
+            Assert.Contains("/sy settings Director.Enabled false\n", xml);
             var doc = XDocument.Parse(xml);
             var empty = Read(xml);
             Assert.True(empty.CanWrite);

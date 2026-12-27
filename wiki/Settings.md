@@ -70,12 +70,14 @@ below `<Signals>` becomes `<Enabled>true</Enabled>`.
 - A setting with a mistake gets its default. `/sy errors` names it. Until you correct the file and load the world again,
   you can't change settings in chat.
 - `Director.MinSpawnDistance` and `Director.MaxSpawnDistance` belong together, and so do `Signals.IntervalSeconds` and
-  `Signals.VisibleSeconds`. If one of a pair can't be used, both get their defaults.
+  `Signals.VisibleSeconds`. If one of a pair can't be used, both get their defaults. After an update, this can also happen
+  if you have set only one of them and it doesn't fit the new default of the other. Then set both.
 - **The game's backups and "Save As" don't include the file.** If you rename the world, or change between a local copy
   of the mod and the Workshop, Scrapyard also starts with a new file. Copy the old one into the new folder while the
   world is stopped.
-- After an update, an old file still shows the old descriptions. This does no harm. To get a fresh one, stop the world,
-  move the file away and load the world once. Then stop it again and put your values into the new file.
+- After an update, an old file still shows the old descriptions and defaults. A setting that you haven't set has the new
+  default all the same, and `/sy settings` shows it. To get a fresh file, stop the world, move the old one away and load
+  the world once. Then stop it again and put your values into the new file.
 
 ## Repair the settings
 

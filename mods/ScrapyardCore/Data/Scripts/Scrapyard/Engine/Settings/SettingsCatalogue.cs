@@ -129,7 +129,7 @@ namespace Scrapyard.Engine.Settings
                 s => s.Signals.Enabled, (s, v) => s.Signals.Enabled = v, 0, 1, timing: SettingTiming.Immediate));
             fields.Add(Field<double>(defaults, "Signals.VisibleRange", "metres", SettingType.Double,
                 "How far away a player can see a marker. Measured from the camera. To show every new cluster at once, "
-                    + "set it at least as high as Director.MaxSpawnDistance.",
+                    + "set it at least 1 km higher than Director.MaxSpawnDistance.",
                 s => s.Signals.VisibleRange, (s, v) => s.Signals.VisibleRange = v, 0, MaxDistanceMetres, positive: true, timing: SettingTiming.NextScan));
             fields.Add(Field<double>(defaults, "Signals.DiscoveryRange", "metres", SettingType.Double,
                 "How close a player has to get to the edge of a cluster until it counts as visited. Its marker then "
@@ -154,8 +154,8 @@ namespace Scrapyard.Engine.Settings
                     + "while Scrapyard looks for a spot, before the cluster is there. The search then takes longer.",
                 s => s.SamplesPerTick, (s, v) => s.SamplesPerTick = v, 1, int.MaxValue));
             fields.Add(Field<int>(defaults, "Spawn.PieceTimeoutTicks", "ticks", SettingType.Integer,
-                "How long a grid may take to spawn before Scrapyard gives up on it. The cluster then stays without it. "
-                    + "Raise it on a slow server.",
+                "How long a grid may take to spawn before Scrapyard gives up on it. The cluster then stays without it, "
+                    + "or doesn't spawn at all if it is the main grid. Raise it on a slow server.",
                 s => s.PieceTimeoutTicks, (s, v) => s.PieceTimeoutTicks = v, 1, int.MaxValue - 1));
             fields.Add(Field<float>(defaults, "Spawn.StaticBurial", "metres", SettingType.Single,
                 "How deep a building sinks into the ground, at least, measured from the lowest ground below it. "

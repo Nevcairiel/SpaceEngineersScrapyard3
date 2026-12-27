@@ -36,7 +36,7 @@ A tick is one step of the game. At full simulation speed, 60 ticks are a second 
 | Setting | What it does | Default | Accepts | A change in chat counts |
 | --- | --- | --- | --- | --- |
 | `Signals.Enabled` | Shows markers on the HUD that lead players to clusters nobody has visited yet. | `false` | true or false | at once |
-| `Signals.VisibleRange` | How far away a player can see a marker. Measured from the camera. To show every new cluster at once, set it at least as high as Director.MaxSpawnDistance. | `8000` metres | a number above 0 | within about 2 seconds |
+| `Signals.VisibleRange` | How far away a player can see a marker. Measured from the camera. To show every new cluster at once, set it at least 1 km higher than Director.MaxSpawnDistance. | `8000` metres | a number above 0 | within about 2 seconds |
 | `Signals.DiscoveryRange` | How close a player has to get to the edge of a cluster until it counts as visited. Its marker then disappears for everybody and for good. Lower it to lead players closer. Be careful when you raise it, as every cluster with a player within the new range loses its marker. This also counts while signals are off. | `1000` metres | a number, 0 or more | within about 2 seconds |
 | `Signals.IntervalSeconds` | How often a marker shows: once in this time. Can't be shorter than VisibleSeconds. If both are the same, markers always show. | `15` seconds | a whole number, 1 or more | within about 2 seconds |
 | `Signals.VisibleSeconds` | How long a marker shows each time. Can't be longer than IntervalSeconds. | `5` seconds | a whole number, 1 or more | within about 2 seconds |
@@ -47,7 +47,7 @@ A tick is one step of the game. At full simulation speed, 60 ticks are a second 
 | --- | --- | --- | --- | --- |
 | `Spawn.BlocksPerTick` | How many blocks Scrapyard starts to spawn in one tick, for all clusters together. Lower it if the server lags while a cluster spawns. The grids then spawn more slowly. A building or vehicle is always started whole, so a large one can still cause lag. | `1000` blocks | a whole number, 1 or more | from the next load of the world |
 | `Spawn.SamplesPerTick` | How many points of the ground Scrapyard reads in one tick to plan clusters. Lower it if the server lags while Scrapyard looks for a spot, before the cluster is there. The search then takes longer. | `500` samples | a whole number, 1 or more | from the next load of the world |
-| `Spawn.PieceTimeoutTicks` | How long a grid may take to spawn before Scrapyard gives up on it. The cluster then stays without it. Raise it on a slow server. | `600` ticks (10 seconds) | a whole number, 1 or more | from the next load of the world |
+| `Spawn.PieceTimeoutTicks` | How long a grid may take to spawn before Scrapyard gives up on it. The cluster then stays without it, or doesn't spawn at all if it is the main grid. Raise it on a slow server. | `600` ticks (10 seconds) | a whole number, 1 or more | from the next load of the world |
 | `Spawn.StaticBurial` | How deep a building sinks into the ground, at least, measured from the lowest ground below it. With a higher value, the ground can come up through its floor. Keep it well below 2.5 m, the height of a large block. | `0.5` metres | a number above 0 | from the next load of the world |
 | `Spawn.ClearTrees` | Removes the trees where the grids of a cluster stand, if the server has loaded the ground there. The trees don't grow back. | `true` | true or false | from the next load of the world |
 

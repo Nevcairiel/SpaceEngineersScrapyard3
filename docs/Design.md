@@ -464,9 +464,9 @@ and evaluates at most `PlayersPerRun` players in a run. Each player is evaluated
 isn't started in a session whose saved cluster table could not be read ([§8](#8-cluster-records)), as what it placed
 would be checked against clusters it doesn't know.
 
-The defaults are the maintainer's, chosen with single player in mind, as admins of servers change theirs anyway. Clusters
-come often, up to 15 within 15 km, but keep 2 km from bases and from each other. Two pairs of values are checked at the
-start with a warning in the log:
+The defaults are the maintainer's, chosen with single player in mind, as admins of servers change theirs anyway.
+Clusters come often, up to 15 within 15 km, but keep 2 km from bases and from each other. Two pairs of values are
+checked at the start with a warning in the log:
 
 - `AreaRadius` must be at least `MaxSpawnDistance`. Otherwise a cluster at the far side of the ring isn't counted for
   the player it was placed for.
