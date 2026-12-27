@@ -147,8 +147,8 @@ tool](Measure-a-build.md#measure-an-original-build) and the placement Ground. Th
 
 ### Keep grids apart
 
-The boxes of two grids never overlap, except where one is [pinned](#pinned-at-a-fixed-spot) in the other. With `Spacing`
-they keep more distance. Between two grids, the larger value of the two is used.
+The boxes of two grids never overlap, except that of a pinned grid with its parent, and with what a pinned parent stands
+in. With `Spacing` they keep more distance. Between two grids, the larger value of the two is used.
 
 - **If `Spacing` is larger than the largest `Distance`, the grid never finds room.** `/sy errors` doesn't warn you. This
   also counts for the `Spacing` of the parent and in `Defaults`.
