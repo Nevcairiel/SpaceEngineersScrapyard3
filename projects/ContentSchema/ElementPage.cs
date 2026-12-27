@@ -44,7 +44,7 @@ namespace Scrapyard.Authoring
         public string Render()
         {
             var page = new WikiText("Content elements", "the schema of the content");
-            page.Paragraph("Every element that you can write in a content file, with its attributes. This page is for looking things up. To begin, read [Start a content mod](Start-a-content-mod.md). [Home](Home.md#words) explains words such as *slot* and *dynamic grid*, and [Structures](Structures.md#the-pivot-and-the-box) what the *box* and the *pivot* of a grid are.");
+            page.Paragraph("Every element that you can write in a content file, with its attributes. This page is for looking things up. To begin, read [Start a content mod](Start-a-content-mod.md). The [glossary](Home.md#glossary) explains words such as *slot* and *parent*. [Structures](Structures.md) explains [the *box* and the *pivot*](Structures.md#the-pivot-and-the-box) of a grid, and [static and dynamic grids](Structures.md#static-and-dynamic-grids).");
             page.Paragraph("Your XML editor can show the same texts while you write: see [Connect an editor](Start-a-content-mod.md#connect-an-editor).");
             page.Paragraph("What is said under *If it has a mistake* is also true for a mistake in one of the attributes, unless that attribute says something else.");
             page.Table(new[] { "Element", "What it is" }, _names.SelectMany(parts => parts).Select(p => new[]

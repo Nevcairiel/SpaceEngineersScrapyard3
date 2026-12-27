@@ -1,7 +1,7 @@
 # Commands
 
-You type commands into the game's chat. All of them start with `/sy`, and only an admin can use them. Nobody else sees
-your command or its answer.
+You type commands into the game's chat. All of them start with `/sy`, and only players with the rank Admin or Owner can
+use them. If you play alone or host the world, you are the Owner. Nobody else sees your command or its answer.
 
 `/sy help`, or just `/sy`, lists all commands with their options. [All commands](All-commands.md) also explains each
 option.
@@ -29,6 +29,7 @@ into a text editor. Each line begins with the id of the mod, a `/` and the id of
 
 - The part after the `/` is enough, unless two mods have the same id. So you can write `/sy theme Farm` or
   `/sy theme ScrapyardExample/Farm`.
+- The ids on these pages, such as `Farm` or `My Hangar`, are only examples. Use the ids from your own list.
 - Upper and lower case matter.
 - If an id has spaces, put it in double quotes: `/sy structure "My Hangar"`, or with the mod
   `/sy structure "MyMod/My Hangar"`. Do the same if the id is a word that the commands use, such as `here`, `seed` or

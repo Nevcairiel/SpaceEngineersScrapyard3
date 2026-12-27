@@ -160,6 +160,8 @@ your theme.
 
 ## Static and dynamic grids
 
+A static grid is a station. All other grids, such as vehicles, are dynamic grids.
+
 **The prefab decides which grid is static.** The base of a building is a station. Everything that is joined to it by
 rotors, hinges, pistons or wheels stays dynamic. A vehicle has no static grid.
 

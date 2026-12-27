@@ -2,7 +2,7 @@
 
 <!-- Made from the schema of the content by projects/ContentSchema. Don't edit it here. -->
 
-Every element that you can write in a content file, with its attributes. This page is for looking things up. To begin, read [Start a content mod](Start-a-content-mod.md). [Home](Home.md#words) explains words such as *slot* and *dynamic grid*, and [Structures](Structures.md#the-pivot-and-the-box) what the *box* and the *pivot* of a grid are.
+Every element that you can write in a content file, with its attributes. This page is for looking things up. To begin, read [Start a content mod](Start-a-content-mod.md). The [glossary](Home.md#glossary) explains words such as *slot* and *parent*. [Structures](Structures.md) explains [the *box* and the *pivot*](Structures.md#the-pivot-and-the-box) of a grid, and [static and dynamic grids](Structures.md#static-and-dynamic-grids).
 
 Your XML editor can show the same texts while you write: see [Connect an editor](Start-a-content-mod.md#connect-an-editor).
 

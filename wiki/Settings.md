@@ -38,6 +38,7 @@ On your own PC     %AppData%\SpaceEngineers\Saves\<your Steam id>\My World\Stora
 - A decimal number can have a point with digits on both sides, and an exponent such as `1e3`. It can't have a sign in
   front or separators such as spaces or commas. A number so small that it would become 0 isn't accepted.
 - Spaces and line breaks around a value don't matter.
+- Many times are in ticks. 60 ticks are one second at full simulation speed. On a slower server they take longer.
 - A value is plain text. With an attribute, a comment, another element or anything like `&…;` inside, the setting is
   invalid.
 - Write the names of groups and settings exactly as in the file, with the same upper and lower case. In chat, upper and
