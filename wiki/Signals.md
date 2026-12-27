@@ -1,51 +1,35 @@
 # Signals
 
-A signal is a marker on the HUD that leads players to a cluster nobody has visited yet. Signals are off by default.
+A signal is a marker on the HUD that leads players to a cluster nobody has visited yet. Signals are off by default. Turn
+them on with:
 
-- `/sy settings Signals.Enabled true` turns them on, and `false` turns them off. This works at once and is saved, so it
-  also counts after a restart. Nobody has to join again.
-- A marker shows for only a few seconds at a time. So it can take about 15 seconds until you see the first one.
+```text
+/sy settings Signals.Enabled true
+```
 
-**What a player sees.** Every such cluster within 8 km (`Signals.VisibleRange`) shows a marker for 3 seconds, once every
-15 seconds. The marker is a coloured dot with the distance below it. When the player looks near it, the name shows above
-it. If the cluster isn't in view, an arrow with the distance shows at the edge of the screen. The markers aren't GPS
-entries.
+A marker shows its distance, and its name when you look near it. It isn't a GPS entry.
 
-- They show with the full and the light HUD, but not when the HUD is hidden (Tab). They stay behind the terminal and the
-  Esc menu.
-- The distance is measured from the camera in use. So with the camera of a ship steered from far away, you can see a
-  marker that is more than 8 km from your character.
-- A dead player sees no markers until they respawn.
-- Some clusters have no marker: those whose author turned the signal off, and structures that an admin placed alone.
+| What | Default | Setting |
+| --- | --- | --- |
+| Players see markers up to this distance | 8 km | `Signals.VisibleRange` |
+| A cluster counts as visited when a player gets this close | 2 km | `Signals.DiscoveryRange` |
+| A marker shows once in this time | 15 seconds | `Signals.IntervalSeconds` |
+| It shows for this long | 3 seconds | `Signals.VisibleSeconds` |
 
-**What removes a marker.** When a player gets within 2 km of the edge of the cluster (`Signals.DiscoveryRange`), the
-cluster counts as visited. Its marker is then gone for everybody and for good, also after a restart. So be careful with
-[a larger range](Settings.md#change-settings-in-chat).
+When a player gets close enough, the marker is gone for everybody and for good. This also happens while signals are off.
+So be careful with [a larger range](Settings.md#change-settings-in-chat).
 
-- It also counts if the player stands still, sits in a cockpit or is in a safe zone.
-- **It also counts while signals are off.** Such a cluster shows no marker when you turn signals on later.
-- A ship steered from far away doesn't count, and neither does the spectator camera of an admin.
-- The players are checked every 2 seconds. If somebody flies through the range between two checks, it isn't noticed.
-- The marker also disappears when the cluster ends.
+Some clusters never have a marker: those whose author turned it off, and structures that an admin placed alone.
 
-**A cluster that you place near yourself shows no marker,** because it counts as visited at once. To see one:
+A cluster that you place near yourself counts as visited at once. To see its marker, place it more than 2 km from every
+player, such as at a [GPS entry](Commands.md#place-a-cluster) you made before.
 
-1. Make a GPS entry where you stand.
-2. Go at least 3 km away from it. No other player may be near it.
-3. Place a theme there [with `at`](Commands.md#place-a-cluster).
-4. Look at it from within 8 km.
+If a signal stays after the visit, it is a beacon that belongs to the cluster. Switch it off or grind it down.
 
-**If a marker is missing,** the cluster can also be too far away or gone. `/sy clusters` lists the clusters that are
-there.
+If the markers are beside their place, the game's option "UI scale" is below 100 %. A mod can't correct this.
 
-**If a signal stays after the visit,** it can be a beacon that belongs to the cluster. The game shows it with a text of
-its own, as long as the beacon works. Switch the beacon off or grind it down.
-
-**If the markers aren't quite in the right place,** look at the option "UI scale" in the game. Below 100 %, the markers
-are closer to the middle of the screen than they should be. At 70 %, they are off by 30 % of their distance from the
-middle. Straight ahead they are right. A mod can't correct this, so set the option to 100 %.
-
-**If there are no markers at all,** though signals are on, look in the logs:
+If you see no markers at all, look at `/sy clusters`. There may be no unvisited cluster near you. The log can also have
+one of these messages:
 
 | Message | What it means and what to do |
 | --- | --- |

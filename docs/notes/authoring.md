@@ -909,7 +909,7 @@ own.
 ## Clipboard precision
 
 After an exact export succeeded, `MeasureClient` asks `PinXml.Clipboard` for a shorter text. The rule for authors is in
-the wiki under [Precision of copied pins](../../wiki/Measure-a-build.md#precision-of-copied-pins).
+the wiki under [A Yaw or both axes](../../wiki/Measure-a-build.md#a-yaw-or-both-axes).
 
 - It rounds the original doubles, ties to even, to three decimals for offsets and four for directions and yaw. A yaw
   that rounds to 360° becomes 0. The text is read back with `DefinitionBuilder.Pinned`.
