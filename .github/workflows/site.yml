@@ -7,8 +7,8 @@ on:
   workflow_dispatch:
     inputs:
       commit:
-        description: The commit that was uploaded to the Workshop
-        required: true
+        description: Where to take the schema from. Only change it if master is ahead of the mod on the Workshop
+        default: master
 
 permissions:
   contents: read

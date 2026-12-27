@@ -122,7 +122,7 @@ How to upload is in the [readme of the upload tool](../projects/WorkshopUpload/R
 3. Let the player server and an unchanged client download the item. Compare the hashes of the files on both sides with
    the manifest, the `.sbcB5` files too. **A stale copy makes the test invalid.** The client can still have
    an old copy, or load a mod of the same name from its local `Mods` folder. Look in its log which path it loaded.
-4. After an update of the release item, [publish the schema](#the-schema-on-the-web) of the same commit.
+4. After an update of the release item, [publish the schema](#the-schema-on-the-web).
 
 The dedicated server signs in to Steam anonymously and can download an Unlisted item by its id. Mask account ids in
 saved output.
@@ -130,14 +130,14 @@ saved output.
 ### The schema on the web
 
 Authors name `https://scrapyard3.1f0.de/v1/Scrapyard.xsd` in their files. A GitHub Action, `.github/workflows/site.yml`,
-publishes it with the start page in `site`. It only runs when it is started, with the commit that `stage` printed for
-the package:
+publishes it with the start page in `site`, both from `master`. It only runs when it is started, on GitHub under Actions
+or with:
 
-    gh workflow run site.yml -f commit=<commit>
+    gh workflow run site.yml
 
 - **Not with every push,** as an editor would then suggest what the mod on the Workshop doesn't know yet.
-- The commit has to be pushed, and its id be given in full. The start page is always the one on `master`, so run it also
-  after a change to that.
+- If `master` is already ahead of the uploaded mod, add `-f commit=<commit>` with the full id that `stage` printed.
+- Run it also after a change to the start page.
 - The domain is set in the Pages settings of the repository, and a CNAME of `1f0.de` points to `nevcairiel.github.io`.
   Cloudflare's proxy stays off for it.
 
