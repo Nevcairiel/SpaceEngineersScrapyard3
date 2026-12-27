@@ -21,8 +21,8 @@ So be careful with [a larger range](Settings.md#change-settings-in-chat).
 
 Some clusters never have a marker: those whose author turned it off, and structures that an admin placed alone.
 
-A cluster that you place near yourself counts as visited at once. To see its marker, place it more than 2 km from every
-player, such as at a [GPS entry](Commands.md#place-a-cluster) you made before.
+A cluster that you place near yourself counts as visited at once. To see its marker, place it 3 to 8 km away, such as at
+a [GPS entry](Commands.md#place-a-cluster) you made before. No other player may be near it.
 
 If a signal stays after the visit, it is a beacon that belongs to the cluster. Switch it off or grind it down.
 

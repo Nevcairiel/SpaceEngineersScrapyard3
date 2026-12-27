@@ -69,10 +69,11 @@ For ten minutes after a cluster has ended, no new one spawns there, and it still
 The faction that owns the clusters is part of the content mod. If there is a problem with it, its themes are disabled
 and the log has an error with its tag.
 
-- **It is missing:** the world has reached its limit on factions (`MaxFactionsCount`). Raise it or remove a faction, and
-  load the world again.
+- **It is missing:** the world may have reached its limit on factions (`MaxFactionsCount`). Raise it or remove a
+  faction, and load the world again. If that doesn't help, tell the author of the content.
 - **It has no founder:** somebody used "Remove owner" in the grid list of the admin screen on a grid of a cluster. Never
-  do that, because it also removes the founder. Load a backup from before.
+  do that, because it also removes the founder. New clusters then have no owner, often without an error. Load a backup
+  from before.
 - **Its founder is a player:** a faction of players has the same tag, so change theirs. Or a player has taken over the
   mod's faction. Kick all its members, and the game removes it. In both cases, load the world again, and the game
   creates the faction anew.

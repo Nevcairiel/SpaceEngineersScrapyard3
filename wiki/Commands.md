@@ -82,10 +82,10 @@ planet.
 
 - `#3` is the id of the cluster.
 - `19 grids with subgrids` can be more than `/sy theme` said, because every subgrid counts.
-- `12 counting` is how many of them [still count for the cluster](Clusters.md#how-long-clusters-stay). At 0, it has
-  ended.
+- `12 counting` is how many of them [still count for the cluster](Clusters.md#how-long-clusters-stay). When none counts
+  any more, it has ended and leaves the list.
 - `523 m NE` is the distance and the direction, as in the mod HUD Compass.
-- `spawning` or `[loot due]` at the end means that it isn't complete yet.
+- `[loot due]` before the name or `spawning` at the end means that it isn't complete yet.
 
 `/sy repeat 3 here` places the cluster with the id 3 again, ahead of you. Without `here` or `at`, it uses the old place,
 even if the old cluster is still there.
@@ -96,7 +96,8 @@ placed it, or in the [world log](Logs-and-messages.md#logs) if debug was on.
 ## Remove a cluster
 
 There is no command for it. Go there with the help of `/sy clusters`, and delete its grids with the creative tools (Ctrl +
-X). When `/sy clusters` no longer lists it, you have them all.
+X). Look around before you leave: the cluster can already be off the list while fences, roads or grids that a player
+owns are still there.
 
 You can also use the grid list of the admin screen. It shows the names from the prefabs, not the ids. **Don't use
 "Remove owner" there,** because it [breaks the faction](Clusters.md#factions-and-block-limits).
@@ -119,8 +120,8 @@ You: 4210/6000 m, cooldown 87 s
 - `travel point on another planet`: this counts as far enough.
 - `looking for a place` or `spawning`: your next cluster is on its way.
 - `cooldown 87 s`: the pause after your last cluster.
-- `attempt open` and `retry not before 42 s`: there was no good place on this ground. The director tries again without
-  more travel.
+- `retry not before 42 s`: the last attempt failed. With `attempt open`, there was no good place, and the director tries
+  again without more travel. Without it, there are mostly enough clusters around you already.
 - `waiting for a placement slot`: the director is placing a cluster for somebody else first.
 - `in a safe zone`, `not on a planet` or `dead`: why you get no cluster at the moment.
 - `last: …`: how the last attempt ended. Only in `/sy diagnostics`.

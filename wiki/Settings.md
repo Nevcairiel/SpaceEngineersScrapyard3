@@ -13,7 +13,8 @@ The answer says when the change counts. Mostly this is the next load of the worl
 and `Logging.Debug` count at once, the other `Signals` settings after about 2 seconds.
 
 **You can't undo a larger `Signals.DiscoveryRange`.** Every cluster with a player within the new range counts as
-visited, and never shows its marker again. Only a backup of the world brings them back.
+visited, and never shows its marker again. Only a backup of the world brings them back. Set the range back in the
+settings file before you load it, because the backup doesn't include that file.
 
 The brackets after a value say where it is from:
 
