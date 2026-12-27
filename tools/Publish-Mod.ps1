@@ -38,6 +38,10 @@
     For update and submit-empty: the item's preview image, a JPG, PNG or GIF under 1 MB. Without
     it the item keeps the one it has.
 
+.PARAMETER ChangeNote
+    For update and submit-empty: a text file in UTF-8 with what players read about this update
+    under Change Notes. Without it the note of the update stays empty.
+
 .EXAMPLE
     powershell -File tools\Publish-Mod.ps1 -Mode stage -Mod mods\ScrapyardCore -Package C:\Temp\Core
 .EXAMPLE
@@ -52,7 +56,8 @@ param(
     [string] $Id,
     [string] $Title,
     [string] $Description,
-    [string] $Preview
+    [string] $Preview,
+    [string] $ChangeNote
 )
 
 $ErrorActionPreference = 'Stop'
@@ -142,8 +147,9 @@ if ($Mode -in 'update', 'submit-empty' -and (Get-Process -Name 'Torch.Server' -E
     Exit-Refused 'a Torch server runs'
 }
 if ($Preview) { $Preview = Get-FullPath $Preview }
+if ($ChangeNote) { $ChangeNote = Get-FullPath $ChangeNote }
 $options = @('--package', $Package, '--manifest', $Approved)
-foreach ($option in @('--id', $Id), @('--title', $Title), @('--description', $Description), @('--preview', $Preview)) {
+foreach ($option in @('--id', $Id), @('--title', $Title), @('--description', $Description), @('--preview', $Preview), @('--change-note', $ChangeNote)) {
     # PowerShell 5 would pass both on wrongly.
     if ($option[1].Contains('"') -or $option[1].EndsWith('\')) { Exit-Refused "no quotes and no \ at the end in $($option[0])" }
     if ($option[1]) { $options += $option }

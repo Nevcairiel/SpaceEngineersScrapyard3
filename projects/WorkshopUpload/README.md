@@ -34,7 +34,11 @@ as `C:\Temp\Core`.
 
        powershell -File tools\Publish-Mod.ps1 -Mode verify -Package <package> -Approved <SHA-256> -Id <id> -Title "<title>"
 
-4. Upload it with the same command and `-Mode update`. The last line must be `Verified item <id> Unlisted`.
+4. Write what players should know about the update into a text file in UTF-8. Steam shows it under Change Notes, and it
+   can have line breaks, quotes and [Steam's
+   formatting](https://steamcommunity.com/comment/Recommendation/formattinghelp).
+5. Upload the package with the same command, `-Mode update` and `-ChangeNote <text file>`. The last line must be
+   `Verified item <id> Unlisted`. Without `-ChangeNote` the note of this update stays empty.
 
 With `-Description "<text>"` an update also replaces the description. Without it the item keeps its own.
 `-Preview <image>` does the same for the preview image: a JPG, PNG or GIF
@@ -61,7 +65,7 @@ With `-Description "<text>"` an update also replaces the description. Without it
 | `stage` | Makes the package with the `.sbcB5` files of its prefabs, and its manifest, then `inspect` | `-Mod` |
 | `inspect` | Compares the package with its manifest. Every mode does this first | `-Approved` |
 | `verify` | Reads the item: id, game, owner, title, tag `mod`, Unlisted. Prints when it was last updated. It says nothing about the content | `-Approved -Id -Title` |
-| `update` | `verify`, then submits visibility, tag, title, description and preview image if given, and content, then `verify` again | `-Approved -Id -Title` |
+| `update` | `verify`, then submits visibility, tag, title, description and preview image if given, and content, with the change note, then `verify` again | `-Approved -Id -Title` |
 | `preflight` | For a new item: none of the owner's items has the title, and none is without one | `-Approved -Title` |
 | `allocate` | `preflight`, then makes an empty item. Uploads nothing | `-Approved -Title` |
 | `submit-empty` | The first submission, only for an own item without title and content | `-Approved -Id -Title -Description` |

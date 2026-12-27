@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using Steamworks;
 
@@ -16,7 +17,7 @@ namespace Scrapyard.Workshop
     /// </summary>
     internal static class Program
     {
-        private const string Usage = "WorkshopUpload <mode> --package <folder> --manifest <SHA-256> [--title <title>] [--id <item>] [--description <text>] [--preview <image>]";
+        private const string Usage = "WorkshopUpload <mode> --package <folder> --manifest <SHA-256> [--title <title>] [--id <item>] [--description <text>] [--preview <image>] [--change-note <text file>]";
         private const ERemoteStoragePublishedFileVisibility Unlisted =
             ERemoteStoragePublishedFileVisibility.k_ERemoteStoragePublishedFileVisibilityUnlisted;
         private const string AgreementNeeded = "Workshop agreement needed";
@@ -32,6 +33,8 @@ namespace Scrapyard.Workshop
         private static string _description;
         /// <summary>Null leaves the item's preview image as it is.</summary>
         private static string _preview;
+        /// <summary>What players read under Change Notes. Null leaves the note of this update empty.</summary>
+        private static string _changeNote;
 
         private static int Main(string[] args)
         {
@@ -55,7 +58,7 @@ namespace Scrapyard.Workshop
             var options = new Dictionary<string, string>();
             for (int i = 1; i < args.Length; i += 2)
             {
-                Check(new[] { "--package", "--manifest", "--title", "--id", "--description", "--preview" }.Contains(args[i]) && !options.ContainsKey(args[i]), Usage);
+                Check(new[] { "--package", "--manifest", "--title", "--id", "--description", "--preview", "--change-note" }.Contains(args[i]) && !options.ContainsKey(args[i]), Usage);
                 options[args[i]] = args[i + 1];
             }
             string Option(string name) => options.TryGetValue(name, out var value) && !string.IsNullOrWhiteSpace(value) ? value : null;
@@ -75,6 +78,15 @@ namespace Scrapyard.Workshop
                 _preview = Path.GetFullPath(_preview);
                 Check(File.Exists(_preview), "No such image: " + _preview);
                 Check(new FileInfo(_preview).Length < 1024 * 1024, "The image is not under 1 MB, Steam's limit");
+            }
+            string noteFile = Option("--change-note");
+            if (noteFile != null)
+            {
+                Check(mode == "update" || mode == "submit-empty", mode + " takes no --change-note");
+                _changeNote = File.ReadAllText(Path.GetFullPath(noteFile)).Replace("\r\n", "\n").Trim();
+                Check(_changeNote.Length > 0, "The change note is empty");
+                Check(Encoding.UTF8.GetByteCount(_changeNote) < Constants.k_cchPublishedDocumentChangeDescriptionMax,
+                    "The change note is not under " + Constants.k_cchPublishedDocumentChangeDescriptionMax + " bytes, Steam's limit");
             }
             bool creates = mode == "preflight" || mode == "allocate";
             var id = PublishedFileId_t.Invalid;
@@ -239,9 +251,10 @@ namespace Scrapyard.Workshop
             Check(SteamUGC.SetItemTitle(edit, _title), "Title refused");
             if (_description != null) Check(SteamUGC.SetItemDescription(edit, _description), "Description refused");
             if (_preview != null) Check(SteamUGC.SetItemPreview(edit, _preview), "Preview image refused");
+            Console.WriteLine(_changeNote == null ? "No change note" : "Change note:\n" + _changeNote);
             InspectPackage();
             Check(SteamUGC.SetItemContent(edit, _package), "Content refused");
-            var sent = Await<SubmitItemUpdateResult_t>(SteamUGC.SubmitItemUpdate(edit, null));
+            var sent = Await<SubmitItemUpdateResult_t>(SteamUGC.SubmitItemUpdate(edit, _changeNote));
             Check(sent.m_eResult == EResult.k_EResultOK && sent.m_nPublishedFileId == id, "Submit: " + sent.m_eResult);
             Check(!sent.m_bUserNeedsToAcceptWorkshopLegalAgreement, AgreementNeeded);
             Verify(id);

@@ -103,8 +103,8 @@ How to upload is in the [readme of the upload tool](../projects/WorkshopUpload/R
 
 ### Rules
 
-- **Hendrik approves each upload:** the exact package and the exact target item. He also decides after a creation that
-  may have failed whether another one is made.
+- **Hendrik approves each upload:** the exact package, the exact target item and the change note. He also decides after
+  a creation that may have failed whether another one is made.
 - **Always update these items, never create a replacement.**
 - **An item is Unlisted (value 3) from its very first submission.** Never publish it with another visibility first. If
   no tool can guarantee that, stop before the upload and ask Hendrik. Anyone with the link can open an Unlisted item,
@@ -117,12 +117,16 @@ How to upload is in the [readme of the upload tool](../projects/WorkshopUpload/R
 
 ### Around an update
 
-1. Show Hendrik the list of files that `stage` printed and the target, and wait for the approval.
-2. Stop the player server before `update`.
-3. Let the player server and an unchanged client download the item. Compare the hashes of the files on both sides with
-   the manifest, the `.sbcB5` files too. **A stale copy makes the test invalid.** The client can still have
-   an old copy, or load a mod of the same name from its local `Mods` folder. Look in its log which path it loaded.
-4. After an update of the release item, [publish the schema](#the-schema-on-the-web).
+1. Write a simple change note for the players and admins: a few short sentences or a short list on what is different for
+   them since the last upload, in the words of the wiki. Leave out the code, the tests and this project. If nothing
+   changes in play, say so. An update of a test item needs none.
+2. Show Hendrik the change note, the list of files that `stage` printed and the target, and wait for the approval of all
+   three.
+3. Stop the player server before `update`.
+4. Let the player server and an unchanged client download the item. Compare the hashes of the files on both sides with
+   the manifest, the `.sbcB5` files too. **A stale copy makes the test invalid.** The client can still have an old copy,
+   or load a mod of the same name from its local `Mods` folder. Look in its log which path it loaded.
+5. After an update of the release item, [publish the schema](#the-schema-on-the-web).
 
 The dedicated server signs in to Steam anonymously and can download an Unlisted item by its id. Mask account ids in
 saved output.
