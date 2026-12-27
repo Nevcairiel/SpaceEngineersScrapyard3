@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Xml;
 using System.Xml.Linq;
 using System.Xml.Schema;
@@ -64,9 +65,14 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(new[] { "ScrapyardManifest", "ScrapyardContent" }, schema.Elements(xs + "element").Select(x => (string)x.Attribute("name")));
             foreach (var declaration in schema.Descendants().Where(x => x.Name == xs + "attribute" || x.Name == xs + "element"))
             {
-                var description = declaration.Element(xs + "annotation")?.Element(xs + "documentation")?.Value;
-                Assert.False(string.IsNullOrWhiteSpace(description));
-                Assert.Contains("example", description, StringComparison.OrdinalIgnoreCase);
+                var paragraphs = declaration.Element(xs + "annotation").Elements(xs + "documentation").Select(x => x.Value).ToList();
+                Assert.DoesNotContain(paragraphs, string.IsNullOrWhiteSpace);
+                Assert.InRange(paragraphs.Count, 4, 6);
+                Assert.Contains("example", paragraphs.Last(), StringComparison.OrdinalIgnoreCase);
+                // The editor takes them for HTML: a tag would vanish.
+                Assert.DoesNotContain(paragraphs, p => p.Contains("<"));
+                if (declaration.Name == xs + "element")
+                    Assert.Contains(": <" + (string)declaration.Attribute("name"), WebUtility.HtmlDecode(paragraphs.Last()));
                 Assert.Null(declaration.Attribute("default"));
                 Assert.Null(declaration.Attribute("fixed"));
             }

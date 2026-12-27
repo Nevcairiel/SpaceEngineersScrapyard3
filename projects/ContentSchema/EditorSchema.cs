@@ -42,15 +42,19 @@ namespace Scrapyard.Authoring
 
         private static string TypeName(SchemaElement e) => e.ExampleKey.Replace('/', '_') + "Type";
 
-        private static XElement Note(params string[] parts) =>
-            new XElement(Xs + "annotation", new XElement(Xs + "documentation", SchemaText.Join(parts)));
+        // An editor may run the lines of one text together, but shows several as paragraphs.
+        private static XElement Note(params string[] paragraphs) =>
+            new XElement(Xs + "annotation", paragraphs.Where(p => !string.IsNullOrEmpty(p)).Select(p => new XElement(Xs + "documentation", p)));
+
+        // Visual Studio Code takes a text for HTML and drops every tag in it, so this one is escaped twice.
+        private static string Tags(string xml) => xml.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
 
         private XElement Declaration(SchemaElement e, bool inChoice)
         {
             string sample = _examples[e.ExampleKey];
             // A whole manifest may span pages. Show its actual opening tag in the editor.
-            string example = e.Parent == null ? "Example of its first line: " + sample.Substring(0, sample.IndexOf('>') + 1)
-                : "Example: " + sample;
+            string example = e.Parent == null ? "Example of its first line: " + Tags(sample.Substring(0, sample.IndexOf('>') + 1))
+                : "Example: " + Tags(sample);
             var node = new XElement(Xs + "element", new XAttribute("name", e.Name), new XAttribute("type", TypeName(e)),
                 Note(e.Purpose, SchemaText.Join(e.Constraints, e.Repeatable ? SchemaText.Repeatable : null),
                     Omitted(e.Omission), Mistaken(e.Invalid), example));

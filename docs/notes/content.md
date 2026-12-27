@@ -277,9 +277,15 @@ wrong colour of a marker.) These rules follow from that and look like gaps:
   visible in the XSD, with an "Ignored example".
 - A text that may not be empty gets a minimum length. `Loot` and `Processing` may be empty, as that clears what they
   would inherit.
+- **Each part of a description is an `xs:documentation` of its own.** The extension "XML" by Red Hat for Visual Studio
+  Code turns every line break and indentation in one into a single space, but shows several as paragraphs.
+- **The tags of an example are escaped twice,** as that extension takes the text for HTML and drops what looks like a
+  tag. An editor that shows the text as it is then shows `&lt;`. So the other texts name an element without its
+  brackets.
 
 Both the .NET validator and the Xerces of Java 21 accepted the example documents (checked on an earlier state of the
-schema). It was not tried in the window of an XML editor.
+schema). The descriptions were read as that extension gives them, by asking its language server (0.40.1) for the texts of
+a file. Nobody has looked at them in the window of an editor.
 
 ### The reference of the wiki
 
