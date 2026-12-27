@@ -78,7 +78,7 @@ Some things to know:
   mods and admins use it. If two mods in a world have the same one, only the first is used.
 - A small mod can have everything in the manifest, below `Defaults`.
 - A dedicated server only accepts mods from the Workshop. When you publish yours, add Scrapyard as a required item, and
-  every other mod that you use.
+  every other mod that you use. Also [include the `.sbcB5` files](#include-the-sbcb5-files) of your prefabs.
 
 ## From a build to a prefab
 
@@ -97,6 +97,19 @@ The game can export a build as a prefab. Do this in a creative world that you pl
 - Undock a parked vehicle before you copy the building, and make a prefab of its own from it.
 - If you change the build later, export it again and replace the file in your mod. Then [delete the `.sbcB5` beside
   it](Try-your-content.md#when-a-changed-prefab-is-ignored).
+
+### Include the `.sbcB5` files
+
+When the game reads a prefab for the first time, it writes a `.sbcB5` file beside it. From then on it takes the build
+from that file. An update of your mod doesn't remove it, so whoever already has your mod would keep the old prefab. If
+your mod includes these files, Steam replaces them with the update.
+
+Do this each time before you publish:
+
+1. Delete all `.sbcB5` files in the `Data\Prefabs` folder of your mod.
+2. Load a world that you play alone, with Scrapyard and the local copy of your mod. Scrapyard reads every prefab that a
+   structure uses, and the game writes the files again.
+3. Check that each of these prefabs has its `.sbcB5` file, and publish them with the mod.
 
 ## Ship a faction for your clusters
 

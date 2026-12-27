@@ -285,6 +285,10 @@ short one. The table has the longest tick of each creation, without the first us
 - **The game keeps a binary copy of each file** next to it (`<file>.sbcB5`) and reads that from then on. It does not
   compare dates. So an edited `.sbc` is ignored while its copy exists. The mod folders are links into the repository, so
   the copies appear there. `tools/Run-Tests.ps1` and `tools/Check-Content.ps1` delete them before a run.
+- **An update from the Workshop doesn't remove these copies** (from Hendrik, not tested here). Whoever had the mod
+  before keeps the old prefab, unless the mod includes the copies, as Steam then replaces them. The game's own
+  publishing leaves them in the upload (read: `MyWorkshop` filters by extension, and `.sbcB5` isn't in its list). What
+  an author does about it is in [the wiki](../../wiki/Start-a-content-mod.md#include-the-sbcb5-files).
 - Reading a prefab on a background thread is fine: the game's own `SpawnPrefab` does it, and the engine does it in every
   spawn.
 
