@@ -119,7 +119,7 @@ How to upload is in the [readme of the upload tool](../projects/WorkshopUpload/R
 
 1. Write a simple change note for the players and admins: a few short sentences or a short list on what is different for
    them since the last upload, in the words of the wiki. Leave out the code, the tests and this project. If nothing
-   changes in play, say so. An update of a test item needs none.
+   changes in play, say so.
 2. Show Hendrik the change note, the list of files that `stage` printed and the target, and wait for the approval of all
    three.
 3. Stop the player server before `update`.

@@ -83,7 +83,8 @@ namespace Scrapyard.Workshop
             if (noteFile != null)
             {
                 Check(mode == "update" || mode == "submit-empty", mode + " takes no --change-note");
-                _changeNote = File.ReadAllText(Path.GetFullPath(noteFile)).Replace("\r\n", "\n").Trim();
+                // Throws at what isn't UTF-8, as players would see broken characters otherwise.
+                _changeNote = File.ReadAllText(Path.GetFullPath(noteFile), new UTF8Encoding(false, true)).Replace("\r\n", "\n").Trim();
                 Check(_changeNote.Length > 0, "The change note is empty");
                 Check(Encoding.UTF8.GetByteCount(_changeNote) < Constants.k_cchPublishedDocumentChangeDescriptionMax,
                     "The change note is not under " + Constants.k_cchPublishedDocumentChangeDescriptionMax + " bytes, Steam's limit");
