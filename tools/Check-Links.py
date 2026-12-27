@@ -24,6 +24,8 @@ REPOS = {"SY": ROOT, "SY-Content": os.path.join(os.path.dirname(ROOT), "SY-Conte
 HOSTED = {"SpaceEngineersScrapyard3": "SY", "SpaceEngineersScrapyard3Conversion": "SY-Content"}
 WIKI = "wiki/"
 SIDEBAR = WIKI + "_Sidebar.md"
+# The wiki shows these around every page. They have no title and aren't in the sidebar.
+AROUND = (SIDEBAR, WIKI + "_Footer.md")
 # The only links tools/Publish-Wiki.py takes.
 WIKI_LINK = r"https?://.*|#[\w-]+|[\w-]+\.md(#[\w-]+)?"
 # Runs of backticks of the same length. Code in a line can wrap, but not past an empty line.
@@ -94,7 +96,7 @@ def page_faults(pages):
         plain = without_code(text)
         for found in re.finditer(r"\[\[", plain):
             yield path, plain.count("\n", 0, found.start()) + 1, "[[ makes a link of its own in the wiki"
-        if path == SIDEBAR:
+        if path in AROUND:
             continue
         if text.split("\n")[0] != "# " + title(path):
             yield path, 1, "the first line isn't the title '# %s'" % title(path)
