@@ -128,8 +128,8 @@ measure again.
 
 ## Measure a wheeled vehicle
 
-Wait until its suspension has settled. Then save the blueprint for its prefab and measure the vehicle, without moving it
-in between.
+Wait until its suspension has settled. Then [export its prefab](Start-a-content-mod.md#from-a-build-to-a-prefab) and
+measure the vehicle, without moving it in between.
 
 Leave room above it, because it can bounce when it spawns, with large wheels by up to half a metre. A positive `y` in
 the `Min` of its `Footprint` puts its wheels into the ground.

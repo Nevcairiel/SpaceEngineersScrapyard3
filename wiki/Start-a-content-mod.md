@@ -82,29 +82,18 @@ Some things to know:
 
 ## From a build to a prefab
 
-The game can't save a prefab, but a blueprint is almost one. For each building or vehicle:
+The game can export a build as a prefab. Do this in a creative world that you play alone:
 
-1. Save it as a blueprint with Ctrl + B. You find it as `bp.sbc` in `%AppData%\SpaceEngineers\Blueprints\local\<name>`.
-   If you save it again, the game makes a new folder, such as `<name>_1`.
-2. Copy only this file into the `Data\Prefabs` folder of your mod, and give it another name, such as `Silo.sbc`.
-3. Open it in a text editor and change its beginning and its end as below. `Subtype` is the name of the prefab.
+1. Give the grid the name that the prefab should have, such as `My Silo`. You can change it in the terminal under Info.
+2. Aim at the grid and press Ctrl + C.
+3. Press F11 and choose "Export clipboard to file".
+4. Move the file from `%AppData%\SpaceEngineers\Export` into the `Data\Prefabs` folder of your mod.
 
-| Line in the blueprint | Line in the prefab |
-| --- | --- |
-| `<ShipBlueprints>` | `<Prefabs>` |
-| `<ShipBlueprint xsi:type="MyObjectBuilder_ShipBlueprintDefinition">` | `<Prefab xsi:type="MyObjectBuilder_PrefabDefinition">` |
-| `<Id Type="MyObjectBuilder_ShipBlueprintDefinition" Subtype="…" />` | `<Id Type="MyObjectBuilder_PrefabDefinition" Subtype="My Silo" />` |
-| `<DisplayName>…</DisplayName>` | Delete it. It has your name |
-| `<DLC>…</DLC>`, if there is one | Leave it as it is |
-| Everything between `</CubeGrids>` and `</ShipBlueprint>` | Delete it. It has your Steam ID |
-| `</ShipBlueprint>` | `</Prefab>` |
-| `</ShipBlueprints>` | `</Prefabs>` |
-
-- Everything between `<CubeGrids>` and `</CubeGrids>` stays as it is.
 - Save buildings, fences and roads as stations. Save vehicles, wrecks and barrels as ships.
-- Wheels, rotors and pistons are saved with the build, and so is what is docked to a connector. Undock a parked vehicle
-  first and make a prefab of its own from it.
-- If you change the file later, [delete the `.sbcB5` beside it](Try-your-content.md#when-a-changed-prefab-is-ignored).
+- Wheels, rotors and pistons are exported with the build, and so is what is docked to a connector. Undock a parked
+  vehicle first and make a prefab of its own from it.
+- If you change the build later, export it again and replace the file in your mod. Then [delete the `.sbcB5` beside
+  it](Try-your-content.md#when-a-changed-prefab-is-ignored).
 
 ## Ship a faction for your clusters
 

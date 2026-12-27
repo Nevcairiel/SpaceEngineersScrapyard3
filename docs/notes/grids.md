@@ -960,9 +960,14 @@ Read in the game's code unless it says otherwise:
     or without a static one the grid with the most blocks (`OrientationPick.MainGrid`). These can be two different
     grids. Then the main grid keeps its old name, and the tool suggests no definition for it by the new one.
   - The file holds the account name and the Steam ID of who saved it. Remove both before a blueprint is committed.
-- **A blueprint becomes a prefab by its first and last lines,** as the wiki [tells
-  authors](../../wiki/Start-a-content-mod.md#from-a-build-to-a-prefab). The game's own XML serializer read such a file
-  with all its blocks, with and without the lines after `</CubeGrids>`. None of it was spawned in a world.
+- **The game exports a prefab itself** (`MyGuiScreenDebugOfficial.SavePrefab`, `MyPrefabManager.SavePrefabToPath`, read,
+  not tried): F11 and "Export clipboard to file" after Ctrl + C, as the wiki [tells
+  authors](../../wiki/Start-a-content-mod.md#from-a-build-to-a-prefab).
+  - The prefab gets the name of the first copied grid, without the characters a file name can't have. The order of the
+    grids is that of a blueprint. A second export counts up the file name, but not the name of the prefab.
+  - It sets the owner and the builder of each block to 0. Unlike a blueprint, it has neither the account name nor the
+    Steam ID.
+  - F11 does nothing in multiplayer (`MyDX9Gui.SwitchModDebugScreen`).
 
 ## Faction
 
