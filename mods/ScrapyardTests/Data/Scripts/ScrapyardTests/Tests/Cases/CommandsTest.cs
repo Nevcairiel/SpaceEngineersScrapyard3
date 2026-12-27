@@ -949,7 +949,7 @@ namespace Scrapyard.Tests.Cases
                 yield break;
             }
 
-            var settings = new DirectorSettings { MaxCandidatesPerJob = 200 };
+            var settings = new DirectorSettings { MaxCandidatesPerJob = 200, MaxSpawnDistance = 10000 };
             var counting = new CountingWorld();
             Director director = OwnDirector(counting, settings);
             director.Enabled = false;
