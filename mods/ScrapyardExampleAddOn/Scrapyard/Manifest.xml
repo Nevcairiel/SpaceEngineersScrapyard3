@@ -1,48 +1,64 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  A small add-on for the example content mod: it adds to that mod's content and builds on
-  it. What belongs to another mod is named with that mod's id in front, as in
-  "ScrapyardExample/Farm". A name without a mod id always means this mod's own.
+  A small add-on for the example content mod. It adds to the content of that mod, and also uses it
+  for content of its own.
+
+  To name something from another mod, write the id of that mod in front, as in
+  "ScrapyardExample/Farm". A name without a mod id always means something in this mod.
 -->
 <ScrapyardManifest SchemaVersion="1" Id="ScrapyardExampleAddOn">
-  <!-- Defaults apply to their own mod only, so this mod names the example's sets itself -->
+  <!--
+    Defaults hold only for their own mod. So this mod writes its own, and names the loot and the
+    processing rules that it takes from the example.
+  -->
   <Defaults Owner="SCRAP" Loot="ScrapyardExample/BasicLoot" Processing="ScrapyardExample/StripLegacyHelpers" />
 
   <!--
-    One more anchor for the example's farm. The profile is the example's: it gives what is
-    written in that profile, and nothing of the example's Defaults.
+    One more anchor for the farm of the example. Mode="Extend" adds the entry to the pool of the
+    other mod.
+
+    The profile is also from the example. It gives only the values written in it, and none from the
+    Defaults of the example.
   -->
   <Pool Id="ScrapyardExample/FarmAnchors" Mode="Extend" Profile="ScrapyardExample/Building">
     <Entry Prefab="(NPC-SY) Silo #02" />
   </Pool>
 
-  <!-- One more slot for the farm. "Troughs" is this mod's pool, also in here -->
+  <!--
+    One more slot for the farm of the example. "Troughs" has no mod id, so it means the pool of this
+    mod, even inside a theme of another mod.
+  -->
   <Theme Id="ScrapyardExample/Farm" Mode="Extend">
     <Slot Ref="Troughs" Chance="0.5" Profile="ScrapyardExample/NearAnchor" />
   </Theme>
 
-  <!-- A pool of this mod, with a structure of its own next to one of the example's -->
+  <!--
+    A pool of this mod. One entry is a structure of its own, the other one is from the example.
+  -->
   <Pool Id="Troughs" Profile="ScrapyardExample/Loose">
     <Entry Prefab="(NPC-SY) Feed Trough" Weight="2" />
     <Entry Ref="ScrapyardExample/(NPC-SY) Wheelbarrow" />
   </Pool>
 
-  <!-- Ids are local to their mod: this "Clutter" and the example's are two pools -->
+  <!--
+    Each mod has its own ids. So this "Clutter" and the "Clutter" of the example are two different
+    pools.
+  -->
   <Pool Id="Clutter">
     <!--
-      A pool without a Weight weighs what its entries weigh together, here 3. With 1 it comes
-      as often as the dumpster.
+      This entry names a pool. Without a Weight it would weigh as much as all entries of that pool
+      together, which is 3. With Weight 1 it spawns as often as the dumpster.
     -->
     <Entry Ref="Troughs" Weight="1" />
     <Entry Prefab="(NPC-SY) Dumpster #02" Loot="DumpsterLoot" />
     <Entry Ref="ScrapyardExample/Clutter" Weight="3" />
   </Pool>
 
-  <!-- A theme of this mod, built from both mods -->
+  <!-- A theme of this mod, made of pieces from both mods -->
   <Theme Id="Paddock">
     <Anchor Ref="ScrapyardExample/(NPC-SY) Hangar #01" />
     <Slot Ref="Clutter" Count="1-2"><Scatter Distance="10-20" /></Slot>
-    <!-- Entries written in the slot itself -->
+    <!-- A slot can list its entries itself instead of naming a pool -->
     <Slot Chance="0.3">
       <Entry Prefab="(NPC-SY) Farm Crush" />
       <Scatter Distance="20-30" />
@@ -52,7 +68,7 @@
   <LootRules Id="DumpsterLoot">
     <Rule Container="(NPC-SY)Locker-LootContainer" Count="1">
       <Block Type="CargoContainer" Subtype="SmallBlockSmallContainer" />
-      <!-- Datapads from the example's stories -->
+      <!-- The texts for the datapads are from the example -->
       <Datapads From="ScrapyardExample/SettlerStories" Chance="0.5" />
     </Rule>
   </LootRules>
