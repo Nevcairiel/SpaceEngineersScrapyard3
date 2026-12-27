@@ -151,8 +151,9 @@ namespace Scrapyard.UnitTests.Wiki
                 string[] id = Id(extended).Split('/');
                 var other = files.AddMod(id[0]);
                 files.AddFile(other, ContentFileReader.ManifestPath, Manifest(id[0], true));
+                var entry = new XElement("Entry", new XAttribute("Prefab", "TestOther"));
                 files.AddFile(other, ContentPath, Surround(new List<XElement> { new XElement(extended.Name, new XAttribute("Id", id[1]),
-                    new XElement("Entry", new XAttribute("Prefab", "TestOther"))) }).ToString());
+                    extended.Name == "Theme" ? new XElement("Anchor", entry) : entry) }).ToString());
             }
             var mod = files.AddMod("MyMod");
             files.AddFile(mod, ContentFileReader.ManifestPath, manifest);

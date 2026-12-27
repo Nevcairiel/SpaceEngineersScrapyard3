@@ -1,10 +1,23 @@
 # Logs and messages
 
+If something looks wrong, begin here:
+
+- [No cluster spawns](Install-and-set-up.md#check-that-it-works)
+- [A theme never finds a place](#messages-about-the-search-for-a-place)
+- [There are no markers](Signals.md)
+- [Grids are missing](#messages-about-grids)
+- [Containers have no loot](#messages-about-loot)
+- [Clusters have no owner](Clusters.md#factions-and-block-limits)
+- [Settings can't be changed](Settings.md#change-settings-in-chat)
+- [The server lags](Settings.md#settings-worth-knowing)
+
 ## Logs
 
 Scrapyard writes into two logs on the server:
 
-- The game's log has all warnings and errors, and the commands that change something. Search for `Scrapyard`.
+- The game's log has all warnings and errors, and the commands that change something. Search for `Scrapyard`. It is the
+  newest `SpaceEngineersDedicated_….log` in the data folder of the server. In a world you host yourself, it is the
+  newest `SpaceEngineers_….log` in `%AppData%\SpaceEngineers`. Players find the log of their own game there too.
 - The world log has the same, and more detail with debug on. It is in the folder of [the settings
   file](Settings.md#the-settings-file). Each line starts with the ticks since the world was loaded.
 
@@ -12,7 +25,7 @@ Scrapyard writes into two logs on the server:
 weren't used. It stays on after a restart until `/sy debug off`.
 
 The world log has two files, `Scrapyard-A.log` and `Scrapyard-B.log`. Each load of the world overwrites the older one.
-If you need a log, copy it before the second load. `/sy diagnostics` names the file in use.
+So a log is gone after two more loads. Copy it before if you need it. `/sy diagnostics` names the file in use.
 
 | Message | Meaning | What to do |
 | --- | --- | --- |

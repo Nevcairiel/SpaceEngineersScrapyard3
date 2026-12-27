@@ -960,6 +960,9 @@ Read in the game's code unless it says otherwise:
     or without a static one the grid with the most blocks (`OrientationPick.MainGrid`). These can be two different
     grids. Then the main grid keeps its old name, and the tool suggests no definition for it by the new one.
   - The file holds the account name and the Steam ID of who saved it. Remove both before a blueprint is committed.
+- **A blueprint becomes a prefab by its first and last lines,** as the wiki [tells
+  authors](../../wiki/Start-a-content-mod.md#from-a-build-to-a-prefab). The game's own XML serializer read such a file
+  with all its blocks, with and without the lines after `</CubeGrids>`. None of it was spawned in a world.
 
 ## Faction
 

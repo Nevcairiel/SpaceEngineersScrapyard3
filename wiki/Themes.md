@@ -10,7 +10,8 @@ A [theme](Content-elements.md#theme) is a whole cluster, with an anchor in the m
 </Theme>
 ```
 
-Its `Owner` and `Loot` are mostly in `Defaults`. [Slots](Pools-and-slots.md#slots) explains the rest.
+Its `Owner` and `Loot` are mostly in `Defaults`. [Slots](Pools-and-slots.md#slots) explains the rest. The anchor faces a
+random direction, and you can't choose it.
 
 Because the anchor always spawns, its pool can't have a `NothingWeight`, its `Chance` can't be below 1 and its `Count`
 can't start at 0.
@@ -27,7 +28,7 @@ Other slots are then placed around the first grid of the line. Here, a `NothingW
 
 ## Where a theme may appear
 
-With `Conditions` you choose the planets. They can be in `Defaults`, a theme, a slot or an entry of a pool:
+With `Conditions` you choose the planets. They can be in `Defaults`, a theme, an anchor, a slot or an entry of a pool:
 
 ```xml
 <Conditions>
@@ -36,7 +37,7 @@ With `Conditions` you choose the planets. They can be in `Defaults`, a theme, a 
 </Conditions>
 ```
 
-- `Atmosphere` is `Required`, `Forbidden` or `Any`.
+- `Atmosphere` is `Required`, `Forbidden` or `Any`. An atmosphere that nobody can breathe, as on Mars, also counts.
 - `Planets` can have `Allowed` and `Blocked`. The planets of the game are `EarthLike`, `Mars`, `Alien`, `Pertam`,
   `Triton`, `Moon`, `Europa` and `Titan`. For a planet from a mod, use the `SubtypeId` of its
   `PlanetGeneratorDefinition`. **You get no warning for a mistyped name.**
@@ -53,7 +54,8 @@ With `Conditions` you choose the planets. They can be in `Defaults`, a theme, a 
 </Theme>
 ```
 
-`<Conditions />` allows every planet. Conditions of a slot or an entry are added to those of the theme.
+`<Conditions />` allows every planet. Conditions of a slot or an entry are added to those of the theme. On another
+planet, the slot stays empty, even with `Required`, and the entry isn't picked.
 
 ## The marker of a theme
 

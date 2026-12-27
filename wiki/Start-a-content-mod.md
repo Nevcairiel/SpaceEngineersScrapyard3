@@ -1,6 +1,17 @@
 # Start a content mod
 
-A content mod is a normal mod with a `Scrapyard` folder:
+You go through these steps, and [Measure a build](Measure-a-build.md) helps with the fourth:
+
+1. Build something in the game and [make a prefab of it](#from-a-build-to-a-prefab).
+2. Write a [structure](Structures.md) for each prefab, which says how it stands on the ground.
+3. Place it with [`/sy structure`](Try-your-content.md#place-it) and correct it.
+4. Write a [theme](Themes.md) with [slots](Pools-and-slots.md#slots), and measure where fixed things stand.
+5. Add [loot](Loot-and-datapads.md) and a [marker](Themes.md#the-marker-of-a-theme).
+
+## A first mod
+
+A content mod is a normal mod with a `Scrapyard` folder. Make it in `%AppData%\SpaceEngineers\Mods`. The game then lists
+it for worlds that you play alone:
 
 ```text
 MyMod
@@ -45,11 +56,11 @@ MyMod
 </ScrapyardContent>
 ```
 
-This makes a farm on every planet with an atmosphere: a silo with one to three sheds around it, 15 to 30 m away.
+This farm can appear on every planet with an atmosphere: a silo with one to three sheds around it, 15 to 30 m away.
 
 To see it in the game:
 
-1. Replace the prefab names with yours. The name is the `SubtypeId` in the prefab file, not the file name.
+1. Replace the prefab names with [yours](#from-a-build-to-a-prefab).
 2. Copy [the faction](#ship-a-faction-for-your-clusters) below into `Data/Factions.sbc`. Without it, the theme is
    disabled.
 3. Load a world with Scrapyard and your mod, and look for mistakes with `/sy errors`.
@@ -58,11 +69,40 @@ To see it in the game:
 Some things to know:
 
 - Changes count from the next load of the world.
+- The order of your definitions doesn't matter. A `Ref` can name something that is further down or in another file.
+- In a text or a value, write `&amp;` for `&` and `&lt;` for `<`.
+- Don't put comments inside elements with text, such as `File`, `Atmosphere` and `Datapad`.
 - Don't put your Scrapyard files into `Data`. But keep the `Data` folder even if it is empty, or the game skips parts of
   your mod.
 - The `Id` of your mod can only have letters without accents, digits, `_` and `-`. Don't change it later, because other
   mods and admins use it. If two mods in a world have the same one, only the first is used.
 - A small mod can have everything in the manifest, below `Defaults`.
+- A dedicated server only accepts mods from the Workshop. When you publish yours, add Scrapyard as a required item, and
+  every other mod that you use.
+
+## From a build to a prefab
+
+The game can't save a prefab, but a blueprint is almost one. For each building or vehicle:
+
+1. Save it as a blueprint with Ctrl + B. You find it as `bp.sbc` in `%AppData%\SpaceEngineers\Blueprints\local\<name>`.
+2. Copy only this file into the `Data\Prefabs` folder of your mod, and give it another name, such as `Silo.sbc`.
+3. Open it in a text editor and change its beginning and its end as below. `Subtype` is the name of the prefab.
+
+| Line in the blueprint | Line in the prefab |
+| --- | --- |
+| `<ShipBlueprints>` | `<Prefabs>` |
+| `<ShipBlueprint xsi:type="MyObjectBuilder_ShipBlueprintDefinition">` | `<Prefab xsi:type="MyObjectBuilder_PrefabDefinition">` |
+| `<Id Type="MyObjectBuilder_ShipBlueprintDefinition" Subtype="…" />` | `<Id Type="MyObjectBuilder_PrefabDefinition" Subtype="My Silo" />` |
+| `<DisplayName>…</DisplayName>` | Delete it. It has your name |
+| Everything between `</CubeGrids>` and `</ShipBlueprint>` | Delete it. It has your Steam ID |
+| `</ShipBlueprint>` | `</Prefab>` |
+| `</ShipBlueprints>` | `</Prefabs>` |
+
+- Everything between `<CubeGrids>` and `</CubeGrids>` stays as it is.
+- Save buildings, fences and roads as stations. Save vehicles, wrecks and barrels as ships.
+- Wheels, rotors and pistons are saved with the build, and so is what is docked to a connector. Undock a parked vehicle
+  first and make a prefab of its own from it.
+- If you change the file later, [delete the `.sbcB5` beside it](Try-your-content.md#when-a-changed-prefab-is-ignored).
 
 ## Ship a faction for your clusters
 
@@ -91,11 +131,14 @@ The clusters belong to the faction whose tag you write in `Owner`. Your mod has 
 </Definitions>
 ```
 
+- Choose your own `Tag`, `SubtypeId` and `DisplayName`, so that your faction isn't mixed up with that of another mod.
+  `Founder` can be any name. The same tag goes into `Owner`.
 - Choose a tag that players won't use. If the faction in the world has a player as its founder, your themes are
   disabled.
 - With a `StartingReputation` of -1500 the faction is hostile to all players. With 0 it is neutral, with 1500 friendly.
 - Keep `IsDefault`, `Founder`, `Type` and `StaticReputation`. The game needs them to create the faction, also in
   existing worlds, and to keep its reputation.
+- A mod that only [adds to another mod](#add-to-another-mod) needs no faction. The one of the theme owns everything.
 
 ## Ids and other mods
 
@@ -127,8 +170,18 @@ With `Mode="Extend"` you add entries to a pool of another mod, or slots to its t
 </Pool>
 ```
 
+```xml
+<Theme Id="OtherMod/Farm" Mode="Extend">
+  <Slot Ref="My Truck"><Scatter Distance="20-40" /></Slot>
+</Theme>
+```
+
+- `/sy content` lists the ids of the other mod. After you have added something, `/sy show pool OtherMod/Sheds` shows it
+  with the word `Extension`.
 - You can't change what is already there, such as its `Weight` or `Loot`.
-- Ids without a `/`, defaults and profiles are those of your own mod.
+- In what you add, an id without a `/` is from your own mod, and your own profiles and `Defaults` are used. But the
+  owner, the conditions and the loot of the theme stay those of the other mod. If you need your own, write `Loot` on the
+  structure, or `Conditions` on the slot or entry.
 - If the other mod isn't loaded, you only get a warning.
 - An entry isn't used if it doesn't fit all uses of the pool, for example a static grid where the pool is
   [pinned](Pools-and-slots.md#pinned-at-a-fixed-spot).
@@ -185,5 +238,3 @@ Copy it into your `Scrapyard` folder and name it in the first element of each fi
 ```
 
 Don't list it in a `File` element. The editor doesn't find every mistake, so also check `/sy errors`.
-
-Don't put comments inside elements with text, such as `File`, `Atmosphere` and `Datapad`.

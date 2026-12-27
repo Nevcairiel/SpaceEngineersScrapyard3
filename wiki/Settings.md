@@ -34,7 +34,7 @@ If a change isn't accepted, nothing is saved:
 
 | Answer | What to do |
 | --- | --- |
-| `<key> conflicts with <other key> (<value>).` | The two belong together. Change the other one first |
+| `<key> conflicts with <other key> (<value>).` | `Director.MinSpawnDistance` can't be above `Director.MaxSpawnDistance`, and `Signals.VisibleSeconds` not above `Signals.IntervalSeconds`. Change the other one first |
 | `Settings file changed. …` | Somebody changed the file while the world was running. Load the world again to use that file, or put the earlier one back |
 | `Settings file missing. …` | Put the file back, or load the world again to get a new one with the defaults |
 | `Fix settings XML while stopped and reload the world.` | The file has a mistake. `/sy errors` names it |
@@ -54,13 +54,17 @@ On your own PC     %AppData%\SpaceEngineers\Saves\<your Steam id>\My World\Stora
 ```
 
 `<number>` is the number in the address of Scrapyard's Workshop page. For a local copy of the mod, the folder is
-`ScrapyardCore_Scrapyard`. `My World` is the name of the world in the game, which can be different from its folder.
+`ScrapyardCore_Scrapyard`.
+
+`My World` is the name of the world in the game. If the world is saved in a folder with another name, look for a second
+folder with the name of the world. Two worlds with the same name share one settings file, so give a copy of a world
+another name.
 
 The file has every setting as an example in a comment, which shows the default. To change one, stop the world, take its
-example out of the comment and write your value. So `<!-- <Enabled>true</Enabled> -->` becomes
-`<Enabled>false</Enabled>`.
+example out of the comment and write your value. To turn signals on, for example, `<!-- <Enabled>false</Enabled> -->`
+below `<Signals>` becomes `<Enabled>true</Enabled>`.
 
-- Write `true` or `false` in lower case, and numbers with a point: `0.5`. Many times are in ticks, and 60 ticks are one
+- Write `true` or `false` in lower case, and numbers with a point: `0.5`. Many durations are in ticks: 60 ticks are one
   second.
 - Keep the names and `Version="1"` as they are. Save the file as UTF-8.
 - A setting with a mistake gets its default. `/sy errors` names it. Until you correct the file and load the world again,
@@ -71,19 +75,21 @@ example out of the comment and write your value. So `<!-- <Enabled>true</Enabled
   of the mod and the Workshop, Scrapyard also starts with a new file. Copy the old one into the new folder while the
   world is stopped.
 - After an update, an old file still shows the old descriptions. This does no harm. To get a fresh one, stop the world,
-  move the file away and put your values into the new one.
+  move the file away and load the world once. Then stop it again and put your values into the new file.
 
 ## Repair the settings
 
-If Scrapyard was interrupted while it saved a change, there can be two more files beside `ScrapyardSettings.xml`. Mostly
-it repairs this by itself at the next load. If you still can't change settings in chat:
+If Scrapyard was interrupted while it saved a change, `ScrapyardSettings.xml.bak` and `ScrapyardSettings.xml.pending`
+can be left beside `ScrapyardSettings.xml`. Mostly Scrapyard repairs this by itself at the next load. If you still can't
+change settings in chat:
 
 1. Stop the world and make a copy of the files.
 2. Correct `ScrapyardSettings.xml`. `ScrapyardSettings.xml.bak` has the settings from before the change, but it can be
    incomplete.
 3. Remove `ScrapyardSettings.xml.pending`, and start the world.
 
-If you remove both `ScrapyardSettings.xml` and `ScrapyardSettings.xml.pending`, all settings have their defaults again.
+If you remove both `ScrapyardSettings.xml` and `ScrapyardSettings.xml.pending` while the world is stopped, all settings
+have their defaults again.
 
 | Message in the log | What it means |
 | --- | --- |
@@ -93,10 +99,16 @@ If you remove both `ScrapyardSettings.xml` and `ScrapyardSettings.xml.pending`, 
 ## Settings worth knowing
 
 - `Director.MaxCandidatesPerJob` (96): raise it, for example to 200, if clusters often find [no
-  place](Logs-and-messages.md#messages-about-the-search-for-a-place). The search then takes longer, but the load on the
-  server stays the same.
+  place](Logs-and-messages.md#messages-about-the-search-for-a-place). The search then takes longer, but it does no more
+  work at once.
 - `Director.PlansPerJob` (4): raise it to 8 if parts of clusters are often missing, such as the wagons of a train.
 - `Spawn.StaticBurial` (0.5 m): raise it to sink buildings deeper. Keep it well below 2.5 m, or the ground comes up
   through the floors.
 - `Spawn.PieceTimeoutTicks` (600): raise it on a slow server if the log often has `gave up on the spawn of …`.
-- `Loot.ContainersPerTick` (25): set it to 0 to have no loot.
+- `Loot.ContainersPerTick` (25): set it to 0 to add no loot. What is already in the containers of a prefab stays.
+
+If the server lags when a cluster appears, lower one of these. Everything then takes longer:
+
+- `Spawn.SamplesPerTick` (500), if it lags during the search for a place, before the cluster is there.
+- `Spawn.BlocksPerTick` (1000), if it lags while the grids spawn.
+- `Loot.ContainersPerTick` (25), if it lags just after that. Don't go down to 0.

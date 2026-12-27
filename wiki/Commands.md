@@ -5,7 +5,7 @@ All commands start with `/sy`. Only players with the rank Admin or Owner can use
 
 | Command | What it is for |
 | --- | --- |
-| `/sy content` | Lists the content mods, with the ids of all themes and structures |
+| `/sy content` | Lists the content mods, with the ids of their themes, structures and pools, and marks what isn't used because of a mistake |
 | `/sy spawn` | [Places a cluster around a random player](#place-a-cluster-around-a-random-player) |
 | `/sy theme`, `/sy structure` | [Place a cluster](#place-a-cluster) of your choice |
 | `/sy clusters`, `/sy repeat` | [List the clusters](#list-and-repeat-clusters) near you, or place one of them again |
@@ -14,7 +14,7 @@ All commands start with `/sy`. Only players with the rank Admin or Owner can use
 | `/sy errors` | Lists what is wrong with the content and the settings |
 | `/sy diagnostics` | A report on the running server, with all players and themes |
 | `/sy debug` | [More detail in the log](Logs-and-messages.md#logs) |
-| `/sy show`, `/sy measure`, `/sy ground`, `/sy loot`, `/sy tool` | Only for [authors of content](Try-your-content.md) |
+| `/sy show`, `/sy measure`, `/sy ground`, `/sy loot`, `/sy tool` | Tools for [authors of content](Try-your-content.md) |
 
 ## Place a cluster
 
@@ -28,13 +28,16 @@ All commands start with `/sy`. Only players with the rank Admin or Owner can use
 ```text
 /sy theme Farm
 /sy theme ScrapyardExample/Farm seed 110
-/sy structure "My Hangar" at GPS:My old base:-45123.5:14700.25:-2160.125:
+/sy structure "My Hangar" at GPS:Old quarry:-45123.5:14700.25:-2160.125:
 ```
 
 - `/sy content` copies a list of the ids. The part after the `/` is enough, unless two mods have the same id. Upper and
   lower case matter. Put an id with spaces in double quotes.
-- Without a place, the cluster spawns ahead of you. The place can also be a GPS entry from the game, or three numbers.
-  It must be on a planet, at most 1000 m above the ground. The grids always stand on the ground.
+- Leave out what is in `[ ]`. Without a place, or with `here`, the main grid spawns about 10 m ahead of your character
+  or the seat you sit in. The spectator camera doesn't count. Get out of a large ship first, or the cluster can spawn
+  inside it.
+- After `at`, write a GPS entry from the game, or three numbers. The place must be on a planet, but it can be in the
+  air. The grids always stand on the ground.
 - The same seed gives the same cluster again, as long as the place and the mods are the same. Only the loot is always
   random.
 
@@ -52,17 +55,17 @@ second says how it went:
 | `Spawned 0 of 16 grids`, as an error | Nothing was placed. The next line has the reason |
 | `not placed: …` | This place doesn't suit the cluster. Try another one |
 
-If `/sy structure` says that no owner is named, its mod has no faction for structures that are placed alone. Place a
-theme that uses it instead.
+If `/sy structure` answers `states no Owner in its Defaults`, the mod has no faction for structures that are placed
+alone. Place a theme that uses it instead.
 
 ## Place a cluster around a random player
 
-`/sy spawn` places a cluster in the same way as the director: a random theme, 2.5 to 10 km from a player, and away from
-other players, grids and safe zones. Nobody has to travel for it, and it also works while the director is off. This is
-useful for a test or to fill a new world.
+`/sy spawn` places a cluster in the same way as the director: a random theme, with the distances and limits from the
+settings. Nobody has to travel for it, and it also works while the director is off. This is useful for a test or to fill
+a new world. For the player it counts like any other cluster: their pause and their travel start again.
 
-You only get an answer if it fails. `/sy clusters` shows what has spawned near you, and `/sy diagnostics` the last
-cluster of each player.
+If you get no answer, it worked. `/sy clusters` shows what has spawned near you, and `/sy diagnostics` the last cluster
+of each player.
 
 | Answer | What it means and what to do |
 | --- | --- |
@@ -84,7 +87,8 @@ planet.
 - `19 grids with subgrids` can be more than `/sy theme` said, because every subgrid counts.
 - `12 counting` is how many of them [still count for the cluster](Clusters.md#how-long-clusters-stay). When none counts
   any more, it has ended and leaves the list.
-- `523 m NE` is the distance and the direction, as in the mod HUD Compass.
+- `523 m NE` is the distance and the compass direction. The game has no compass, but there are mods for it, such as HUD
+  Compass. Without one, walk on and see whether the distance falls.
 - `[loot due]` before the name or `spawning` at the end means that it isn't complete yet.
 
 `/sy repeat 3 here` places the cluster with the id 3 again, ahead of you. Without `here` or `at`, it uses the old place,
@@ -95,9 +99,9 @@ placed it, or in the [world log](Logs-and-messages.md#logs) if debug was on.
 
 ## Remove a cluster
 
-There is no command for it. Go there with the help of `/sy clusters`, and delete its grids with the creative tools (Ctrl +
-X). Look around before you leave: the cluster can already be off the list while fences, roads or grids that a player
-owns are still there.
+There is no command for it, and no way to remove many clusters at once. Go there with the help of `/sy clusters`, and
+delete its grids with the creative tools (Ctrl + X). Don't delete what players have built or taken over. Look around
+before you leave: the cluster can already be off the list while fences and roads are still there.
 
 You can also use the grid list of the admin screen. It shows the names from the prefabs, not the ids. **Don't use
 "Remove owner" there,** because it [breaks the faction](Clusters.md#factions-and-block-limits).
@@ -121,7 +125,7 @@ You: 4210/6000 m, cooldown 87 s
 - `looking for a place` or `spawning`: your next cluster is on its way.
 - `cooldown 87 s`: the pause after your last cluster.
 - `retry not before 42 s`: the last attempt failed. With `attempt open`, there was no good place, and the director tries
-  again without more travel. Without it, there are mostly enough clusters around you already.
+  again without more travel. Without it, the area around you is usually full.
 - `waiting for a placement slot`: the director is placing a cluster for somebody else first.
 - `in a safe zone`, `not on a planet` or `dead`: why you get no cluster at the moment.
 - `last: …`: how the last attempt ended. Only in `/sy diagnostics`.

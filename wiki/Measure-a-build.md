@@ -2,8 +2,8 @@
 
 ## Measure an original build
 
-With the SY Authoring Tool you build a scene by hand, and the tool copies the position of one grid beside another as a
-`Pinned` element. You don't need prefabs for it yet.
+Build a scene by hand, such as a car in a garage. The SY Authoring Tool then copies where one grid stands beside
+another, as a `Pinned` element. You don't need prefabs for it yet.
 
 The parent is the grid that has the slot. To pin a crate on a truck, the truck is the parent.
 
@@ -42,7 +42,7 @@ A click takes the grid with all its subgrids. Something on a connector or landin
 | **Measurement busy** | Wait a moment and click again |
 | **No parent** | The parent is gone or has changed. Select it again |
 
-If the tool doesn't react after a failed paste, press Esc.
+If the tool doesn't react after a copy or paste in the game that didn't work, press Esc.
 
 ### Use the values of a definition
 
@@ -50,8 +50,9 @@ A structure can have another pivot, front or box than the build in front of you.
 this.
 
 - For a grid that Scrapyard has placed, it knows by itself. The tool calls such a grid *tracked*.
-- For another build, it looks for a structure with the same name as the grid. If the values differ, it offers this with
-  **[Shift + LMB] Use** and the name. Shift + left-click the build to accept.
+- For another build, it looks for a structure whose `Id` or prefab has the name of the grid. If the values differ, it
+  offers this with **[Shift + LMB] Use** and the name. Shift + left-click the build to accept. This measures again and
+  copies the corrected pin. The pin that was copied before is without these values.
 - In chat you can name the structure: `/sy measure parent as "MyMod/My Hangar"`.
 
 | Message | What it means and what to do |
@@ -127,7 +128,8 @@ measure again.
 
 ## Measure a wheeled vehicle
 
-Wait until its suspension has settled. Then save the prefab and measure the vehicle, without moving it in between.
+Wait until its suspension has settled. Then save the blueprint for its prefab and measure the vehicle, without moving it
+in between.
 
 Leave room above it, because it can bounce when it spawns, with large wheels by up to half a metre. A positive `y` in
 the `Min` of its `Footprint` puts its wheels into the ground.
@@ -139,7 +141,7 @@ the world changes.
 
 1. Press the key for Reload until the title is **Ground**, and left-click the grid.
 2. Turn the mouse wheel to change the offset, with Shift in small steps.
-3. Left-click again to check and copy it.
+3. Left-click again to check and copy it. A right-click ends the preview.
 
 In chat, use `/sy ground -1.75` and `/sy ground copy`.
 

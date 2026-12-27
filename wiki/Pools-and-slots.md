@@ -15,7 +15,7 @@ A [pool](Content-elements.md#pool) is a list. One of its entries is picked at ra
 `Entry Prefab` defines a new structure, with all the settings of a `Structure`. `Profile` on the pool is used for these
 entries. `Entry Ref` uses a structure or pool that you have defined somewhere else.
 
-Define each prefab only once in your mod. In other pools, use `Ref`:
+Use `Entry Prefab` only once for each prefab. In other pools, use `Ref`:
 
 ```xml
 <Pool Id="Vehicles">
@@ -32,6 +32,9 @@ Define each prefab only once in your mod. In other pools, use `Ref`:
 A pool in a pool weighs as much as all its entries and its `NothingWeight` together. Give it a `Weight` if you want
 something else.
 
+If you need the same prefab with other settings, define it again [with an `Id` of its
+own](Start-a-content-mod.md#ids-and-other-mods).
+
 ## Slots
 
 A [slot](Content-elements.md#slot) in a theme places something around the anchor:
@@ -45,22 +48,23 @@ A [slot](Content-elements.md#slot) in a theme places something around the anchor
 - `Count` is how many, and `Chance` is whether the slot is used at all.
 - `Spacing` is how far they stay away from other grids, in metres.
 - `Required` means that the anchor can't stand here without at least one of them. Scrapyard then tries the next place.
-  If the `Chance` says no, nothing is missing.
+  If the `Chance` says no, the pool gives nothing or the `Conditions` don't fit, nothing is missing.
 
-A slot can also be in a structure. Everything that uses this hangar gets the car with it:
+A slot can also be in a structure. Wherever this hangar spawns, a car stands in it seven times out of ten:
 
 ```xml
 <Structure Prefab="My Hangar">
   <Slot Ref="Cars" Chance="0.7">
-    <Pinned><Offset x="0" y="1" z="5" /></Pinned>
+    <Pinned><Offset x="0" y="2.5" z="5" /></Pinned>  <!-- its floor is 2.5 m above its bottom -->
   </Slot>
 </Structure>
 ```
 
 The grid that has the slot is the parent, here the hangar. In a theme, it is the anchor.
 
-Slots are placed in the order you write them. Write required ones first, because others can take their room. Don't put
-required slots into each other several times, because the search for a place then takes very long.
+Slots are placed in the order you write them. Write required ones first, because others can take their room. Don't put a
+required slot into a structure that is in a required slot itself, and so on. Each level multiplies the tries, and the
+search can take seconds.
 
 Instead of a `Ref`, a slot can have its own entries, like a pool. Where its grids stand is one of `Scatter`, `Pinned` or
 `Line`.
@@ -70,13 +74,13 @@ Instead of a `Ref`, a slot can have its own entries, like a pool. Where its grid
 ```xml
 <Slot Ref="Cars"><Scatter Distance="5-10" /></Slot>                      <!-- faces a random direction -->
 
-<Slot Ref="Cars"><Scatter Distance="5-10" Yaw="90" /></Slot>             <!-- a quarter to the right of its parent -->
+<Slot Ref="Cars"><Scatter Distance="5-10" Yaw="90" /></Slot>             <!-- a quarter turn to the right of the way its parent faces -->
 
 <Slot Ref="Cars"><Scatter Distance="5-10" FaceParent="true" /></Slot>    <!-- front to its parent -->
 ```
 
-The distance is the free ground between the boxes of the two grids. Each grid has 8 tries to find a spot. Otherwise it
-isn't placed.
+The distance is the free ground between the boxes of the two grids. Each grid has 8 tries to find a spot. If none fits,
+it isn't placed.
 
 ### Pinned: at a fixed spot
 
@@ -115,7 +119,7 @@ There is only one try. Scrapyard doesn't check whether a wall or a low roof of t
 
 ### Line: a row of grids
 
-For a fence, a road or a train. Each grid stands behind the one before it:
+For a fence, a road or a train. Each grid follows the one before it, in the `Direction` of the line:
 
 ```xml
 <Slot Ref="Fences" Count="4-6">                             <!-- somewhere around, facing the parent -->
@@ -130,11 +134,11 @@ For a fence, a road or a train. Each grid stands behind the one before it:
 ```
 
 - `Direction` is where the line goes, seen from the front of the first grid: 0 is ahead, 90 to its right, 270 to its
-  left.
+  left. Without it, the line goes ahead. A fence whose panels are wide from left to right needs 90.
 - `Gap` is the space between two grids. Without it, they touch.
 - All grids face the same way as the first one. Without `Yaw` or `FaceParent`, this is a random direction.
 
-Each further grid has only one try. If it doesn't fit, the line has a hole there and goes on behind it. If this happens
+Each further grid has only one try. If it doesn't fit, the line has a hole there and goes on after it. If this happens
 often, use shorter grids or raise their `MaxHeightVariation`. A `NothingWeight` in the pool leaves holes on purpose.
 
 To copy a fence that you have built, measure its first panel with the [authoring
@@ -142,10 +146,11 @@ tool](Measure-a-build.md#measure-an-original-build) and the placement Ground. Th
 
 ### Keep grids apart
 
-Two grids never overlap. With `Spacing` they keep more distance. Between two grids, the larger value of the two is used.
+The boxes of two grids never overlap, except that of a pinned grid and its parent. With `Spacing` they keep more
+distance. Between two grids, the larger value of the two is used.
 
-- **`Spacing` can't be larger than the largest `Distance`.** The grid then never finds room, and you get no warning.
-  This also counts for the `Spacing` of the parent and in `Defaults`.
+- **If `Spacing` is larger than the largest `Distance`, the grid never finds room.** `/sy errors` doesn't warn you. This
+  also counts for the `Spacing` of the parent and in `Defaults`.
 - Pinned grids ignore `Spacing`, but later grids keep their distance to them. If these may stand close, write
   `Spacing="0"` on the pinned slot.
 - The grids of a line ignore it among each other.
@@ -159,7 +164,7 @@ with its nose in or out:
 ```xml
 <Slot Ref="Cars">
   <Pinned Yaw="0 180">
-    <Offset x="0" y="1" z="5" />
+    <Offset x="0" y="2.5" z="5" />
   </Pinned>
 </Slot>
 ```

@@ -2,8 +2,8 @@
 
 ## Inspect a loaded world
 
-`/sy errors` lists what is wrong in your files, with the file and what to do. `/sy content` lists everything that is in
-use. Both go into your clipboard.
+`/sy errors` lists what is wrong in your files, with the file and what to do. `/sy content` lists everything that you
+have defined, and marks what isn't used with `REJECTED`. Both go into your clipboard.
 
 Begin with the first error, because one mistake can cause others:
 
@@ -38,7 +38,8 @@ Here the structure itself has 3 m, instead of the 2 m from its profile.
 ## Place it
 
 - `/sy theme Farm` places a whole cluster ahead of you.
-- `/sy theme Farm seed 110` repeats the random choices of an earlier one. The seed is in its answer.
+- `/sy theme Farm seed 110` repeats the random choices of an earlier one. The seed is in its answer. For the same
+  cluster, also use the place from the answer, after you have removed the old one.
 - `/sy structure "My Hangar"` places a single structure.
 
 [Place a cluster](Commands.md#place-a-cluster) explains more. For `/sy structure`, your mod needs an `Owner` in
@@ -59,9 +60,15 @@ The reason can also be a `Required` slot that found no room.
 ## See it spawn by itself
 
 `/sy spawn` picks a random theme and place, like the director. Repeat it in a world with only your content mod, on a
-planet that fits. If the area is full, travel on. `/sy diagnostics` then shows how often each theme was tried and
-placed. If yours is often tried but rarely placed, its anchor [finds no even
-ground](Structures.md#how-even-the-ground-must-be).
+planet that fits. If the area is full, travel on. `/sy diagnostics` then shows for each theme how often it was placed
+and tried since the world was loaded:
+
+```text
+Themes (spawns/attempts): Farm (MyMod) 1 of 6
+```
+
+If yours is rarely placed, look at the [reasons](Logs-and-messages.md#messages-about-the-search-for-a-place). Mostly its
+anchor [finds no even ground](Structures.md#how-even-the-ground-must-be), or a `Required` slot finds no room.
 
 ## When a changed prefab is ignored
 

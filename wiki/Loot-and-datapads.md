@@ -35,10 +35,11 @@ write yours in `Data/ContainerTypes.sbc`:
 </Definitions>
 ```
 
-Here a container gets one to three kinds of item, because the game never reaches `CountMax`. Motors are picked twice as
-often as ice. Some types of the game also give its own datapads, such as `PersonalItemsMilitary`.
+`CountMin` and `CountMax` say how often the game picks an item for a container. It never reaches `CountMax`, so here it
+picks one to three times. Motors are picked twice as often as ice. Some types of the game also give its own datapads,
+such as `PersonalItemsMilitary`.
 
-The rules are in a set. `Container` names the type:
+The rules are in a set. `Container` names the type. `MyLockerLoot` is a second type, which you write like the first:
 
 ```xml
 <LootRules Id="BasicLoot">
@@ -73,8 +74,9 @@ The first of these that you have written is used:
 ## What ends up in a container
 
 Items that you saved in the prefab stay in it, and count for the amount. If a type gives up to 1200 ice and the
-container already has 1200, it gets no more. To start with empty containers, use a [processing
-rule](Processing-rules.md) with `<ClearInventories Type="CargoContainer" />`.
+container already has 1200, it gets no more. This is also true for structures without loot rules. To start with empty
+containers, use a [processing rule](Processing-rules.md) with `<ClearInventories Type="CargoContainer" />`. It works
+before the loot is added.
 
 Everything with an inventory can be filled, also blocks that players can't open in the terminal:
 
@@ -108,11 +110,12 @@ A rule uses it with `Datapads`, as above. `Chance` is for each grid, and `Count`
 into containers that got loot. Each text is used only once in a cluster.
 
 - Write braces twice: `Door code {{4711}}` shows as `Door code {4711}`.
+- Write `&amp;` for `&` and `&lt;` for `<`.
 - `{{LOCG:DisplayName_Item_Ice}}` shows a text of the game in the language of the player, here `Ice`. The names are in
   the game's `Content/Data/Localization/MyTexts.resx`.
 - Don't write a comment inside the text.
-- Title and text together can have 900 bytes. A plain letter is one, `ä` two, `界` three. The title can have 250
-  characters, the text 999. Emoji don't work.
+- Title and text together can have 900 bytes, and the title at most 250 characters. A plain letter is one byte, `ä` two,
+  `界` three. Emoji don't work.
 
 ## Warnings about loot
 

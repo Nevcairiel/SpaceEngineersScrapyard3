@@ -17,19 +17,20 @@ A marker shows its distance, and its name when you look near it. It isn't a GPS 
 | It shows for this long | 3 seconds | `Signals.VisibleSeconds` |
 
 When a player gets close enough, the marker is gone for everybody and for good. This also happens while signals are off.
-So be careful with [a larger range](Settings.md#change-settings-in-chat).
+The first player has to find the last 2 km without it. To lead players closer, lower `Signals.DiscoveryRange`, for
+example to 500. Be careful with a larger one, because [you can't undo it](Settings.md#change-settings-in-chat).
 
 Some clusters never have a marker: those whose author turned it off, and structures that an admin placed alone.
 
 A cluster that you place near yourself counts as visited at once. To see its marker, place it 3 to 8 km away, such as at
 a [GPS entry](Commands.md#place-a-cluster) you made before. No other player may be near it.
 
-If a signal stays after the visit, it is a beacon that belongs to the cluster. Switch it off or grind it down.
+If a marker stays after the visit, it is a beacon that belongs to the cluster. Switch it off or grind it down.
 
-If the markers are beside their place, the game's option "UI scale" is below 100 %. A mod can't correct this.
+If the markers don't sit on their clusters, the player's option "UI scale" is below 100 %. Only 100 % corrects this.
 
-If you see no markers at all, look at `/sy clusters`. There may be no unvisited cluster near you. The log can also have
-one of these messages:
+If you see no markers at all, `/sy clusters` shows whether a cluster is within 8 km. It doesn't show whether somebody
+has visited it, so place a new one as described above. The log can also have one of these messages:
 
 | Message | What it means and what to do |
 | --- | --- |
