@@ -2,7 +2,8 @@
 
 ## Pools
 
-A [pool](Content-elements.md#pool) gives one of its [entries](Content-elements.md#entry), by chance:
+A [pool](Content-elements.md#pool) is a list of [entries](Content-elements.md#entry). One of them is picked at random
+each time:
 
 ```xml
 <Pool Id="Yard clutter" Profile="Loose" NothingWeight="2">
@@ -13,26 +14,36 @@ A [pool](Content-elements.md#pool) gives one of its [entries](Content-elements.m
 </Pool>
 ```
 
-- **`Weight`** says how often an entry comes, compared with the others. It is 1 if you leave it out. Here the barrel
-  comes three times as often as the dumpster.
-- **`NothingWeight`** is the weight of nothing at all: how often the pool gives no grid.
-- **`Entry Prefab`** defines a structure on the spot, with everything a `Structure` can have. You can name it elsewhere
-  by its id, like any other. **Write a prefab this way only once in your mod.** In a second pool name it with
-  `Entry Ref="Barrel"`, or both are lost. **`Entry Ref`** names a structure or a pool that is defined elsewhere, and
-  can't have settings of a structure. Even `Loot=""` on it drops the entry.
-- **An entry that names a pool and has no `Weight`** weighs as much as all entries of that pool together, with its
-  `NothingWeight`. (In an anchor, where something must come, `NothingWeight` is left out of that sum.) Each of them then
-  comes as often as if it stood in the outer pool: beside a shed of weight 1, a pool of three cars weighs 3. Write
-  `Weight="1"` on each of several sets that should be equally common, whatever their size.
-- Entries whose [conditions](Themes.md#where-a-theme-may-appear) don't hold on a planet are taken out there before the
-  draw.
-- `Profile` on a pool holds for its inline entries that name none.
+- **`Weight`** is how often an entry is picked, compared with the others. The default is 1. In this example, the barrel
+  spawns three times as often as the dumpster.
+- **`NothingWeight`** is how often the pool gives nothing, compared with the entries.
+- **`Entry Prefab`** defines a new structure directly in the pool. It can have everything that a `Structure` can have.
+  You can use it in other places by its id.
+  - **Write each prefab like this only once in your mod.** To use it in a second pool, write `Entry Ref="Barrel"` there.
+    If you write `Entry Prefab` twice for the same prefab, neither of them is used.
+- **`Entry Ref`** uses a structure or a pool that is defined somewhere else. It can't have settings of a structure. If
+  it has one, even `Loot=""`, the entry isn't used.
+- **[`Conditions`](Themes.md#where-a-theme-may-appear)** on an entry limit it to some planets. On all other planets, it
+  can't be picked.
+- **`Profile`** on a pool is used for all entries that you write in it with `Prefab`, unless they name their own.
+
+**A pool in a pool.** You may leave out the `Weight` of an entry that names another pool. Its weight is then the sum of
+all weights in that pool, including its `NothingWeight`. (For an anchor, `NothingWeight` isn't counted, because an
+anchor must always spawn.) So each thing in the inner pool spawns as often as if you had written it directly in the
+outer pool.
+
+For example, a pool has a shed with a weight of 1 and an entry for a pool of three cars. The cars then have a weight of
+3 together. If you want sheds and cars equally often, write `Weight="1"` on the entry for the cars.
 
 ## Slots
 
-A [slot](Content-elements.md#slot) stands in a theme, where it counts from the anchor, or in a structure, where it goes
-with the structure wherever that is used. A hangar with a car inside is a structure with a slot, and every theme that
-uses the hangar gets the car. The grid that has the slot is the parent, for a slot of a theme the anchor.
+A [slot](Content-elements.md#slot) is a place for something else. You can write it in two places:
+
+- **In a theme,** its place is measured from the anchor.
+- **In a structure,** it belongs to the structure and is used wherever the structure is. For example, a hangar has a
+  slot with a car. Every theme that uses the hangar then also gets the car.
+
+The grid that has the slot is the parent. For a slot in a theme, the parent is the anchor.
 
 ```xml
 <Slot Ref="Cars" Count="1-2" Chance="0.7" Spacing="4" Required="true">
@@ -40,48 +51,53 @@ uses the hangar gets the car. The grid that has the slot is the parent, for a sl
 </Slot>
 ```
 
-- **`Ref`** names a structure or a pool. Or write `Entry` elements into the slot, as in a pool.
-- **`Count`** is how many, 1 if left out. **`Chance`** from 0 to 1 is whether the slot is used at all.
+- **`Ref`** names a structure or a pool. Instead, you can write `Entry` elements into the slot, as in a pool.
+- **`Count`** is how many grids spawn. The default is 1.
+- **`Chance`** is how likely it is that the slot is used at all, from 0 to 1.
 - **`Spacing`** is how far its grids stay away from the other grids of the cluster, in metres. See
   [below](#keep-grids-apart).
-- **`Conditions`** say on which planets it is used.
-- **One placement** says where: [`Scatter`](Content-elements.md#scatter), [`Pinned`](Content-elements.md#pinned) or
-  [`Line`](Content-elements.md#line). It can come from a `SlotProfile`.
+- **`Conditions`** limit the slot to some planets.
+- **A placement** says where the grids stand: [`Scatter`](Content-elements.md#scatter),
+  [`Pinned`](Content-elements.md#pinned) or [`Line`](Content-elements.md#line). A slot has only one. It can also be
+  taken from a `SlotProfile`.
 
-**The order counts.** Slots are placed in the order you write them, each with everything that belongs to it, so what is
-written first has the first choice of ground.
+**The order matters.** Slots are placed in the order you write them, each together with everything that belongs to it.
+So the first slot has the most free ground to choose from.
 
-**`Required="true"`** means that the parent can't stand here without this slot. The parent then tries another place, or
-is left out. For a slot of the theme or the anchor, the whole place is given up and the next one is tried.
+**`Required="true"`** means that the parent can't stand without this slot. If the slot finds no room, the parent tries
+another place, or isn't placed. For a slot of the theme or of the anchor, Scrapyard gives up the whole place and tries
+the next one.
 
-- One grid that stands is enough, whatever the `Count`. If the `Chance` said no or the pool gave nothing, that is no
-  failure.
-- Write required slots before optional ones, which can take their room.
-- **Don't nest them deep.** Each required `Scatter` has 8 tries, and each level multiplies them: two levels make 64.
-  With three levels the search can take seconds on rough ground, and no other cluster comes in that time. Pin what must
-  be there, as a pin has one place.
+- One grid is enough, even if the `Count` is higher.
+- If the `Chance` said no, or the pool gave nothing, that is fine too.
+- Write required slots before optional ones. Otherwise the optional ones can take their room.
+- **Don't put required slots inside other required slots many times.** Each required `Scatter` has 8 tries, and each
+  level multiplies them: two levels already have 64. With three levels, the search can take seconds on rough ground, and
+  no other cluster can spawn during that time. If something must be there, pin it, because a pin has only one place.
 
 ### Scatter: somewhere around
 
-`<Scatter Distance="5-10" />` puts each grid at a random spot 5 to 10 m from the parent, on the ground there, facing
-anywhere. The distance is the open ground between the two boxes, seen from above, so it means the same beside a small
-silo and a large hangar. Each grid has 8 tries and is left out if none of them fits.
+`<Scatter Distance="5-10" />` puts each grid at a random spot, 5 to 10 m from the parent. It stands on the ground there
+and faces a random direction.
 
-- `Yaw="90"` gives it a fixed heading: a quarter turn to the right from the way the parent faces. All such angles go
-  from −360 to 360.
-- `FaceParent="true"` turns its front to the parent. A `Yaw` then counts from there: `Yaw="180"` turns its back to the
+- The distance is the free ground between the two boxes, seen from above. So it means the same beside a small silo and
+  beside a large hangar.
+- Each grid has 8 tries. If none of these spots fits, the grid isn't placed.
+- `Yaw="90"` sets the direction it faces: a quarter turn to the right from the direction of the parent. All angles like
+  this can be from −360 to 360.
+- `FaceParent="true"` turns its front to the parent. A `Yaw` is then added to that, so `Yaw="180"` turns its back to the
   parent.
-- A `Distance` above 10,000 m gives a warning, as it is mostly a mistake. The value is used.
+- A `Distance` above 10,000 m gives a warning, because it is mostly a mistake. The value is still used.
 
 ### Pinned: at a fixed spot
 
-`<Pinned><Offset x="0" y="3" z="5" /></Pinned>` puts the pivot of the grid at this point, the
-[`Offset`](Content-elements.md#offset), counted from the pivot of its parent. The grid follows the parent when that is
-tilted. Use it for what stands inside or on top of something, such as a car in a garage. [The authoring
+`<Pinned><Offset x="0" y="3" z="5" /></Pinned>` puts a grid at a fixed spot in or on its parent. Use it for things that
+stand inside or on top of something, such as a car in a garage. The [`Offset`](Content-elements.md#offset) goes from the
+pivot of the parent to the pivot of the grid. If the parent is tilted, the grid is tilted with it. [The authoring
 tool](Measure-a-build.md#use-the-sy-authoring-tool) measures these numbers for you.
 
-- **Turn it** with `Yaw`, or with `Forward` and `Up` for any direction. Without either it looks the way its parent does.
-  For example, a quarter turn to the right is either of these:
+- **To turn it,** use `Yaw`, or `Forward` and `Up` for any direction. Without them, it faces the same way as its parent.
+  For example, these two mean the same, a quarter turn to the right:
 
   ```xml
   <Pinned Yaw="90"><Offset x="0" y="3" z="5" /></Pinned>
@@ -92,21 +108,22 @@ tool](Measure-a-build.md#use-the-sy-authoring-tool) measures these numbers for y
     <Up x="0" y="1" z="0" />
   </Pinned>
   ```
-- **Only dynamic grids.** A static building pinned like this would not stay static. Pin it to the ground instead.
-- It may overlap its parent, and whatever that is pinned to. It may not overlap any other grid. Two grids that are
-  pinned to the same building can stand on different floors.
-- A `Count` above 1 is an error, as all would stand on the same spot.
-- The slope and the `GroundOffset` don't count for it.
+- **You can only pin dynamic grids like this.** A static building wouldn't stay static. Pin it to the ground instead,
+  see below.
+- It may overlap its parent. If the parent is pinned to something, it may overlap that too. It can't overlap any other
+  grid. Two grids that are pinned to the same building can stand on different floors.
+- A `Count` above 1 is an error, because all grids would be at the same spot.
+- The slope of the ground and the `GroundOffset` don't matter for it.
 
 `/sy errors` can list this:
 
 | Error or warning | What it means and what to do |
 | --- | --- |
-| **Warning:** `its Offset puts the grid far outside …` | Most often a sign is wrong or two axes are swapped: `y` is up and `-z` is forward. The slot is used as written, so if you mean it, leave it |
+| **Warning:** `its Offset puts the grid far outside …` | Mostly this is a wrong sign, or two axes are mixed up: `y` is up and `-z` is forward. The slot is still used as you wrote it. If it is right, you can ignore the warning |
 
 ### Pinned to the ground: beside its parent
 
-With `OnGround="true"` the grid stands at a fixed spot beside its parent, on the ground there:
+With `OnGround="true"`, the grid stands at a fixed spot beside its parent, on the ground there:
 
 ```xml
 <Pinned OnGround="true" Yaw="90">
@@ -114,20 +131,21 @@ With `OnGround="true"` the grid stands at a fixed spot beside its parent, on the
 </Pinned>
 ```
 
-This is 22 m to the left and 3 m ahead. The ground sets height and tilt, so `y` can be left out, and `Forward` and `Up`
-aren't allowed. `Yaw` turns it from the way its parent faces.
+This is 22 m to the left and 3 m ahead of the parent. The ground sets the height and the tilt. So you can leave out `y`,
+and you can't use `Forward` and `Up`. `Yaw` turns the grid from the direction its parent faces.
 
-- **Use it for every dynamic grid on the ground beside a building.** A plain pin takes its height from the building. On
-  uneven ground the grid then floats or is buried. It can also fall over, as it appears before the server has loaded the
-  ground under it.
-- The slope and the variation of the ground there have to suit the grid. There is one spot and no second try.
-- **Keep it clear of its parent's blocks yourself.** Scrapyard places the grid also inside the box of its parent, and
-  doesn't check whether a wall or a roof is there. Under a low roof the two get into each other and the grid breaks. A
-  building is also sunk into the ground, so there is less room below its roof than in the prefab.
+- **Use this for every dynamic grid on the ground beside a building.** A plain pin takes its height from the building.
+  On uneven ground, the grid would then be in the air or in the ground. It can also fall over, because it spawns before
+  the server has loaded the ground under it.
+- The ground there must be flat and even enough for the grid. There is only this one spot, and no second try.
+- **Keep it away from the blocks of its parent yourself.** Scrapyard also places it inside the box of its parent, and
+  doesn't check whether there is a wall or a roof. If a roof is too low, the grid breaks. A building sinks into the
+  ground, so there is less room below its roof than in the prefab.
 
 ### Line: a row of grids
 
-A fence, a road or a train. The first grid starts the line, and each further one stands behind the last:
+Use a line for a fence, a road or a train. The first grid starts the line, and each of the others stands behind the one
+before it:
 
 ```xml
 <Slot Ref="FencePanels" Count="4-6"><Line Distance="25-60" Direction="90" FaceParent="true" /></Slot>
@@ -135,52 +153,66 @@ A fence, a road or a train. The first grid starts the line, and each further one
 <Slot Ref="FencePanels" Count="3-4"><Line Yaw="90" Direction="90"><Offset x="24" z="-12" /></Line></Slot>
 ```
 
-- **Where it starts:** `Distance` puts the first grid somewhere around the parent, `Offset` at a fixed spot on the
-  ground.
-- **`Direction`** is where it runs, in degrees clockwise from the front of the first grid: 0 is ahead, 90 to its right.
-  To copy a fence that stands in the game, measure its first panel with the [authoring
-  tool](Measure-a-build.md#measure-an-original-build), with the placement Ground. That gives `Offset` and `Yaw`. Then
-  stand at this panel and look the way it faces: if the next one is on your right, `Direction` is 90, on your left 270,
-  ahead of you 0. `Gap` is the open space between the two, 0 if they touch.
-- **`Gap`** is the open ground between two grids, 0 if left out, or a range such as `2-4`. As it counts from edge to
-  edge, grids of different length still join.
-- **All grids look the way the first one does.** `Yaw` and `FaceParent` turn the first. Without either it faces
-  anywhere, and the line runs in any direction, also with an `Offset`. `Yaw="0"` makes it face as its parent does.
-- **`NothingWeight`** in the pool leaves holes on purpose. Each hole is as wide as the grid before it. The first grid is
-  never nothing.
-- The line is straight and follows the ground up and down. Every grid stands on the ground of its own spot. On uneven
-  ground a dynamic grid can lean into the one before it and is then left out.
+- **Where it starts:** `Distance` puts the first grid at a random spot around the parent. `Offset` puts it at a fixed
+  spot on the ground.
+- **`Direction`** is where the line goes, in degrees, clockwise from the front of the first grid. 0 is ahead, 90 is to
+  its right.
+- **`Gap`** is the free ground between two grids. The default is 0. You can also write a range, such as `2-4`. The gap
+  is measured from edge to edge, so grids of different length still join.
+- **All grids face the same way as the first one.** `Yaw` and `FaceParent` turn the first one. Without them, it faces a
+  random direction, and so the line also goes in a random direction. This is also true with an `Offset`. With `Yaw="0"`,
+  it faces the same way as its parent.
+- **`NothingWeight`** in the pool leaves holes in the line. Each hole is as wide as the grid before it. The first grid
+  is never such a hole.
+- The line is straight, and follows the ground up and down. Every grid stands on the ground at its own spot. On uneven
+  ground, a dynamic grid can lean into the one before it. It isn't placed then.
 
-**When a line finds no room.** Each grid has one place and one try there. One that finds no room, mostly because the
-ground is too uneven, leaves a hole, and the line goes on behind it. No place is moved or added to make up for it. If
-grids are missing often, raise their `MaxHeightVariation` as far as they can take it, build them a deeper foundation, or
-use shorter ones.
+**To copy a fence that you have built in the game:**
 
-- With an `Offset` that is so for the first grid too. A bridge can then have a hole beside it and its track further on.
-- With a `Distance` the first grid tries eight spots. Without it there is no line, as nothing else says where the others
-  belong.
-- `Required="true"` asks for one grid of the slot, whichever it is. Holes never count against it.
+1. Measure its first panel with the [authoring tool](Measure-a-build.md#measure-an-original-build), with the placement
+   Ground. This gives you `Offset` and `Yaw`.
+2. Stand at this panel and look the way it faces. If the next panel is on your right, `Direction` is 90. If it is on
+   your left, it is 270. If it is ahead of you, it is 0.
+3. `Gap` is the free space between the two panels, or 0 if they touch.
+
+**When a line finds no room.** Each grid has only one place and one try. If it doesn't fit there, mostly because the
+ground is too uneven, it leaves a hole. The line goes on behind the hole. Scrapyard doesn't move other grids or add new
+ones to fill it. If grids are missing often, you can do this:
+
+- raise their `MaxHeightVariation`, as far as the grids allow,
+- build them a deeper foundation,
+- use shorter grids.
+
+The first grid is special:
+
+- With a `Distance`, it tries 8 spots. If none fits, there is no line, because the places of the others depend on it.
+- With an `Offset`, it has only one try, like the others. The line still goes on without it. So a bridge can have a hole
+  beside it, and its track starts further away.
+
+With `Required="true"`, one grid of the line is enough. It can be any of them.
 
 ### Keep grids apart
 
-Two grids may touch but never overlap. **`Spacing`** keeps more room. A grid has the `Spacing` of the slot it came from.
-Between two grids the larger of their two values counts, also between a grid and its parent.
+Two grids may touch, but never overlap. With **`Spacing`** they keep more distance. The `Spacing` of a slot is used for
+all its grids. Between two grids, the larger of their two values is used. This is also true between a grid and its
+parent.
 
-- **If one of these two values is larger than the largest `Distance`, the grid never finds room,** and nothing warns you
-  at the load. This can also be the `Spacing` of the parent, of the `Anchor` or in `Defaults`. Make the distance larger.
-- **Pinned grids, and the first grid of a line with an `Offset`,** stand where you put them. They only must not overlap
-  others.
-- Grids that are placed after a pinned one keep their distance from it. If they may come close to it, write
-  `Spacing="0"` on the pinned slot, and they only keep their own `Spacing`.
-- The further grids of a line with an `Offset` keep no `Spacing` from the parent. From all others they do.
-- The grids of one line keep no `Spacing` from each other.
-- **A scattered slot on a grid that is itself pinned inside a building** finds no room either, unless its `Distance`
-  reaches outside the building. Pin it, or give the slot to the building.
+- **The `Spacing` can't be larger than the largest `Distance`.** Otherwise the grid never finds room, and you get no
+  warning. This is also true for the `Spacing` of the parent, of the `Anchor` and in `Defaults`. Make the distance
+  larger then.
+- **Pinned grids, and the first grid of a line with an `Offset`,** always stand where you put them. They ignore
+  `Spacing`, but they still can't overlap other grids.
+- Grids that are placed after a pinned grid keep their distance from it. If they may stand close to it, write
+  `Spacing="0"` on the pinned slot. Then only their own `Spacing` is used.
+- In a line with an `Offset`, the other grids keep no `Spacing` to the parent. They do keep it to all other grids.
+- The grids of one line keep no `Spacing` to each other.
+- **A scattered slot on a grid that is pinned inside a building** also finds no room, unless its `Distance` reaches
+  outside the building. Pin it instead, or write the slot on the building.
 
 ### Let a slot face one of several ways
 
-`Yaw` on a `Scatter` or a `Pinned`, fixed or on the ground, takes several numbers with spaces between them. Each grid
-takes one of them, all as likely. So a car in a hangar can stand nose in or nose out:
+On a `Scatter` or a `Pinned`, also with `OnGround`, `Yaw` can have several numbers with spaces between them. Each grid
+picks one of them at random, all equally often. So a car can stand in a hangar with its nose in or out:
 
 ```xml
 <Slot Ref="Cars">
@@ -190,8 +222,8 @@ takes one of them, all as likely. So a car in a hangar can stand nose in or nose
 </Slot>
 ```
 
-- A number written twice counts twice: `Yaw="0 0 180"` turns about one of three grids round.
-- What a grid carries in slots of its own turns with it.
-- A `Line` takes one number, since its grids share the heading of the first.
-- Choose a yaw when the grid stands as built and only looks another way, and [a
-  pose](Structures.md#let-a-grid-lie-in-several-ways) when it lies another way. The two work together.
+- You can write a number twice to make it more likely. With `Yaw="0 0 180"`, about one of three grids is turned round.
+- If a grid has slots of its own, everything in them turns with it.
+- A `Line` can only have one number, because all its grids face the same way.
+- Use a `Yaw` for a grid that stands as built and only faces another way. Use [a
+  pose](Structures.md#let-a-grid-lie-in-several-ways) for a grid that lies in another way. You can use both together.

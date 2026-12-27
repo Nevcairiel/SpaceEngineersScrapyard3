@@ -10,20 +10,25 @@ A [theme](Content-elements.md#theme) is a whole place, with an anchor in the mid
 </Theme>
 ```
 
-- **`Weight`** is how often the theme comes, compared with all themes of all mods that fit the planet.
-- **`Owner`** is the tag of [the faction](Start-a-content-mod.md#ship-a-faction-for-your-clusters). Mostly it stands in
-  `Defaults`.
-- **`Loot`** is the loot for its grids, and also mostly in `Defaults`.
-- **[`Anchor`](Content-elements.md#anchor)** is like a slot, but it has no placement and no `Yaw`: it stands at the
-  chosen place, facing anywhere. It always comes, so its pool must have no `NothingWeight`, and neither may a pool below
-  that. A `Chance` below 1 or a `Count` that starts at 0 is refused too, also when it comes from a profile.
-- **An anchor can be a line,** `<Anchor Ref="Tracks" Count="10-20"><Line /></Anchor>`, without a `Distance`, `Offset`,
-  `Yaw` or `FaceParent`. The first grid then is the middle of the cluster, and the other slots stand around that end of
-  the line. Here `NothingWeight` is allowed and leaves holes.
+- **`Weight`** is how often the theme spawns, compared with all other themes that fit the planet. This includes the
+  themes of other mods.
+- **`Owner`** is the tag of [the faction](Start-a-content-mod.md#ship-a-faction-for-your-clusters). Mostly you write it
+  in `Defaults`.
+- **`Loot`** is the loot for its grids. You can also write it in `Defaults`.
+- **[`Anchor`](Content-elements.md#anchor)** is like a slot, but without a placement and without a `Yaw`. It stands at
+  the chosen place and faces a random direction.
+  - It must always spawn. So its pool can't have a `NothingWeight`, and neither can a pool inside that pool.
+  - For the same reason, its `Chance` can't be below 1 and its `Count` can't start at 0. This is also true for values
+    from a profile.
+- **An anchor can be a line,** such as `<Anchor Ref="Tracks" Count="10-20"><Line /></Anchor>`.
+  - This `Line` can't have a `Distance`, `Offset`, `Yaw` or `FaceParent`.
+  - The first grid is the middle of the cluster, so the other slots are placed around that end of the line.
+  - Here a `NothingWeight` is allowed. It leaves holes in the line.
 
 ## Where a theme may appear
 
-[`Conditions`](Content-elements.md#conditions) can stand in `Defaults`, a theme, a slot or an entry of a pool:
+With [`Conditions`](Content-elements.md#conditions) you choose the planets. You can write them in `Defaults`, a theme,
+an anchor, a slot or an entry of a pool:
 
 ```xml
 <Conditions>
@@ -32,41 +37,49 @@ A [theme](Content-elements.md#theme) is a whole place, with an anchor in the mid
 </Conditions>
 ```
 
-- [`Atmosphere`](Content-elements.md#atmosphere) is `Required`, `Forbidden` or `Any`.
-- [`Planets`](Content-elements.md#planets) takes `Allowed`, `Blocked` or both, with commas between the names. Blocked
-  wins. The name is that of the kind of planet and not the one a player gave it: `EarthLike`, `Mars`, `Alien`, `Pertam`,
-  `Triton`, `Moon`, `Europa` and `Titan` for those of the game. For a planet from a mod it is the `SubtypeId` of its
-  `PlanetGeneratorDefinition`, in an `.sbc` file in the `Data` folder of that mod. **Nothing warns you about a mistyped
-  name.** It just matches no planet.
-- Without conditions it may appear on every planet. Clusters only come on planets.
-- **`Conditions` in a theme take the place of all of `Defaults`.** If `Defaults` ask for an atmosphere and the theme
-  only names planets, the atmosphere no longer counts, so write it again. `<Conditions />` allows every planet.
-- Conditions of a slot or an entry come on top of those of the theme.
+- **[`Atmosphere`](Content-elements.md#atmosphere)** is `Required`, `Forbidden` or `Any`.
+- **[`Planets`](Content-elements.md#planets)** has `Allowed`, `Blocked` or both, with commas between the names. If a
+  planet is in both, it is blocked.
+- **The name of a planet** is the name of its kind, not the one that a player gave it.
+  - The planets of the game are `EarthLike`, `Mars`, `Alien`, `Pertam`, `Triton`, `Moon`, `Europa` and `Titan`.
+  - For a planet from a mod, it is the `SubtypeId` of its `PlanetGeneratorDefinition`. You find it in an `.sbc` file in
+    the `Data` folder of that mod.
+  - **You get no warning for a mistyped name.** It just fits no planet.
+- Without conditions, a theme can spawn on every planet. Clusters only spawn on planets, never in space.
+- **`Conditions` in a theme replace all of those in `Defaults`.** For example, `Defaults` require an atmosphere, and
+  your theme only names planets. Then the atmosphere isn't required for this theme any more, so write it again.
+  `<Conditions />` allows every planet.
+- Conditions of a slot or an entry don't replace those of the theme. Both must fit the planet.
 
 ## The marker of a theme
 
-A cluster that nobody has visited yet can show a marker on the HUD, if the admin has turned signals on.
-[`Signal`](Content-elements.md#signal) says whether the clusters of a theme may have one, and how it looks:
+If the admin has turned signals on, a cluster that nobody has visited yet shows a marker on the HUD. With
+[`Signal`](Content-elements.md#signal) you choose whether the clusters of a theme have a marker, and how it looks:
 
 ```xml
 <Signal Enabled="true" Label="Old yard" Colour="#C98B4A" />
 ```
 
-- `Enabled` is `true` or `false`. With `false` the theme still comes, only without a marker.
-- `Label` is the name that a player reads near the crosshair. It is one line of at most 64 bytes, and letters such as
-  `é` or `ü` take two of them. Line breaks, tabs and invisible characters are refused.
+- `Enabled` is `true` or `false`. With `false`, the theme spawns without a marker.
+- `Label` is the name that a player reads near the crosshair. It is one line of at most 64 bytes. A plain letter is one
+  byte, and letters such as `é` or `ü` are two. Line breaks, tabs and invisible characters aren't allowed.
 - `Colour` is `#` and six hexadecimal digits for red, green and blue.
-- All three are optional. What is missing comes from `Signal` in `Defaults`, then from the built-in values: `true`,
-  `Salvage` and `#FFC341`.
-- How far away a marker shows and how often is the same for all themes. Only the admin can set it.
+- You can leave out each of the three. Its value is then taken from `Signal` in `Defaults`. If it isn't there either,
+  the built-in value is used: `true`, `Salvage` or `#FFC341`.
+- You can't set how far away a marker shows and how often. The admin sets that for all themes.
 - A structure that an admin places alone has no marker.
-- **To look at yours,** turn signals on with `/sy settings Signals.Enabled true`, which counts at once. Make a GPS entry
-  in the game where you stand, copy it, and go at least 3 km away from it. Type `/sy theme Farm at` with a space behind
-  it, paste the entry and send the command. The marker shows for 3 seconds in every 15, as long as you are within 8 km.
-  When somebody comes within 2 km the cluster counts as visited, and the marker is gone for good.
-- **A beacon in the prefab** goes on sending after the visit. If it isn't meant to be found, remove the block with a
-  processing rule or save the prefab with it switched off.
 
-**A mistake in `Signal` never costs the theme.** A bad value is replaced by the inherited one, and the warning names it.
-An unknown attribute, an element or a text inside it is ignored. If there are two `Signal` elements in one theme,
-neither counts.
+**To see your marker:**
+
+1. Turn signals on with `/sy settings Signals.Enabled true`. This works at once.
+2. Make a GPS entry in the game where you stand, and copy it. Then go at least 3 km away from it.
+3. Type `/sy theme Farm at` with a space behind it, paste the entry and send the command.
+4. Stay within 8 km. The marker shows for 3 seconds, once every 15 seconds. When somebody gets within 2 km, the cluster
+   counts as visited, and the marker is gone for good.
+
+**A beacon in the prefab** still sends its signal after the visit. If players shouldn't find it, remove the block with a
+[processing rule](Processing-rules.md), or save the prefab with the beacon switched off.
+
+**With a mistake in `Signal`, the theme is still used.** You get a warning, and the value from `Defaults` or the
+built-in value is used instead of the wrong one. An unknown attribute, or an element or text inside `Signal`, is
+ignored. If a theme has two `Signal` elements, neither of them is used.
