@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrapyardContent>
   <Structure Prefab="(NPC-SY) Hangar #01" Profile="Building">
-    <!-- Moves the point the hangar is placed by, 1.25 m towards its front (forward is -z) -->
+    <!--
+      Pivot moves the point by which the hangar is placed: 1.25 m towards its front. The z is
+      negative because -z is forward.
+    -->
     <Pivot x="0" y="0" z="-1.25" />
-    <!-- A wheelbarrow inside, turned a quarter to the right: its forward is the hangar's right (+x) -->
+    <!--
+      A wheelbarrow inside the hangar, turned a quarter to the right. Its Forward is x="1", which is
+      the right side of the hangar.
+    -->
     <Slot Ref="(NPC-SY) Wheelbarrow">
       <Pinned>
         <Offset x="0" y="3" z="5" />
@@ -12,21 +18,30 @@
       </Pinned>
     </Slot>
     <!--
-      A dumpster beside the left wall, standing on the terrain there. The hangar reaches 20 m
-      to each side of its pivot; at 22 m the dumpster is clear of all of it. Nearer, it would
-      stand under the hangar's side, which is too low for it where the hangar is sunk into
-      the ground. The fence is on the other side
+      A dumpster outside, beside the left wall. OnGround puts it on the terrain.
+
+      The hangar reaches 20 m to each side of its pivot. So the dumpster is clear of it at 22 m. Any
+      nearer, it would be under the side of the hangar. There is too little room for it there when
+      the hangar is sunk into the ground.
+
+      The fence is on the other side of the hangar.
     -->
     <Slot Ref="Dumpsters" Chance="0.5">
       <Pinned OnGround="true" Yaw="90"><Offset x="-22" z="-3" /></Pinned>
     </Slot>
-    <!-- A truck parked inside, left of the wheelbarrow. It faces the way the hangar does -->
+    <!--
+      A truck parked inside, to the left of the wheelbarrow. No turn is given, so its front points
+      the same way as that of the hangar.
+    -->
     <Slot Ref="(NPC-SY) KCLang Truck #03">
       <Pinned><Offset x="-4" y="3" z="5" /></Pinned>
     </Slot>
     <!--
-      A fence along the right wall, 4 m outside it. The first panel stands at a fixed spot and
-      looks away from the hangar (Yaw 90); the line runs to its right, towards the hangar's back
+      A fence along the right wall, 4 m outside it.
+
+      The Offset puts the first panel at a fixed spot. Yaw 90 turns it a quarter to the right, so it
+      faces away from the hangar. With Direction 90 the line runs to the right of that panel, which
+      is towards the back of the hangar.
     -->
     <Slot Ref="FencePanels" Count="3-4">
       <Line Yaw="90" Direction="90"><Offset x="24" z="-12" /></Line>
@@ -36,8 +51,14 @@
   <Structure Prefab="(NPC-SY) Wheelbarrow" Profile="Loose" />
 
   <!--
-    A grid pinned to a grid that can itself be pinned: a wheelbarrow on the roof of the truck,
-    over its rear. It lies there wherever the truck is, in the hangar or out on a slope
+    A wheelbarrow on the roof of the truck, above its rear. It stays there wherever the truck is, in
+    the hangar or out on a slope.
+
+    The z is negative although -z is forward. The Remote Control in this prefab points backwards, so
+    the engine takes the rear of the truck for its front. Yaw 180 on the structure would correct
+    that.
+
+    This shows that a pinned grid can have a pinned grid of its own.
   -->
   <Structure Prefab="(NPC-SY) KCLang Truck #03" Profile="Loose">
     <Slot Ref="(NPC-SY) Wheelbarrow">
@@ -45,7 +66,9 @@
     </Slot>
   </Structure>
 
-  <!-- Inline structures: each prefab is written once, in its pool -->
+  <!--
+    A pool can define its structures itself. Then each prefab is written only once, in its pool.
+  -->
   <Pool Id="FarmAnchors" Profile="Building">
     <Entry Prefab="(NPC-SY) Silo #01" GroundOffset="-1.5" />
     <Entry Prefab="(NPC-SY) Water Tower #01" />
@@ -54,9 +77,11 @@
   </Pool>
 
   <!--
-    One time in five a panel is missing. The prefabs were built with the wall running
-    along their forward. Yaw turns the grids a quarter to the right, so that a panel
-    looks across its wall and a line to its right (Direction 90) joins the walls end to end
+    Fence panels for a line. NothingWeight leaves a gap in place of one panel in five.
+
+    In the prefabs the front of a panel points along the fence. Yaw 90 turns the front a quarter to
+    the right, so it points across the fence. A line with Direction 90 runs to the right of the
+    panels, and so joins them end to end.
   -->
   <Pool Id="FencePanels" Profile="Building" NothingWeight="1">
     <Entry Prefab="(NPC-SY) Fence #01" Weight="3" Yaw="90" />
@@ -67,10 +92,13 @@
     <Entry Prefab="(NPC-SY) Dumpster #01" />
   </Pool>
 
-  <!-- A prefab of the game itself. It has no cockpit or Remote Control, so its own axes say which way is up -->
+  <!--
+    A prefab of the game itself. It has no cockpit or Remote Control, so the engine takes its front
+    and its upper side from the axes of its grid.
+  -->
   <Structure Id="Outpost" Prefab="P24_Alien1" Profile="Building" />
 
-  <!-- Grids with subgrids, joined by rotors and wheels -->
+  <!-- Grids with subgrids, which are joined by rotors and wheels -->
   <Structure Prefab="(NPC-SY) Tower Crane #04" Profile="Building" />
   <Structure Prefab="(NPC-SY) Rail Bridge 1A" Profile="Building" />
   <Pool Id="Machines" Profile="Loose">
@@ -81,7 +109,7 @@
 
   <Pool Id="Clutter">
     <Entry Ref="(NPC-SY) Wheelbarrow" Weight="2" />
-    <!-- Not on Pertam -->
+    <!-- The dumpsters don't spawn on Pertam -->
     <Entry Ref="Dumpsters">
       <Conditions><Planets Blocked="Pertam" /></Conditions>
     </Entry>

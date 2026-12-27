@@ -2,11 +2,21 @@
 <ScrapyardContent>
   <Theme Id="Farm">
     <Anchor Ref="FarmAnchors" />
-    <!-- Something small next to the anchor; a site where it doesn't fit is not used -->
+    <!--
+      Something small next to the anchor. Required means that the place is not used if this doesn't
+      fit.
+    -->
     <Slot Ref="Clutter" Profile="NearAnchor" Required="true" />
-    <!-- Up to three more grids further out, at least 4 m from everything else -->
+    <!--
+      Up to three more small things further out. Spacing keeps them at least 4 m from everything
+      else.
+    -->
     <Slot Ref="Clutter" Count="0-3" Spacing="4"><Scatter Distance="15-30" /></Slot>
-    <!-- A short run of fence somewhere around the farm, most of the time: it faces the farm and runs across the view from it -->
+    <!--
+      A short fence somewhere around the farm, in 80 % of the cases. FaceParent turns the first
+      panel to the farm. Direction 90 lets the line go on to the right of that panel. So the fence
+      stands across the view from the farm.
+    -->
     <Slot Ref="FencePanels" Count="4-6" Chance="0.8"><Line Distance="25-60" Direction="90" FaceParent="true" /></Slot>
   </Theme>
 

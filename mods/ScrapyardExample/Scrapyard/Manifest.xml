@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  A small content mod for the Scrapyard engine. It shows the main features of the content
-  files, and the tests load it. Its prefabs (Data/Prefabs) and container types are copies from
-  the Scrapyard mod; one structure wraps a prefab of the game itself.
+  A small content mod for the Scrapyard engine. It shows the main features of the content files. The
+  engine's tests load it too.
+
+  The prefabs in Data/Prefabs and the container types are copies from the Scrapyard mod. One
+  structure uses a prefab of the game itself.
 -->
 <ScrapyardManifest SchemaVersion="1" Id="ScrapyardExample">
   <File>Scrapyard/Structures.xml</File>
@@ -10,16 +12,22 @@
   <File>Scrapyard/Loot.xml</File>
   <File>Scrapyard/Stories.xml</File>
 
-  <!-- Set once for the whole mod -->
+  <!--
+    Settings for the whole mod. With these Conditions its themes spawn only where there is an
+    atmosphere.
+  -->
   <Defaults Owner="SCRAP" Loot="BasicLoot" Processing="StripLegacyHelpers">
     <Conditions><Atmosphere>Required</Atmosphere></Conditions>
   </Defaults>
 
-  <!-- A manifest can hold content itself. Blocks that only exist for the old spawner: -->
+  <!--
+    A manifest can also hold content itself, such as these rules. They remove blocks that only the
+    old spawner needed.
+  -->
   <ProcessingRules Id="StripLegacyHelpers">
     <RemoveBlocks Name="DeleteThisBlock" />
     <RemoveBlocks Type="RemoteControl" />
-    <!-- Loot adds to what a container holds: cargo containers start empty instead. -->
+    <!-- Loot is added to what a container already holds. So cargo containers are emptied first. -->
     <ClearInventories Type="CargoContainer" />
   </ProcessingRules>
 
