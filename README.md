@@ -16,13 +16,14 @@ Scrapyard places nothing by itself, so a world also needs at least one content m
 
 ## Where to start
 
-| You want to | Go to |
-| --- | --- |
-| Add Scrapyard to a world | [Install and set up](https://github.com/Nevcairiel/SpaceEngineersScrapyard3/wiki/Install-and-set-up) |
-| Change how it behaves | [Settings](https://github.com/Nevcairiel/SpaceEngineersScrapyard3/wiki/Settings) and [Commands](https://github.com/Nevcairiel/SpaceEngineersScrapyard3/wiki/Commands) |
-| Find out what is wrong | [Logs and messages](https://github.com/Nevcairiel/SpaceEngineersScrapyard3/wiki/Logs-and-messages) |
-| Make your own content | [Start a content mod](https://github.com/Nevcairiel/SpaceEngineersScrapyard3/wiki/Start-a-content-mod). To look at, there is a small [example mod](mods/ScrapyardExample/Scrapyard), and a large one with [the content of the old Scrapyard](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion) |
-| Work on the code | [Development](#development) |
+- **Add Scrapyard to a world:** [Install and set up](https://github.com/Nevcairiel/SpaceEngineersScrapyard3/wiki/Install-and-set-up)
+- **Change how it behaves:** [Settings](https://github.com/Nevcairiel/SpaceEngineersScrapyard3/wiki/Settings) and
+  [Commands](https://github.com/Nevcairiel/SpaceEngineersScrapyard3/wiki/Commands)
+- **Find out what is wrong:** [Logs and messages](https://github.com/Nevcairiel/SpaceEngineersScrapyard3/wiki/Logs-and-messages)
+- **Make your own content:** [Start a content mod](https://github.com/Nevcairiel/SpaceEngineersScrapyard3/wiki/Start-a-content-mod).
+  There is a small [example mod](mods/ScrapyardExample/Scrapyard) to look at, and a large one with
+  [the content of the old Scrapyard](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion).
+- **Work on the code:** [Development](#development)
 
 ## Development
 
