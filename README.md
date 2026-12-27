@@ -69,3 +69,12 @@ To read on:
 - [Testing](docs/Testing.md): the tests in the game, the content check and uploads.
 - [Handoff](docs/Handoff.md): the current state and what is open.
 - [CLAUDE.md](CLAUDE.md): the rules for changes and commits.
+
+## License
+
+Scrapyard is under the [MIT license](LICENSE).
+
+**The license doesn't cover the prefabs** in `Data/Prefabs` of the two example mods,
+[ScrapyardExample](mods/ScrapyardExample/Data/Prefabs) and
+[ScrapyardExampleAddOn](mods/ScrapyardExampleAddOn/Data/Prefabs). They come from the old Scrapyard mod and belong to the
+people who built them.
