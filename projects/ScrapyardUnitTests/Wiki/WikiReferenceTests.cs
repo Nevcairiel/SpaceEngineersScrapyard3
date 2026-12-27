@@ -181,12 +181,12 @@ namespace Scrapyard.UnitTests.Wiki
                 Assert.Equal(new[] { string.Join("\n", command.Forms.Select(command.Syntax)), string.Join("\n", command.Examples) },
                     section.Blocks.Select(b => b.Value));
                 var words = command.Forms.SelectMany(f => f.Groups).SelectMany(g => g.Choices.Select(c =>
-                    c.Syntax + "\t" + c.Description + "\t" + (g.Optional ? g.Default + "." : "It is needed.")));
+                    c.Syntax + "\t" + c.Description + "\t" + (g.Optional ? char.ToUpperInvariant(g.Default[0]) + g.Default.Substring(1) + "." : "Required.")));
                 Assert.Equal(words.Distinct(), Table(section, "Word or value", "What it does", "If left out").Select(r => string.Join("\t", r)));
                 bool all = command.Forms.All(f => f.Copy);
                 string copies = section.Lines.SingleOrDefault(l => l.Contains("your clipboard"));
                 Assert.Equal(all ? "- The answer goes into your clipboard." : command.Forms.Any(f => f.Copy)
-                    ? "- Into your clipboard goes what these give: " + string.Join(", ", command.Forms.Where(f => f.Copy).Select(command.Syntax)) + "." : null,
+                    ? "- The answer goes into your clipboard for " + string.Join(", ", command.Forms.Where(f => f.Copy).Select(command.Syntax)) + "." : null,
                     WikiPage.Shown(copies));
                 Assert.Equal(command.Alias != null, section.Lines.Contains("- `/sy " + command.Alias + "` does the same."));
             }

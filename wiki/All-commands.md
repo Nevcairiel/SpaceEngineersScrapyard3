@@ -2,10 +2,10 @@
 
 <!-- Made from the catalogue of the commands by projects/ContentSchema. Don't edit it here. -->
 
-Every command with all its words, in the order of `/sy help`. Only admins can use them.
+Every command with all its options, in the order of `/sy help`. Only admins can use them. [Commands](Commands.md) explains what you use them for.
 
-- What stands in `[ ]` can be left out. Of what stands between `|` you choose one. Leave out the `( )`, they only hold a choice together. Replace what stands in `< >`, and also a word in `[ ]` that the table below shows in `< >`.
-- Leave a space behind `/sy`. Capitals make no difference in the words of a command, but they do in ids. Put a value that has spaces in double quotes. A word in quotes is always a value and never a word of the command.
+- You can leave out everything in `[ ]`. If there is a `|`, choose one of the words beside it. Don't type the brackets `[ ]` and `( )` or the `|`. Replace everything in `< >` with your own value, also a word in `[ ]` that the table shows in `< >`.
+- Leave a space after `/sy`. Upper and lower case don't matter in the words of a command, but they matter in ids. Put a value with spaces in double quotes. A word in quotes is always a value, never a word of the command.
 - **A place as numbers:** Three numbers x y z with spaces between them. They can have a decimal point and an exponent, such as 3e3.
 - **A place as a GPS entry:** A GPS entry as the game copies it: `GPS:name:x:y:z:` with GPS in capitals. The name can have spaces. The numbers can't have an exponent. The colour at the end isn't needed.
 
@@ -26,7 +26,7 @@ Examples:
 
 ## /sy spawn
 
-Places a cluster around a random player, as the director would. Travel, the chance and the pauses don't count, and it works while the director is off. It answers only if something goes wrong.
+Places a cluster around a random player, as the director would. Nobody has to travel or wait for it, and it also works while the director is off. You only get an answer if something goes wrong.
 
 ```text
 /sy spawn
@@ -40,20 +40,20 @@ Examples:
 
 ## /sy theme
 
-Places a whole cluster from a theme. The answer has everything that is needed to place the same cluster again.
+Places a whole cluster from a theme. The answer has everything you need to place the same cluster again.
 
 ```text
 /sy theme <id> [seed <n>] [here | at <place>]
 ```
 
-- What follows the first value can stand in any order.
+- You can write everything after the first value in any order.
 
 | Word or value | What it does | If left out |
 | --- | --- | --- |
-| `<id>` | The id as `/sy content` lists it. The part behind the / is enough, unless two mods have the same. Put it in double quotes if it has a space or is a word of the commands, such as seed, here or at. | It is needed. |
-| `seed <n>` | Repeats the choices made by chance, such as which shed comes and where. A whole number, also a negative one. | the choices are new each time. |
-| `here` | Ahead of you, in the direction your character or your seat faces. | ahead of you, the same as here. |
-| `at <place>` | A place on a planet: three numbers, or a GPS entry that you copied in the game. | ahead of you, the same as here. |
+| `<id>` | The id from the list of `/sy content`. The part after the / is enough, unless two mods have the same id. Put it in double quotes if it has a space or is a word that the commands use, such as seed, here or at. | Required. |
+| `seed <n>` | Repeats the random choices, such as which shed spawns and where. A whole number, which can be negative. | The choices are new each time. |
+| `here` | Ahead of you, in the direction your character or your seat faces. | Ahead of you, the same as here. |
+| `at <place>` | A place on a planet: three numbers, or a GPS entry that you copied in the game. | Ahead of you, the same as here. |
 
 Examples:
 
@@ -66,20 +66,20 @@ Examples:
 
 ## /sy structure
 
-Places a single structure with everything in its slots. It belongs to the faction that Defaults of its mod names.
+Places a single structure with everything that belongs to it. Its owner is the faction in Defaults of its mod.
 
 ```text
 /sy structure <id> [seed <n>] [here | at <place>]
 ```
 
-- What follows the first value can stand in any order.
+- You can write everything after the first value in any order.
 
 | Word or value | What it does | If left out |
 | --- | --- | --- |
-| `<id>` | The id as `/sy content` lists it. The part behind the / is enough, unless two mods have the same. Put it in double quotes if it has a space or is a word of the commands, such as seed, here or at. | It is needed. |
-| `seed <n>` | Repeats the choices made by chance, such as which shed comes and where. A whole number, also a negative one. | the choices are new each time. |
-| `here` | Ahead of you, in the direction your character or your seat faces. | ahead of you, the same as here. |
-| `at <place>` | A place on a planet: three numbers, or a GPS entry that you copied in the game. | ahead of you, the same as here. |
+| `<id>` | The id from the list of `/sy content`. The part after the / is enough, unless two mods have the same id. Put it in double quotes if it has a space or is a word that the commands use, such as seed, here or at. | Required. |
+| `seed <n>` | Repeats the random choices, such as which shed spawns and where. A whole number, which can be negative. | The choices are new each time. |
+| `here` | Ahead of you, in the direction your character or your seat faces. | Ahead of you, the same as here. |
+| `at <place>` | A place on a planet: three numbers, or a GPS entry that you copied in the game. | Ahead of you, the same as here. |
 
 Examples:
 
@@ -92,7 +92,7 @@ Examples:
 
 ## /sy repeat
 
-Places a cluster from the list again. It takes the same theme or structure with the same seed. The loot is drawn anew.
+Places a cluster from the list again. It uses the same theme or structure and the same seed. The loot is random each time.
 
 ```text
 /sy repeat <cluster id> [here | at <place>]
@@ -100,9 +100,9 @@ Places a cluster from the list again. It takes the same theme or structure with 
 
 | Word or value | What it does | If left out |
 | --- | --- | --- |
-| `<cluster id>` | The number of the cluster in `/sy clusters`, without the #. | It is needed. |
-| `here` | Ahead of you, in the direction your character or your seat faces. | the place of the old cluster, also if that still stands there. |
-| `at <place>` | A place on a planet: three numbers, or a GPS entry that you copied in the game. | the place of the old cluster, also if that still stands there. |
+| `<cluster id>` | The number of the cluster in `/sy clusters`, without the #. | Required. |
+| `here` | Ahead of you, in the direction your character or your seat faces. | The place of the old cluster, even if that is still there. |
+| `at <place>` | A place on a planet: three numbers, or a GPS entry that you copied in the game. | The place of the old cluster, even if that is still there. |
 
 Examples:
 
@@ -115,7 +115,7 @@ Examples:
 
 ## /sy clusters
 
-Lists the clusters around you, the nearest first and at most ten. The first line counts all in this distance. While you have no place in the world, for example while you are dead, it lists the oldest without distances.
+Lists the clusters around you, the nearest first and at most ten. The first line counts all clusters within this distance. If you have no position in the world, for example while you are dead, you get the oldest ones without distances.
 
 ```text
 /sy clusters [within <metres>]
@@ -134,7 +134,7 @@ Examples:
 
 ## /sy director
 
-Shows how you stand with the director, or switches it. A switch holds until the next restart. The saved setting Director.Enabled stays as it is.
+Shows your status with the director, or switches it on or off. The switch counts until the next restart. The saved setting Director.Enabled doesn't change.
 
 ```text
 /sy director [on | off]
@@ -142,8 +142,8 @@ Shows how you stand with the director, or switches it. A switch holds until the 
 
 | Word or value | What it does | If left out |
 | --- | --- | --- |
-| `on` | Switches the director on until the next restart. | it shows the status. |
-| `off` | Switches the director off until the next restart. | it shows the status. |
+| `on` | Switches the director on until the next restart. | It shows the status. |
+| `off` | Switches the director off until the next restart. | It shows the status. |
 
 Examples:
 
@@ -155,7 +155,7 @@ Examples:
 
 ## /sy settings
 
-Shows the settings of the world, or changes one. A new value is saved. The answer says when it counts.
+Shows the settings of the world, or changes one. The answer tells you from when a new value counts.
 
 ```text
 /sy settings [group]
@@ -163,14 +163,14 @@ Shows the settings of the world, or changes one. A new value is saved. The answe
 /sy settings reset <key>
 ```
 
-- Into your clipboard goes what these give: `/sy settings [group]`.
+- The answer goes into your clipboard for `/sy settings [group]`.
 
 | Word or value | What it does | If left out |
 | --- | --- | --- |
-| `<group>` | A group of settings, such as Director. Capitals don't matter. | all groups. |
-| `<key>` | The full name of a setting, such as Director.Enabled. Capitals don't matter. | It is needed. |
-| `<value>` | The new value. The setting says what it accepts. | it shows the setting. |
-| `reset` | Takes the setting out of the file, so that its default counts. | It is needed. |
+| `<group>` | A group of settings, such as Director. Upper and lower case don't matter. | All groups. |
+| `<key>` | The full name of a setting, such as Director.Enabled. Upper and lower case don't matter. | Required. |
+| `<value>` | The new value. The setting says what it accepts. | It shows the setting. |
+| `reset` | Takes the setting out of the file, so that its default is used again. | Required. |
 
 Examples:
 
@@ -202,7 +202,7 @@ Examples:
 
 ## /sy content
 
-Copies a list of the content mods, with the ids of what is in use and of what was left out.
+Copies a list of the content mods, with the ids of everything that is in use, and of everything that isn't used because of a mistake.
 
 ```text
 /sy content
@@ -234,7 +234,7 @@ Examples:
 
 ## /sy debug
 
-Writes more detail into the log, or stops it. It is saved as Logging.Debug and counts at once.
+Switches more detail in the log on or off. It works at once and is saved as Logging.Debug.
 
 ```text
 /sy debug (on | off)
@@ -242,8 +242,8 @@ Writes more detail into the log, or stops it. It is saved as Logging.Debug and c
 
 | Word or value | What it does | If left out |
 | --- | --- | --- |
-| `on` | Writes more detail. | It is needed. |
-| `off` | Stops it. | It is needed. |
+| `on` | Writes more detail into the log. | Required. |
+| `off` | Goes back to the normal log. | Required. |
 
 Examples:
 
@@ -254,7 +254,7 @@ Examples:
 
 ## /sy show
 
-Copies a theme, a structure, a pool or a single slot as it is used. The report has all its values and where each comes from. For authors of content.
+Copies a theme, a structure, a pool or a single slot, as Scrapyard uses it. The report has all its values, and where each value is from. For authors of content.
 
 ```text
 /sy show (theme | structure | pool) <id>
@@ -266,13 +266,13 @@ Copies a theme, a structure, a pool or a single slot as it is used. The report h
 
 | Word or value | What it does | If left out |
 | --- | --- | --- |
-| `theme` | A theme. | It is needed. |
-| `structure` | A structure. | It is needed. |
-| `pool` | A named pool. | It is needed. |
-| `<id>` | The id as `/sy content` lists it. The part behind the / is enough, unless two mods have the same. Put it in double quotes if it has a space or is a word of the commands, such as seed, here or at. | It is needed. |
-| `slot` | A single slot of a theme or a structure. | It is needed. |
-| `anchor` | The anchor of the theme. | It is needed. |
-| `<number>` | The number of the slot, counted from 1. Slots are counted as they are in use. | It is needed. |
+| `theme` | A theme. | Required. |
+| `structure` | A structure. | Required. |
+| `pool` | A named pool. | Required. |
+| `<id>` | The id from the list of `/sy content`. The part after the / is enough, unless two mods have the same id. Put it in double quotes if it has a space or is a word that the commands use, such as seed, here or at. | Required. |
+| `slot` | A single slot of a theme or a structure. | Required. |
+| `anchor` | The anchor of the theme. | Required. |
+| `<number>` | The number of the slot. The first slot is 1. Only slots that are in use are counted. | Required. |
 
 Examples:
 
@@ -287,7 +287,7 @@ Examples:
 
 ## /sy tool
 
-Gives you the SY Authoring Tool. It comes into the inventory of your character, which needs room for it. For authors of content.
+Gives you the SY Authoring Tool. It is put into the inventory of your character, which needs room for it. For authors of content.
 
 ```text
 /sy tool
@@ -301,7 +301,7 @@ Examples:
 
 ## /sy measure
 
-Measures where one build stands beside another. Aim at the parent and select it, then aim at the other build. If the two can be used for a pin, it is copied. For authors of content.
+Measures where one build stands beside another. First aim at the parent and select it. Then aim at the other build and measure it. If a pin is possible, it is copied. For authors of content.
 
 ```text
 /sy measure parent [as <structure>]
@@ -309,15 +309,15 @@ Measures where one build stands beside another. Aim at the parent and select it,
 /sy measure clear
 ```
 
-- Into your clipboard goes what these give: `/sy measure [ground | fixed] [as <structure>]`.
+- The answer goes into your clipboard for `/sy measure [ground | fixed] [as <structure>]`.
 
 | Word or value | What it does | If left out |
 | --- | --- | --- |
-| `parent` | Selects the build you aim at as the parent. | It is needed. |
-| `as <structure>` | Measures with the pivot and the facing of this structure. | a grid that Scrapyard placed has its own structure, and any other build is measured as it stands. |
-| `ground` | Gives a pin to the ground. | it goes by what the build stands on. |
-| `fixed` | Gives a plain pin, with the full position. A tilt of up to 1 degree is left out. | it goes by what the build stands on. |
-| `clear` | Forgets the parent. | It is needed. |
+| `parent` | Selects the build you aim at as the parent. | Required. |
+| `as <structure>` | Uses the pivot and the facing of this structure. | A grid that Scrapyard has placed uses its own structure. Any other build is measured as it stands. |
+| `ground` | Gives a pin to the ground. | It depends on what the build stands on. |
+| `fixed` | Gives a plain pin with the full position. A tilt of up to 1 degree is left out. | It depends on what the build stands on. |
+| `clear` | Forgets the parent. | Required. |
 
 Examples:
 
@@ -339,13 +339,13 @@ Shows how a grid would stand on the ground with another GroundOffset. Aim at the
 /sy ground clear
 ```
 
-- Into your clipboard goes what these give: `/sy ground copy`.
+- The answer goes into your clipboard for `/sy ground copy`.
 
 | Word or value | What it does | If left out |
 | --- | --- | --- |
-| `<metres>` | The offset to try, as you would write it in GroundOffset. | the offset in use now. |
-| `copy` | Checks the offset that is shown and copies it. | It is needed. |
-| `clear` | Ends the trial. | It is needed. |
+| `<metres>` | The GroundOffset to try. | The offset in use now. |
+| `copy` | Checks the offset you see and copies it. | Required. |
+| `clear` | Ends the preview. | Required. |
 
 Examples:
 
@@ -358,7 +358,7 @@ Examples:
 
 ## /sy loot
 
-Shows which blocks loot rules would fill. Aim at the build. No inventory is changed. For authors of content.
+Shows which blocks loot rules would fill. Aim at the build. The inventories don't change. For authors of content.
 
 ```text
 /sy loot inspect
@@ -367,15 +367,15 @@ Shows which blocks loot rules would fill. Aim at the build. No inventory is chan
 /sy loot clear
 ```
 
-- Into your clipboard goes what these give: `/sy loot inspect`.
+- The answer goes into your clipboard for `/sy loot inspect`.
 
 | Word or value | What it does | If left out |
 | --- | --- | --- |
-| `inspect` | Copies the Block element for the block you aim at. | It is needed. |
-| `preview` | Shows all blocks with an inventory, and which rules match them. | It is needed. |
-| `<rules>` | The id of a set of loot rules, for a build that Scrapyard didn't place. | the rules of a grid that Scrapyard placed. Any other build needs a set. |
-| `overlaps` | Shows only the blocks that two or more rules match. | It is needed. |
-| `clear` | Ends the preview. | It is needed. |
+| `inspect` | Copies the Block element for the block you aim at. | Required. |
+| `preview` | Shows all blocks with an inventory, and which rules match them. | Required. |
+| `<rules>` | The id of a set of loot rules. Only for a build that Scrapyard hasn't placed. | A grid that Scrapyard has placed uses its own rules. For any other build you must name a set. |
+| `overlaps` | Shows only the blocks that two or more rules match. | Required. |
+| `clear` | Ends the preview. | Required. |
 
 Examples:
 

@@ -83,7 +83,7 @@ namespace Scrapyard.UnitTests.Commands
             Assert.Equal("the choices are new each time", theme[1].Default);
             Assert.Equal("ahead of you, the same as here", theme[2].Default);
             var repeat = Catalogue.Find("repeat").Forms.Single().Groups.Last();
-            Assert.Equal("the place of the old cluster, also if that still stands there", repeat.Default);
+            Assert.Equal("the place of the old cluster, even if that is still there", repeat.Default);
             Assert.Equal(theme[2].Choices.ToArray(), repeat.Choices.ToArray());
             Assert.Equal("m", repeat.Choices.Last().Units);
             var range = Catalogue.Find("clusters").Forms.Single().Groups.Single();
@@ -91,10 +91,10 @@ namespace Scrapyard.UnitTests.Commands
             Assert.Equal("m", range.Choices.Single().Units);
             var director = Catalogue.Find("director");
             Assert.Equal("it shows the status", director.Forms.Single().Groups.Single().Default);
-            Assert.Contains("saved setting Director.Enabled stays as it is", director.Effect);
+            Assert.Contains("saved setting Director.Enabled doesn't change", director.Effect);
             Assert.All(director.Forms.Single().Groups.Single().Choices, option => Assert.Contains("until the next restart", option.Description));
-            Assert.Contains("a space behind /sy", CommandCatalogue.LexicalRules);
-            Assert.Contains("Capitals make no difference in the words of a command", CommandCatalogue.LexicalRules);
+            Assert.Contains("a space after /sy", CommandCatalogue.LexicalRules);
+            Assert.Contains("Upper and lower case don't matter in the words of a command", CommandCatalogue.LexicalRules);
             Assert.Contains("exponent", CommandCatalogue.Coordinates);
             Assert.Contains("can't have an exponent", CommandCatalogue.Gps);
         }
