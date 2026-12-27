@@ -1212,6 +1212,7 @@ namespace Scrapyard.Tests.Cases
 
         // The settings of the case's directors: every attempt rolls yes, a failed one waits a
         // second, players are looked at every 10 ticks, and no cooldown holds a second cluster.
+        // The clearance is small, so that heights in the ground hardly count in the conflict's ring.
         private static DirectorSettings CaseSettings()
         {
             return new DirectorSettings
@@ -1222,6 +1223,7 @@ namespace Scrapyard.Tests.Cases
                 EvaluationIntervalTicks = 10,
                 MaxCandidatesPerJob = 200,
                 SpawnCooldownTicks = 0,
+                MinGridClearance = 300,
             };
         }
 

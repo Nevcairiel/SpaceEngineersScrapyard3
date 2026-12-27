@@ -1104,7 +1104,7 @@ namespace Scrapyard.Tests.Cases
             var roster = new List<PlayerState>();
             counting.Players(roster);
             string personal = DirectorStatus.Summary(director, _tracker.Table.Now, roster, counting.Planet, 1);
-            if (personal != On + "\nYou: 0/6000 m" || counting.PlanetsAsked.Count != 1 || counting.PlanetsAsked[0] != _planet.EntityId)
+            if (personal != On + "\nYou: 0/1500 m" || counting.PlanetsAsked.Count != 1 || counting.PlanetsAsked[0] != _planet.EntityId)
                 return "wrong private travel status: " + personal;
 
             foreach (string line in new[] { "/sy director", "/sy director on", "/sy director off" })
