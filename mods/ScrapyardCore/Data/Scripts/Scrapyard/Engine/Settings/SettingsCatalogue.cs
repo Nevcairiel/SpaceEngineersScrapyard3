@@ -49,8 +49,8 @@ namespace Scrapyard.Engine.Settings
                     + "check them each time it runs.",
                 s => s.Director.EvaluationIntervalTicks, (s, v) => s.Director.EvaluationIntervalTicks = v, 0, int.MaxValue));
             fields.Add(Field<double>(defaults, "Director.TravelDistanceTrigger", "metres", SettingType.Double,
-                "How far a player has to travel before a new cluster can spawn for them. Measured along the "
-                    + "ground and in a straight line.",
+                "How far a player has to travel before a new cluster can spawn for them. Measured in a "
+                    + "straight line, from where they were when the last cluster spawned or the chance said no.",
                 s => s.Director.TravelDistanceTrigger, (s, v) => s.Director.TravelDistanceTrigger = v, 0, MaxDistanceMetres, positive: true));
             fields.Add(Field<double>(defaults, "Director.SpawnChancePerTrigger", "", SettingType.Double,
                 "How likely it is that a cluster spawns once a player has travelled that far. 0.6 is 60 %. If the "
@@ -142,7 +142,7 @@ namespace Scrapyard.Engine.Settings
                 s => s.OwnSplitFrames, (s, v) => s.OwnSplitFrames = v, 1, 60));
             fields.Add(Field<int>(defaults, "Loot.ContainersPerTick", "containers", SettingType.Integer,
                 "How many containers Scrapyard works on in one tick when it fills them with loot. Lower it if the "
-                    + "server lags just after a cluster has spawned. With 0, there is no loot.",
+                    + "server lags just after a cluster has spawned. With 0, no loot is added.",
                 s => s.Loot.ContainersPerTick, (s, v) => s.Loot.ContainersPerTick = v, 0, int.MaxValue));
             fields.Add(Field<bool>(defaults, "Signals.Enabled", "", SettingType.Boolean,
                 "Shows markers on the HUD that lead players to clusters nobody has visited yet.",

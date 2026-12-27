@@ -79,9 +79,9 @@ namespace Scrapyard.Engine.Content.Schema
                     "Not allowed together with Up and Forward. " + OneOfThem, units: "degrees");
 
                 var line = Element(parent, "Line", "A row of grids, such as a fence or a train.",
-                    missing, loss, constraints: "Each grid is placed next to the one before it, and all face the same way. " + (central
+                    missing, loss, constraints: "Each grid follows the one before it, in the Direction of the row, and all face the same way. " + (central
                         ? "The Line of an anchor can't have a Distance, an Offset or a Yaw. "
-                        : "It needs either a Distance or an Offset, for its first grid. " + (parent == "SlotProfile" ? "If an anchor uses this profile, leave out Distance, Offset, Yaw and FaceParent. " : "")) + onlyOne,
+                        : "It needs either a Distance or an Offset, for its first grid. " + (parent == "SlotProfile" ? "Only if an anchor uses this profile, leave out both, and also Yaw and FaceParent. " : "")) + onlyOne,
                     forbiddenChild: central ? "Offset" : null);
                 line.Field(Fields.Distance, "How far away from the parent the first grid is placed. It can be on any side.",
                     central ? "It is in the middle of the cluster." : "Use Offset instead.",

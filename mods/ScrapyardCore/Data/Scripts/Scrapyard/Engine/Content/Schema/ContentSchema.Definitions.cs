@@ -58,7 +58,7 @@ namespace Scrapyard.Engine.Content.Schema
         {
             string kind = e.Name.ToLowerInvariant();
             e.Field(Fields.Id, "The name by which you use it elsewhere.", "Required.",
-                constraints: IdRule + (e.Name == "Pool" ? SharedId : "") + " With Mode=\"Extend\", write the id of the " + kind + " you add to, such as " + example + ".");
+                constraints: IdRule + (e.Name == "Pool" ? SharedId : "") + " Only with Mode=\"Extend\" it has a slash: then write the id of the " + kind + " you add to, such as " + example + ".");
             e.Field(Fields.Mode, "Write Extend to add " + adds + " to a " + kind + " that already exists, usually one from another mod.", "This is a new " + kind + ".",
                 constraints: "You can only add. You can't change what is already there.", invalid: "What you add isn't used. The " + kind + " you add to stays as it is.");
         }
@@ -144,7 +144,7 @@ namespace Scrapyard.Engine.Content.Schema
                 "The prefab needs exactly one large grid that holds all others by rotors, hinges, pistons or wheels.");
             PieceField(e, Fields.Yaw, "Corrects which side is the front, if Scrapyard picks the wrong one.",
                 "The front stays as Scrapyard finds it, or as Up and Forward set it.",
-                "180 turns a vehicle around that faces backwards. Angles count clockwise, seen from above. Scrapyard finds the front by a cockpit or Remote Control, otherwise by the grid itself. Not allowed together with Up and Forward.", units: "degrees", use: Presence.Conditional);
+                "180 turns a vehicle around that faces backwards. Angles count clockwise, seen from above: 90 says that the front is on the right side of what Scrapyard has found. Scrapyard finds the front by a cockpit, a Remote Control, a seat, a bed or an AI flight block, otherwise by the grid itself. Not allowed together with Up and Forward.", units: "degrees", use: Presence.Conditional);
             Surface(e, false);
         }
 

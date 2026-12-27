@@ -11,7 +11,7 @@
     <Scatter Distance="5-10" />
   </SlotProfile>
   <SlotProfile Id="FacingAnchor"><Scatter Distance="5-10" Yaw="0 180" FaceParent="true" /></SlotProfile>
-  <SlotProfile Id="InGarage"><Pinned Yaw="0 180"><Offset x="0" y="1" z="5" /></Pinned></SlotProfile>
+  <SlotProfile Id="InGarage"><Pinned Yaw="0 180"><Offset x="0" y="2.5" z="5" /></Pinned></SlotProfile>
   <SlotProfile Id="BesideAnchor"><Pinned OnGround="true" Yaw="90"><Offset x="-22" z="-3" /></Pinned></SlotProfile>
   <SlotProfile Id="Fence"><Line Distance="25-60" Direction="90" /></SlotProfile>
   <SlotProfile Id="Convoy"><Line Distance="25-60" Yaw="0" Gap="2-4" FaceParent="true" /></SlotProfile>
@@ -21,7 +21,7 @@
   <Structure Prefab="My Hangar" Id="Dark hangar" Profile="Building" ForceStatic="true" Yaw="180" GroundOffset="-1.5"
              Processing="Harmless, NoLights" Loot="BasicLoot">
     <Slot Ref="Cars">
-      <Pinned Yaw="0 180"><Offset x="0" y="1" z="5" /></Pinned>
+      <Pinned Yaw="0 180"><Offset x="0" y="2.5" z="5" /></Pinned>
     </Slot>
     <Slot Ref="My Truck">
       <Pinned><Offset x="0" y="3" z="5" /><Forward x="1" y="0" z="0" /><Up x="0" y="1" z="0" /></Pinned>

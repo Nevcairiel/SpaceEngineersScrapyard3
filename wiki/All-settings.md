@@ -14,7 +14,7 @@ A tick is one step of the game. At full simulation speed, 60 ticks are a second 
 | `Director.RunIntervalTicks` | How often the director runs. Each time, it checks a few players. | `60` ticks (1 second) | a whole number, 1 or more | from the next load of the world |
 | `Director.PlayersPerRun` | How many players the director checks each time it runs, at most. | `4` players | a whole number, 1 or more | from the next load of the world |
 | `Director.EvaluationIntervalTicks` | How long the director waits, at least, before it checks the same player again. With 0, it can check them each time it runs. | `900` ticks (15 seconds) | a whole number, 0 or more | from the next load of the world |
-| `Director.TravelDistanceTrigger` | How far a player has to travel before a new cluster can spawn for them. Measured along the ground and in a straight line. | `6000` metres | a number above 0 | from the next load of the world |
+| `Director.TravelDistanceTrigger` | How far a player has to travel before a new cluster can spawn for them. Measured in a straight line, from where they were when the last cluster spawned or the chance said no. | `6000` metres | a number above 0 | from the next load of the world |
 | `Director.SpawnChancePerTrigger` | How likely it is that a cluster spawns once a player has travelled that far. 0.6 is 60 %. If the chance says no, the player has to travel the same distance again. | `0.6` | a number from 0 to 1 | from the next load of the world |
 | `Director.RetryDelayTicks` | How long the director waits after a failed attempt before it tries again for the same player. An attempt fails if there is no good place or the area is full, for example. With 0, it tries again the next time it checks the player. | `3600` ticks (1 minute) | a whole number, 0 or more | from the next load of the world |
 | `Director.SpawnCooldownTicks` | How long a player has to wait after a cluster has spawned for them before they can get another one. 0 means no pause. | `7200` ticks (2 minutes) | a whole number, 0 or more | from the next load of the world |
@@ -52,7 +52,7 @@ A tick is one step of the game. At full simulation speed, 60 ticks are a second 
 
 | Setting | What it does | Default | Accepts | A change in chat counts |
 | --- | --- | --- | --- | --- |
-| `Loot.ContainersPerTick` | How many containers Scrapyard works on in one tick when it fills them with loot. Lower it if the server lags just after a cluster has spawned. With 0, there is no loot. | `25` containers | a whole number, 0 or more | from the next load of the world |
+| `Loot.ContainersPerTick` | How many containers Scrapyard works on in one tick when it fills them with loot. Lower it if the server lags just after a cluster has spawned. With 0, no loot is added. | `25` containers | a whole number, 0 or more | from the next load of the world |
 
 ## Signals
 

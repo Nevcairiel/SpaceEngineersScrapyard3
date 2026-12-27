@@ -61,7 +61,7 @@ Examples:
 /sy theme Farm
 /sy theme ScrapyardExample/Farm seed +110 here
 /sy theme Farm at 1.5 -2 3e3 seed -7
-/sy theme Farm at GPS:My Base:1:2:3:
+/sy theme Farm at GPS:Field:1:2:3:
 ```
 
 ## /sy structure
@@ -202,7 +202,7 @@ Examples:
 
 ## /sy content
 
-Copies a list of the content mods, with the ids of everything that is in use, and of everything that isn't used because of a mistake.
+Copies a list of the content mods, with the ids of everything they define. What isn't used because of a mistake is marked with REJECTED.
 
 ```text
 /sy content

@@ -195,7 +195,7 @@ A building or vehicle, made from a prefab.
 | `Id` | The name by which you use this structure elsewhere. Two of the same kind in your mod can't have the same Id. If they do, neither is used. A structure and a pool can't have the same Id either. | a name without '/' or ',' and without spaces at the start or end. | The name of the prefab. |
 | `Profile` | The StructureProfile that this structure takes values from. | an id, or ModId/Id for one from another mod, without ',' and without spaces at the start or end. | None. |
 | `ForceStatic` | With true, the base of a building becomes static, for a prefab that wasn't saved as a station. The prefab needs exactly one large grid that holds all others by rotors, hinges, pistons or wheels. | true or false. | false. |
-| `Yaw` | Corrects which side is the front, if Scrapyard picks the wrong one. 180 turns a vehicle around that faces backwards. Angles count clockwise, seen from above. Scrapyard finds the front by a cockpit or Remote Control, otherwise by the grid itself. Not allowed together with Up and Forward. | a number from -360 to 360, in degrees. | The front stays as Scrapyard finds it, or as Up and Forward set it. |
+| `Yaw` | Corrects which side is the front, if Scrapyard picks the wrong one. 180 turns a vehicle around that faces backwards. Angles count clockwise, seen from above: 90 says that the front is on the right side of what Scrapyard has found. Scrapyard finds the front by a cockpit, a Remote Control, a seat, a bed or an AI flight block, otherwise by the grid itself. Not allowed together with Up and Forward. | a number from -360 to 360, in degrees. | The front stays as Scrapyard finds it, or as Up and Forward set it. |
 | `GroundOffset` | Sinks a building deeper into the ground, or lifts a vehicle or other dynamic grid above it. Measured from the highest ground below the grid. For a building, use a value below 0. A building always sinks by at least 0.5 m, so 0 to -0.5 changes nothing. For a dynamic grid, use a value above 0. | a number, in metres. | From its Profile, otherwise from Defaults, otherwise 0. |
 | `MaxSlope` | The steepest ground the grid may stand on. 0 is flat ground. 90 allows any slope. | a number from 0 to 90, in degrees. | From its Profile, otherwise from Defaults, otherwise 25. |
 | `MaxHeightVariation` | How uneven the ground below the grid may be: the difference in height between its lowest and its highest point. For a dynamic grid the slope itself doesn't count, only the bumps on it. | a number of 0 or more, in metres. | From its Profile, otherwise from Defaults, otherwise 3. |
@@ -217,7 +217,7 @@ A list of things that can spawn. One of its entries is picked at random.
 
 | Attribute | What it does | Value | If left out |
 | --- | --- | --- | --- |
-| `Id` | The name by which you use it elsewhere. Two of the same kind in your mod can't have the same Id. If they do, neither is used. A structure and a pool can't have the same Id either. With `Mode="Extend"`, write the id of the pool you add to, such as OtherMod/Sheds. | a name without '/' or ',' and without spaces at the start or end. | Required. |
+| `Id` | The name by which you use it elsewhere. Two of the same kind in your mod can't have the same Id. If they do, neither is used. A structure and a pool can't have the same Id either. Only with `Mode="Extend"` it has a slash: then write the id of the pool you add to, such as OtherMod/Sheds. | a name without '/' or ',' and without spaces at the start or end. | Required. |
 | `Mode` | Write Extend to add entries to a pool that already exists, usually one from another mod. You can only add. You can't change what is already there. **If it has a mistake:** What you add isn't used. The pool you add to stays as it is. | Extend. | This is a new pool. |
 | `Profile` | The StructureProfile for all entries with Prefab that don't name one themselves. Entries with Ref don't use it. **If it has a mistake:** If this isn't a valid id, the pool isn't used, and neither are these structures. If there is no profile with this id, only these structures aren't used. | an id, or ModId/Id for one from another mod, without ',' and without spaces at the start or end. | None. |
 | `NothingWeight` | How often the pool gives nothing, compared with the Weight of its entries. Not allowed together with `Mode="Extend"`. An anchor must always spawn a grid. So its pool can't have a NothingWeight, and neither can a pool inside that pool. Otherwise the theme isn't used. If an entry that another mod added is the reason, only that entry isn't used. An anchor with a Line may use such a pool: its first grid always spawns, and the later ones can leave gaps. | a number of 0 or more. | 0. |
@@ -240,7 +240,7 @@ A whole cluster: an anchor in the middle, and slots around it.
 
 | Attribute | What it does | Value | If left out |
 | --- | --- | --- | --- |
-| `Id` | The name by which you use it elsewhere. Two of the same kind in your mod can't have the same Id. If they do, neither is used. With `Mode="Extend"`, write the id of the theme you add to, such as OtherMod/Farm. | a name without '/' or ',' and without spaces at the start or end. | Required. |
+| `Id` | The name by which you use it elsewhere. Two of the same kind in your mod can't have the same Id. If they do, neither is used. Only with `Mode="Extend"` it has a slash: then write the id of the theme you add to, such as OtherMod/Farm. | a name without '/' or ',' and without spaces at the start or end. | Required. |
 | `Mode` | Write Extend to add slots to a theme that already exists, usually one from another mod. You can only add. You can't change what is already there. **If it has a mistake:** What you add isn't used. The theme you add to stays as it is. | Extend. | This is a new theme. |
 | `Owner` | The tag of the faction that owns the clusters of this theme. Not allowed together with `Mode="Extend"`. Write it without spaces at the start or end. | a faction tag, such as SCRAP. | From Defaults. If there is none either, the theme isn't used. |
 | `Weight` | How often the theme spawns, compared with all other themes that fit the planet, from all mods. Not allowed together with `Mode="Extend"`. With 0 it is never picked, and you get a warning. | a number of 0 or more. | 1. |
@@ -399,7 +399,7 @@ One of the things that can spawn. If there are several entries, one is picked at
 | `Id` | The name by which you use this structure elsewhere. Two of the same kind in your mod can't have the same Id. If they do, neither is used. A structure and a pool can't have the same Id either. Only together with Prefab. An entry with Ref that has this isn't used. | a name without '/' or ',' and without spaces at the start or end. | The name of the prefab. |
 | `Profile` | The StructureProfile that this structure takes values from. Only together with Prefab. An entry with Ref that has this isn't used. | an id, or ModId/Id for one from another mod, without ',' and without spaces at the start or end. | The Profile of the pool, otherwise none. |
 | `ForceStatic` | With true, the base of a building becomes static, for a prefab that wasn't saved as a station. The prefab needs exactly one large grid that holds all others by rotors, hinges, pistons or wheels. Only together with Prefab. An entry with Ref that has this isn't used. | true or false. | false. |
-| `Yaw` | Corrects which side is the front, if Scrapyard picks the wrong one. 180 turns a vehicle around that faces backwards. Angles count clockwise, seen from above. Scrapyard finds the front by a cockpit or Remote Control, otherwise by the grid itself. Not allowed together with Up and Forward. Only together with Prefab. An entry with Ref that has this isn't used. | a number from -360 to 360, in degrees. | The front stays as Scrapyard finds it, or as Up and Forward set it. |
+| `Yaw` | Corrects which side is the front, if Scrapyard picks the wrong one. 180 turns a vehicle around that faces backwards. Angles count clockwise, seen from above: 90 says that the front is on the right side of what Scrapyard has found. Scrapyard finds the front by a cockpit, a Remote Control, a seat, a bed or an AI flight block, otherwise by the grid itself. Not allowed together with Up and Forward. Only together with Prefab. An entry with Ref that has this isn't used. | a number from -360 to 360, in degrees. | The front stays as Scrapyard finds it, or as Up and Forward set it. |
 | `GroundOffset` | Sinks a building deeper into the ground, or lifts a vehicle or other dynamic grid above it. Measured from the highest ground below the grid. For a building, use a value below 0. A building always sinks by at least 0.5 m, so 0 to -0.5 changes nothing. For a dynamic grid, use a value above 0. Only together with Prefab. An entry with Ref that has this isn't used. | a number, in metres. | From its Profile, otherwise from Defaults, otherwise 0. |
 | `MaxSlope` | The steepest ground the grid may stand on. 0 is flat ground. 90 allows any slope. Only together with Prefab. An entry with Ref that has this isn't used. | a number from 0 to 90, in degrees. | From its Profile, otherwise from Defaults, otherwise 25. |
 | `MaxHeightVariation` | How uneven the ground below the grid may be: the difference in height between its lowest and its highest point. For a dynamic grid the slope itself doesn't count, only the bumps on it. Only together with Prefab. An entry with Ref that has this isn't used. | a number of 0 or more, in metres. | From its Profile, otherwise from Defaults, otherwise 3. |
@@ -428,7 +428,7 @@ One of the things that can spawn. If there are several entries, one is picked at
 | `Id` | The name by which you use this structure elsewhere. Two of the same kind in your mod can't have the same Id. If they do, neither is used. A structure and a pool can't have the same Id either. Only together with Prefab. An entry with Ref that has this isn't used. | a name without '/' or ',' and without spaces at the start or end. | The name of the prefab. |
 | `Profile` | The StructureProfile that this structure takes values from. Only together with Prefab. An entry with Ref that has this isn't used. | an id, or ModId/Id for one from another mod, without ',' and without spaces at the start or end. | None. |
 | `ForceStatic` | With true, the base of a building becomes static, for a prefab that wasn't saved as a station. The prefab needs exactly one large grid that holds all others by rotors, hinges, pistons or wheels. Only together with Prefab. An entry with Ref that has this isn't used. | true or false. | false. |
-| `Yaw` | Corrects which side is the front, if Scrapyard picks the wrong one. 180 turns a vehicle around that faces backwards. Angles count clockwise, seen from above. Scrapyard finds the front by a cockpit or Remote Control, otherwise by the grid itself. Not allowed together with Up and Forward. Only together with Prefab. An entry with Ref that has this isn't used. | a number from -360 to 360, in degrees. | The front stays as Scrapyard finds it, or as Up and Forward set it. |
+| `Yaw` | Corrects which side is the front, if Scrapyard picks the wrong one. 180 turns a vehicle around that faces backwards. Angles count clockwise, seen from above: 90 says that the front is on the right side of what Scrapyard has found. Scrapyard finds the front by a cockpit, a Remote Control, a seat, a bed or an AI flight block, otherwise by the grid itself. Not allowed together with Up and Forward. Only together with Prefab. An entry with Ref that has this isn't used. | a number from -360 to 360, in degrees. | The front stays as Scrapyard finds it, or as Up and Forward set it. |
 | `GroundOffset` | Sinks a building deeper into the ground, or lifts a vehicle or other dynamic grid above it. Measured from the highest ground below the grid. For a building, use a value below 0. A building always sinks by at least 0.5 m, so 0 to -0.5 changes nothing. For a dynamic grid, use a value above 0. Only together with Prefab. An entry with Ref that has this isn't used. | a number, in metres. | From its Profile, otherwise from Defaults, otherwise 0. |
 | `MaxSlope` | The steepest ground the grid may stand on. 0 is flat ground. 90 allows any slope. Only together with Prefab. An entry with Ref that has this isn't used. | a number from 0 to 90, in degrees. | From its Profile, otherwise from Defaults, otherwise 25. |
 | `MaxHeightVariation` | How uneven the ground below the grid may be: the difference in height between its lowest and its highest point. For a dynamic grid the slope itself doesn't count, only the bumps on it. Only together with Prefab. An entry with Ref that has this isn't used. | a number of 0 or more, in metres. | From its Profile, otherwise from Defaults, otherwise 3. |
@@ -532,7 +532,7 @@ Places something around this structure, or inside it.
 ```xml
 <Slot Ref="Cars">
   <Pinned Yaw="0 180">
-    <Offset x="0" y="1" z="5" />
+    <Offset x="0" y="2.5" z="5" />
   </Pinned>
 </Slot>
 ```
@@ -644,7 +644,7 @@ Places one grid at a fixed spot in or on its parent. With OnGround, on the groun
 
 ```xml
 <Pinned Yaw="0 180">
-  <Offset x="0" y="1" z="5" />
+  <Offset x="0" y="2.5" z="5" />
 </Pinned>
 ```
 
@@ -665,7 +665,7 @@ Places one grid at a fixed spot in or on its parent. With OnGround, on the groun
 
 ```xml
 <Pinned Yaw="0 180">
-  <Offset x="0" y="1" z="5" />
+  <Offset x="0" y="2.5" z="5" />
 </Pinned>
 ```
 
@@ -676,7 +676,7 @@ Places one grid at a fixed spot in or on its parent. With OnGround, on the groun
 A row of grids, such as a fence or a train.
 
 - **Goes into:** [`Slot`](#slot).
-- **Keep in mind:** Each grid is placed next to the one before it, and all face the same way. It needs either a Distance or an Offset, for its first grid. Write only one of Scatter, Pinned and Line. It replaces the whole placement from the SlotProfile.
+- **Keep in mind:** Each grid follows the one before it, in the Direction of the row, and all face the same way. It needs either a Distance or an Offset, for its first grid. Write only one of Scatter, Pinned and Line. It replaces the whole placement from the SlotProfile.
 - **If left out:** Use another placement, or the one from its SlotProfile.
 - **If it has a mistake:** The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.
 - **Can contain:** [`Offset`](#offset-in-line).
@@ -698,7 +698,7 @@ A row of grids, such as a fence or a train.
 A row of grids, such as a fence or a train.
 
 - **Goes into:** [`SlotProfile`](#slotprofile).
-- **Keep in mind:** Each grid is placed next to the one before it, and all face the same way. It needs either a Distance or an Offset, for its first grid. If an anchor uses this profile, leave out Distance, Offset, Yaw and FaceParent. Write only one of Scatter, Pinned and Line.
+- **Keep in mind:** Each grid follows the one before it, in the Direction of the row, and all face the same way. It needs either a Distance or an Offset, for its first grid. Only if an anchor uses this profile, leave out both, and also Yaw and FaceParent. Write only one of Scatter, Pinned and Line.
 - **If left out:** The profile has no such placement.
 - **If it has a mistake:** The profile isn't used, and neither is any slot that names it. The parent of such a slot isn't used either, unless the slot itself has `Required="false"`.
 - **Can contain:** [`Offset`](#offset-in-line).
@@ -720,7 +720,7 @@ A row of grids, such as a fence or a train.
 A row of grids, such as a fence or a train.
 
 - **Goes into:** [`Anchor`](#anchor).
-- **Keep in mind:** Each grid is placed next to the one before it, and all face the same way. The Line of an anchor can't have a Distance, an Offset or a Yaw. It replaces the whole placement from the SlotProfile.
+- **Keep in mind:** Each grid follows the one before it, in the Direction of the row, and all face the same way. The Line of an anchor can't have a Distance, an Offset or a Yaw. It replaces the whole placement from the SlotProfile.
 - **If left out:** The Line from its SlotProfile, otherwise a single grid.
 - **If it has a mistake:** The theme isn't used.
 
@@ -984,7 +984,7 @@ The spot for the grid, measured from the pivot of the parent.
 | `z` | Backwards. A negative number is forwards. | a number, in metres. | Required. |
 
 ```xml
-<Offset x="0" y="1" z="5" />
+<Offset x="0" y="2.5" z="5" />
 ```
 
 ### Offset in Line

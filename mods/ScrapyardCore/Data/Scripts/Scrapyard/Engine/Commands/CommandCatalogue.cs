@@ -198,7 +198,7 @@ namespace Scrapyard.Engine.Commands
             yield return new CommandDefinition(CommandKind.Theme, "theme", 2, "Places a whole cluster from a theme.",
                 "The answer has everything you need to place the same cluster again.", spawn,
                 new[] { "/sy theme Farm", "/sy theme ScrapyardExample/Farm seed +110 here",
-                    "/sy theme Farm at 1.5 -2 3e3 seed -7", "/sy theme Farm at GPS:My Base:1:2:3:" }, anyOptionOrder: true);
+                    "/sy theme Farm at 1.5 -2 3e3 seed -7", "/sy theme Farm at GPS:Field:1:2:3:" }, anyOptionOrder: true);
             yield return new CommandDefinition(CommandKind.Structure, "structure", 3, "Places a single structure with everything that belongs to it.",
                 "Its owner is the faction in Defaults of its mod.", spawn,
                 new[] { "/sy structure \"(NPC-SY) Hangar #01\"", "/sy structure Shed here seed 5",
@@ -236,7 +236,7 @@ namespace Scrapyard.Engine.Commands
                     "/sy settings Spawn.SamplesPerTick 497", "/sy settings reset Director.Enabled" },
                 alternatives: new[] { new CommandForm(key, value), new CommandForm(reset, key) }, copy: true);
             yield return Report(CommandKind.Diagnostics, "diagnostics", 8, "Copies a report on the running server, with all players and themes.", "diag");
-            yield return Report(CommandKind.Content, "content", 9, "Copies a list of the content mods, with the ids of everything that is in use, and of everything that isn't used because of a mistake.");
+            yield return Report(CommandKind.Content, "content", 9, "Copies a list of the content mods, with the ids of everything they define. What isn't used because of a mistake is marked with REJECTED.");
             yield return Report(CommandKind.Errors, "errors", 10, "Copies what is wrong with the content and the settings, if there is anything.");
             var theme = Keyword(CommandField.Theme, "theme", "A theme.");
             var structure = Keyword(CommandField.Structure, "structure", "A structure.");

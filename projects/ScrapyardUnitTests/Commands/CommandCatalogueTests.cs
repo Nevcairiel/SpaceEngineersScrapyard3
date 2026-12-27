@@ -142,7 +142,7 @@ namespace Scrapyard.UnitTests.Commands
                 { "/sy theme Farm", new AdminCommand { Kind = CommandKind.Theme, Id = "Farm" } },
                 { "/sy theme ScrapyardExample/Farm seed +110 here", new AdminCommand { Kind = CommandKind.Theme, Id = "ScrapyardExample/Farm", Here = true, Seed = 110 } },
                 { "/sy theme Farm at 1.5 -2 3e3 seed -7", new AdminCommand { Kind = CommandKind.Theme, Id = "Farm", Seed = -7, At = new Vector3D(1.5, -2, 3000) } },
-                { "/sy theme Farm at GPS:My Base:1:2:3:", new AdminCommand { Kind = CommandKind.Theme, Id = "Farm", At = site } },
+                { "/sy theme Farm at GPS:Field:1:2:3:", new AdminCommand { Kind = CommandKind.Theme, Id = "Farm", At = site } },
                 { "/sy structure \"(NPC-SY) Hangar #01\"", new AdminCommand { Kind = CommandKind.Structure, Id = "(NPC-SY) Hangar #01" } },
                 { "/sy structure Shed here seed 5", new AdminCommand { Kind = CommandKind.Structure, Id = "Shed", Here = true, Seed = 5 } },
                 { "/sy structure Shed at 1 2 3", new AdminCommand { Kind = CommandKind.Structure, Id = "Shed", At = site } },
