@@ -22,7 +22,7 @@ namespace Scrapyard.UnitTests.Signals
         private readonly SignalServer _server;
         private readonly SignalClient _client;
         private bool _dropReply, _dropRequest;
-        private readonly SignalDisplay _display = new SignalDisplay(new SignalSettings());
+        private readonly SignalDisplay _display = new SignalDisplay(new SignalSettings { VisibleSeconds = 3 });
 
         public LiveSignalTests()
         {

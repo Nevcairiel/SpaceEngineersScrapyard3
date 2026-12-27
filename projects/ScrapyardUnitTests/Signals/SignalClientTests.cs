@@ -13,7 +13,7 @@ namespace Scrapyard.UnitTests.Signals
         private readonly List<string> _log = new List<string>();
         private readonly SignalClient _client;
         private readonly Guid _key;
-        private static readonly SignalDisplay Display = new SignalDisplay(new SignalSettings());
+        private static readonly SignalDisplay Display = new SignalDisplay(new SignalSettings { VisibleSeconds = 3 });
 
         public SignalClientTests()
         {

@@ -373,8 +373,8 @@ how the distance is taken is in the [design](../Design.md#9-signals).
   - A player who stands still, one in a cockpit and one inside a safe zone all discover.
   - A visit counts with signals off, and one between two pulses. At the next pulse the marker is gone.
   - A ship that is steered into the range by remote control doesn't discover. The body counts.
-- **A player can discover a cluster before its marker ever showed.** The discovery range (2000 m) is a setting of its
-  own and doesn't follow `MinSpawnDistance` (2500 m). With the defaults 500 m lie between the two. A player who travels
+- **A player can discover a cluster before its marker ever showed.** The discovery range (1000 m) is a setting of its
+  own and doesn't follow `MinSpawnDistance` (2500 m). With the defaults 1500 m lie between the two. A player who travels
   towards a new cluster can cross them before the first pulse, and a cluster that an admin spawns nearby is discovered
   at once. Then nobody ever sees its marker. The maintainer set the ranges, and this is [accepted](#left-on-purpose).
 - **A beacon in a prefab is independent of the marker.** The structure `Outpost` of the example mod is the game's

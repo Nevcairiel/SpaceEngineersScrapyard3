@@ -148,9 +148,9 @@ among all players, that a player gets no new attempt for a while after a landing
 The unit tests `SixteenPlayersGetTheSlotInTurn` and `SixteenPlayersAndThreeSlotsGetTheSlotsInTurn` hold the result.
 
 **Why there is a cooldown after a landing** (`SpawnCooldownTicks`, 7200). A player who moves quickly must not get
-cluster after cluster. This is mostly about servers with a raised speed limit, where the 6000 m of
-`TravelDistanceTrigger` are soon travelled. Only a landing sets the cooldown. A failed attempt, a chance roll that says
-no and a busy slot don't. Switching the director off and on keeps it, a restart clears it.
+cluster after cluster. The 1500 m of `TravelDistanceTrigger` are soon travelled: from 12.5 m/s on they take less than
+the two minutes, so for vehicles the cooldown is the real limit. Only a landing sets the cooldown. A failed attempt, a
+chance roll that says no and a busy slot don't. Switching the director off and on keeps it, a restart clears it.
 
 ## How far a player has travelled
 

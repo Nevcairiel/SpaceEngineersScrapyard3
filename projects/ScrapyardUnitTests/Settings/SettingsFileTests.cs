@@ -181,7 +181,7 @@ namespace Scrapyard.UnitTests.Settings
             Assert.Equal(1, file.Overrides);
             Assert.True(file.Resolution.Values.Debug);
             Assert.Equal(15, file.Resolution.Values.Signals.IntervalSeconds);
-            Assert.Equal(3, file.Resolution.Values.Signals.VisibleSeconds);
+            Assert.Equal(5, file.Resolution.Values.Signals.VisibleSeconds);
             Assert.Equal(1, file.Resolution.Log.ErrorCount);
             Assert.Equal(0, _writes);
         }

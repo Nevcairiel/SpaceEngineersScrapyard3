@@ -8,18 +8,19 @@ spawns with a certain chance, mostly ahead of them. If the chance says no, they 
 
 | What | Default | Setting |
 | --- | --- | --- |
-| Travel until the next cluster, in a straight line | 6 km | `Director.TravelDistanceTrigger` |
+| Travel until the next cluster, in a straight line | 1.5 km | `Director.TravelDistanceTrigger` |
 | Chance that it spawns | 60 % | `Director.SpawnChancePerTrigger` |
 | Pause after a cluster | 2 minutes | `Director.SpawnCooldownTicks` |
-| Distance to the player who travels | 2.5 to 10 km | `Director.MinSpawnDistance`, `Director.MaxSpawnDistance` |
+| Distance to the player who travels | 2.5 to 9 km | `Director.MinSpawnDistance`, `Director.MaxSpawnDistance` |
 | At least this far from every player | 2.5 km | `Director.MinPlayerDistance` |
-| At least this far from all grids | 300 m | `Director.MinGridClearance` |
-| Most clusters around a player | 10 within 15 km | `Director.MaxClustersPerArea`, `Director.AreaRadius` |
+| At least this far from all grids and other clusters | 2 km | `Director.MinGridClearance` |
+| Most clusters around a player | 15 within 15 km | `Director.MaxClustersPerArea`, `Director.AreaRadius` |
 
 [Settings](Settings.md) explains how to change them.
 
 - There is no limit for the whole world. On a server that runs for a long time, the clusters add up. To slow this down,
-  lower the chance or raise the travel distance. To have fewer in one area, lower `Director.MaxClustersPerArea`.
+  raise the pause, above all for players in fast vehicles, or the travel distance. To have fewer in one area, lower
+  `Director.MaxClustersPerArea`.
 - To bring clusters closer, lower both `Director.MinSpawnDistance` and `Director.MinPlayerDistance`. With
   [signals](Signals.md) on, keep both above `Signals.DiscoveryRange`. Otherwise a cluster counts as visited as soon as
   it spawns.

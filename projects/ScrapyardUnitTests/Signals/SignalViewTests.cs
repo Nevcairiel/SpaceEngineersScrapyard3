@@ -10,7 +10,7 @@ namespace Scrapyard.UnitTests.Signals
     public class SignalViewTests
     {
         private readonly SignalView _view = new SignalView();
-        private SignalDisplay _display = new SignalDisplay(new SignalSettings());
+        private SignalDisplay _display = new SignalDisplay(new SignalSettings { VisibleSeconds = 3 });
         private SignalFrame _frame = new SignalFrame { Forward = Vector3D.Forward, Right = Vector3D.Right, Up = Vector3D.Up, Size = new Vector2(3440, 1440) };
         private SignalMarker[] _markers = { Marker(5000) };
         private readonly List<string> _drawn = new List<string>();

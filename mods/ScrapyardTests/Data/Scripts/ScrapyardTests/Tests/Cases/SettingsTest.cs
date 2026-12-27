@@ -43,7 +43,7 @@ namespace Scrapyard.Tests.Cases
                 return "unexpected creation, BOM, diagnostics or override count";
 
             string pristine = SettingsTemplate.Render();
-            string edited = pristine.Replace("<!-- <MinGridClearance>300</MinGridClearance> -->", "<MinGridClearance>321</MinGridClearance>")
+            string edited = pristine.Replace("<!-- <MinGridClearance>2000</MinGridClearance> -->", "<MinGridClearance>321</MinGridClearance>")
                 .Replace("<!-- <SamplesPerTick>500</SamplesPerTick> -->", "<SamplesPerTick>497</SamplesPerTick>");
             string backup = edited.Replace("<!-- <MinPlayerDistance>2500</MinPlayerDistance> -->", "<MinPlayerDistance>2400</MinPlayerDistance>");
             if (!Stored(SettingsResolution.FileName, file, _second ? edited : pristine, false))
@@ -58,7 +58,7 @@ namespace Scrapyard.Tests.Cases
 
             var director = ScrapyardSession.Director;
             var runner = ScrapyardSession.Spawns;
-            int clearance = _second ? 321 : 300;
+            int clearance = _second ? 321 : 2000;
             if (director == null || !director.Enabled || director.Settings.MinPlayerDistance != 2500 ||
                 director.Settings.MinGridClearance != clearance || session.GridClearance.MinGridClearance != clearance)
                 return "unexpected director or site check settings";
@@ -105,7 +105,7 @@ namespace Scrapyard.Tests.Cases
                     string reply = run("settings " + edit);
                     if (!reply.Contains("saved for next world load")) return edit + " gave " + reply;
                 }
-                if (director.Settings.MinGridClearance != 300 || session.GridClearance.MinGridClearance != 300
+                if (director.Settings.MinGridClearance != 2000 || session.GridClearance.MinGridClearance != 2000
                     || runner.SamplesPerTick != 500 || director.Settings.MinPlayerDistance != 2500)
                     return "deferred change reached active services";
             }

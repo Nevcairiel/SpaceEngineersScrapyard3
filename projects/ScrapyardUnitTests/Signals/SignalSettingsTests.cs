@@ -28,15 +28,15 @@ namespace Scrapyard.UnitTests.Signals
             var director = new DirectorSettings();
             Assert.False(world.Enabled);
             Assert.Equal(8000, world.VisibleRange);
-            Assert.Equal(2000, world.DiscoveryRange);
+            Assert.Equal(1000, world.DiscoveryRange);
             Assert.Equal(15, world.IntervalSeconds);
-            Assert.Equal(3, world.VisibleSeconds);
+            Assert.Equal(5, world.VisibleSeconds);
 
             other.Enabled = true;
             other.DiscoveryRange = 500;
             director.MinSpawnDistance = 4000;
             Assert.False(world.Enabled);
-            Assert.Equal(2000, world.DiscoveryRange);
+            Assert.Equal(1000, world.DiscoveryRange);
             world.DiscoveryRange = 1500;
             Assert.Equal(500, other.DiscoveryRange);
             Assert.Equal(4000, director.MinSpawnDistance);

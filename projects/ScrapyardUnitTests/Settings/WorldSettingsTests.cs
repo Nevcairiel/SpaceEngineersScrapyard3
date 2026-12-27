@@ -39,7 +39,7 @@ namespace Scrapyard.UnitTests.Settings
             f.Type == SettingType.Boolean ? ((bool)old ? "false" : "true") :
                 f.Key == "Director.SpawnChancePerTrigger" ? "0.25" :
                 f.Key == "Director.MaxSpawnsInFlight" ? "1" :
-                f.Key == "Director.MaxSpawnDistance" ? "9000" : "7";
+                f.Key == "Director.MaxSpawnDistance" ? "8000" : "7";
 
         [Fact]
         public void EveryPlainFieldIsChangedByOneSetting()

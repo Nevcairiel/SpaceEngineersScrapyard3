@@ -70,8 +70,8 @@ choose how it looks:
 - With `Enabled="false"` the theme has no marker.
 - The label has at most 64 bytes. A plain letter is one byte, `é` and `ü` are two.
 
-To see your marker, turn signals on with `/sy settings Signals.Enabled true`. Then place the theme 3 to 8 km away from
-you, with a GPS entry: `/sy theme Farm at GPS:Field:-45123.5:14700.25:-2160.125:`. It shows for 3 seconds, once every 15
+To see your marker, turn signals on with `/sy settings Signals.Enabled true`. Then place the theme 2 to 8 km away from
+you, with a GPS entry: `/sy theme Farm at GPS:Field:-45123.5:14700.25:-2160.125:`. It shows for 5 seconds, once every 15
 seconds.
 
 A beacon in the prefab still sends after the visit. To prevent this, switch it off in the prefab or remove it with a

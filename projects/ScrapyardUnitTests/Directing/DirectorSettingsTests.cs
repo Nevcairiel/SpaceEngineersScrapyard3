@@ -12,17 +12,17 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(60, settings.RunIntervalTicks);
             Assert.Equal(4, settings.PlayersPerRun);
             Assert.Equal(900, settings.EvaluationIntervalTicks);
-            Assert.Equal(6000, settings.TravelDistanceTrigger);
+            Assert.Equal(1500, settings.TravelDistanceTrigger);
             Assert.Equal(0.6, settings.SpawnChancePerTrigger);
             Assert.Equal(3600, settings.RetryDelayTicks);
             Assert.Equal(7200, settings.SpawnCooldownTicks);
             Assert.Equal(15000, settings.AreaRadius);
-            Assert.Equal(10, settings.MaxClustersPerArea);
+            Assert.Equal(15, settings.MaxClustersPerArea);
             Assert.Equal(1, settings.MaxSpawnsInFlight);
             Assert.Equal(2500, settings.MinSpawnDistance);
-            Assert.Equal(10000, settings.MaxSpawnDistance);
+            Assert.Equal(9000, settings.MaxSpawnDistance);
             Assert.Equal(2500, settings.MinPlayerDistance);
-            Assert.Equal(300, settings.MinGridClearance);
+            Assert.Equal(2000, settings.MinGridClearance);
             Assert.Equal(96, settings.MaxCandidatesPerJob);
             Assert.Equal(4, settings.CandidatesPerTick);
             Assert.Equal(4, settings.PlansPerJob);
@@ -48,7 +48,7 @@ namespace Scrapyard.UnitTests.Directing
         [Fact]
         public void AnAreaAsLargeAsTheRingGivesNone()
         {
-            Assert.Empty(new DirectorSettings { AreaRadius = 10000 }.Warnings());
+            Assert.Empty(new DirectorSettings { AreaRadius = 9000 }.Warnings());
         }
 
         [Theory]

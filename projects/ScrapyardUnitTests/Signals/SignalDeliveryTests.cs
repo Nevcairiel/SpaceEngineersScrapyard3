@@ -137,7 +137,7 @@ namespace Scrapyard.UnitTests.Signals
         private readonly ThemeDef _theme = new ThemeDef { Mod = "A", Id = "Farm" };
         private readonly ContentRegistry _content = new ContentRegistry(new ContentLog());
         private readonly ClusterTable _table = new ClusterTable();
-        private readonly SignalSettings _settings = new SignalSettings { Enabled = true };
+        private readonly SignalSettings _settings = new SignalSettings { Enabled = true, DiscoveryRange = 2000, VisibleSeconds = 3 };
         private readonly List<SignalPlayer> _roster = new List<SignalPlayer>();
         private readonly Dictionary<ulong, SignalClient> _clients = new Dictionary<ulong, SignalClient>();
         private readonly List<string> _serverLog = new List<string>(), _clientLog = new List<string>();

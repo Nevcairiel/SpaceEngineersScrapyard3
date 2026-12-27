@@ -15,7 +15,7 @@ namespace Scrapyard.UnitTests.Signals
     {
         private readonly ThemeDef _theme = new ThemeDef { Mod = "A", Id = "Farm" };
         private readonly ContentRegistry _content = new ContentRegistry(new ContentLog());
-        private readonly SignalSettings _settings = new SignalSettings { Enabled = true };
+        private readonly SignalSettings _settings = new SignalSettings { Enabled = true, DiscoveryRange = 2000, VisibleSeconds = 3 };
         private readonly ClusterTable _table = new ClusterTable();
         private readonly List<Vector3D> _players = new List<Vector3D>();
         private readonly List<SignalMarker> _markers = new List<SignalMarker>();

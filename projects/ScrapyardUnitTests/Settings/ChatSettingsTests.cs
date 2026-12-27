@@ -116,15 +116,15 @@ namespace Scrapyard.UnitTests.Settings
         public void RelatedDistanceLabelsTheSavedValueBeforeReload()
         {
             var disk = new SettingsDisk();
-            disk.Run("Director.MaxSpawnDistance 9000");
-            Assert.StartsWith("Director.MaxSpawnDistance = 10000 metres (default, pending 9000 from world)",
+            disk.Run("Director.MaxSpawnDistance 8000");
+            Assert.StartsWith("Director.MaxSpawnDistance = 9000 metres (default, pending 8000 from world)",
                 disk.Run("Director.MaxSpawnDistance"));
-            Assert.Contains("Director.MaxSpawnDistance saved 9000 (world)", disk.Run("Director.MinSpawnDistance"));
+            Assert.Contains("Director.MaxSpawnDistance saved 8000 (world)", disk.Run("Director.MinSpawnDistance"));
 
             disk.Load();
-            Assert.StartsWith("Director.MaxSpawnDistance = 9000 metres (world)", disk.Run("Director.MaxSpawnDistance"));
+            Assert.StartsWith("Director.MaxSpawnDistance = 8000 metres (world)", disk.Run("Director.MaxSpawnDistance"));
             disk.Run("reset Director.MaxSpawnDistance");
-            Assert.Contains("Director.MaxSpawnDistance saved 10000 (default)", disk.Run("Director.MinSpawnDistance"));
+            Assert.Contains("Director.MaxSpawnDistance saved 9000 (default)", disk.Run("Director.MinSpawnDistance"));
         }
 
         [Fact]

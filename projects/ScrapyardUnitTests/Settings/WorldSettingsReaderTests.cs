@@ -128,13 +128,13 @@ namespace Scrapyard.UnitTests.Settings
         public void NoDuplicateWinsAndNoAmbiguousEditIsAllowed()
         {
             var result = Read(Start + Debug + Debug + Debug + "<Signals><Enabled>true</Enabled>" +
-                "<VisibleSeconds>4</VisibleSeconds><VisibleSeconds>5</VisibleSeconds>" +
+                "<VisibleSeconds>4</VisibleSeconds><VisibleSeconds>6</VisibleSeconds>" +
                 "<IntervalSeconds>8</IntervalSeconds></Signals>" + End);
             Assert.False(result.CanWrite);
             Assert.False(result.Values.Debug);
             Assert.True(result.Values.Signals.Enabled);
             Assert.Equal(15, result.Values.Signals.IntervalSeconds);
-            Assert.Equal(3, result.Values.Signals.VisibleSeconds);
+            Assert.Equal(5, result.Values.Signals.VisibleSeconds);
             Assert.Equal(2, result.Log.ErrorCount);
             Assert.Equal(1, result.Log.WarningCount);
             Assert.Contains("Duplicate", result.Log.Messages[0].Text);
@@ -151,12 +151,12 @@ namespace Scrapyard.UnitTests.Settings
             Assert.Equal(errors, result.Log.ErrorCount);
             Assert.Equal(1, result.Log.WarningCount);
             Assert.Equal(2500, result.Values.Director.MinSpawnDistance);
-            Assert.Equal(10000, result.Values.Director.MaxSpawnDistance);
+            Assert.Equal(9000, result.Values.Director.MaxSpawnDistance);
             Assert.Equal(9, result.Values.Director.PlayersPerRun);
             Assert.Equal("Director.PlayersPerRun", Assert.Single(SettingsCatalogue.All,
                 f => result.SourceOf(f) == SettingSource.WorldFile).Key);
             string warning = result.Log.Messages.Last().Text;
-            Assert.Contains("2500 and 10000", warning);
+            Assert.Contains("2500 and 9000", warning);
             Assert.Contains("Director.MaxSpawnDistance", warning);
             Assert.Contains("Set MinSpawnDistance at or below MaxSpawnDistance or remove both overrides", warning);
         }
@@ -186,7 +186,7 @@ namespace Scrapyard.UnitTests.Settings
             Assert.False(result.CanWrite);
             Assert.Equal(1, result.Log.ErrorCount);
             Assert.Equal(1, result.Log.WarningCount);
-            Assert.Equal(3, result.Values.Signals.VisibleSeconds);
+            Assert.Equal(5, result.Values.Signals.VisibleSeconds);
             Assert.Equal(15, result.Values.Signals.IntervalSeconds);
             Assert.Equal(5000, result.Values.Signals.VisibleRange);
             var duration = SettingsCatalogue.Find("Signals.VisibleSeconds");
@@ -206,7 +206,7 @@ namespace Scrapyard.UnitTests.Settings
             var invalid = Read(Start + "<Signals><VisibleSeconds>30</VisibleSeconds>" +
                 "<IntervalSeconds>20</IntervalSeconds><Enabled>true</Enabled></Signals>" + End);
             Assert.True(invalid.Values.Signals.Enabled);
-            Assert.Equal(3, invalid.Values.Signals.VisibleSeconds);
+            Assert.Equal(5, invalid.Values.Signals.VisibleSeconds);
             Assert.Equal(15, invalid.Values.Signals.IntervalSeconds);
             Assert.Equal(1, invalid.Log.WarningCount);
         }
@@ -216,17 +216,17 @@ namespace Scrapyard.UnitTests.Settings
         {
             string body = "<Director><AreaRadius>111</AreaRadius><HeadingLifeTicks>950</HeadingLifeTicks>" +
                 "<EvaluationIntervalTicks>901</EvaluationIntervalTicks></Director>" +
-                "<Signals><DiscoveryRange>9000</DiscoveryRange></Signals><Spawn><StaticBurial>2.6</StaticBurial></Spawn>";
+                "<Signals><DiscoveryRange>9500</DiscoveryRange></Signals><Spawn><StaticBurial>2.6</StaticBurial></Spawn>";
             var result = Read(Start + body + End);
             Assert.Equal(0, result.Log.ErrorCount);
             string[] messages = result.Log.Messages.Select(m => m.Text).ToArray();
             Assert.Equal(4, messages.Length);
             Assert.Contains("111", messages[0]);
-            Assert.Contains("10000", messages[0]);
+            Assert.Contains("9000", messages[0]);
             Assert.Contains("950", messages[1]);
             Assert.Contains("960", messages[1]);
             Assert.Contains("901", messages[1]);
-            Assert.Contains("9000", messages[2]);
+            Assert.Contains("9500", messages[2]);
             Assert.Contains("2.6", messages[3]);
             Assert.Equal(messages, Read(Start + body + End).Log.Messages.Select(m => m.Text));
         }

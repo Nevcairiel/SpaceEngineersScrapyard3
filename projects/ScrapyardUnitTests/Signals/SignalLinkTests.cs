@@ -55,7 +55,7 @@ namespace Scrapyard.UnitTests.Signals
             }
         }
 
-        private readonly SignalSettings _settings = new SignalSettings { Enabled = true };
+        private readonly SignalSettings _settings = new SignalSettings { Enabled = true, DiscoveryRange = 2000, VisibleSeconds = 3 };
         private readonly ContentRegistry _content = new ContentRegistry(new ContentLog());
         private readonly List<Exception> _faults = new List<Exception>();
         private readonly List<string> _log = new List<string>();

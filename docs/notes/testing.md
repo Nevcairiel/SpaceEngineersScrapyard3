@@ -1118,9 +1118,9 @@ candidates, and then shows as open with a retry.
 
 1. In a new world, stand on the planet. Within half a minute the first attempt has a result. `/sy clusters` names a
    cluster that landed, and its bearing agrees with the HUD compass.
-2. Travel more than 6 km and stay there. The distance grows. After the cooldown comes a cluster, a chance roll that says
-   no, or a failed attempt. Look whether clusters come ahead, but don't count.
-3. With no job, no open attempt, no cooldown and no retry: `/sy director off`, then travel more than 6 km. The travel
+2. Travel more than 1.5 km and stay there. The distance grows. After the cooldown comes a cluster, a chance roll that
+   says no, or a failed attempt. Look whether clusters come ahead, but don't count.
+3. With no job, no open attempt, no cooldown and no retry: `/sy director off`, then travel more than 1.5 km. The travel
    point stays and nothing comes. After `on`, the next evaluation gives one of the results of step 2.
 4. Save, leave and load. The director is back at the world setting `Director.Enabled`, `/sy clusters within 50000` still
    names the clusters, and the player is new to the director.
@@ -1131,8 +1131,8 @@ candidates, and then shows as open with a retry.
 ### Signals
 
 Only this shows a real visit. Repeat it after a change to discovery, delivery or the drawing. Use a copy of the unused
-planet world, and start with `/sy director off`. The defaults are 8 km to see a marker, 2 km from the cluster's edge to
-discover it, and 3 seconds visible in every 15. The maintainer saw it alone on the dedicated server, the pause in single
+planet world, and start with `/sy director off`. The defaults are 8 km to see a marker, 1 km from the cluster's edge to
+discover it, and 5 seconds visible in every 15. The maintainer saw it alone on the dedicated server, the pause in single
 player.
 
 1. Signals off. Stand still. Spawn cluster A within discovery range with `/sy theme Farm seed <n> at <x> <y> <z>`, and B
@@ -1145,7 +1145,7 @@ player.
    single player also pause.
 4. Fly straight up until `/sy clusters within 15000` shows both more than 8 km away. The markers go, and are back after
    returning.
-5. Wait just outside the range of B, go well inside during the hidden 12 seconds and stay for more than one scan (120
+5. Wait just outside the range of B, go well inside during the hidden 10 seconds and stay for more than one scan (120
    ticks). At the next pulse B is gone and C is there. The same after a reconnect, and after a save and a restart.
 6. Come near a cluster seated, and stand in a safe zone near one. Both discover it. Steer a ship into the range by
    remote control while the character stays outside: it does not discover, but the marker's distance is the camera's,

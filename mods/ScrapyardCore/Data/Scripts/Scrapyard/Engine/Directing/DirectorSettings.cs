@@ -21,9 +21,9 @@ namespace Scrapyard.Engine.Directing
 
         /// <summary>
         /// Metres along the surface a player travels from their travel point before an attempt
-        /// is made for them. MES's default.
+        /// is made for them. Players in fast vehicles are held back by <see cref="SpawnCooldownTicks"/>.
         /// </summary>
-        public double TravelDistanceTrigger = 6000;
+        public double TravelDistanceTrigger = 1500;
 
         /// <summary>The chance, from 0 to 1, that a player who has travelled far enough gets an attempt.</summary>
         public double SpawnChancePerTrigger = 0.6;
@@ -41,7 +41,7 @@ namespace Scrapyard.Engine.Directing
         public double AreaRadius = 15000;
 
         /// <summary>Clusters within <see cref="AreaRadius"/> of a player at which no new one is placed for them.</summary>
-        public int MaxClustersPerArea = 10;
+        public int MaxClustersPerArea = 15;
 
         /// <summary>Placements in flight at once, over all players.</summary>
         public int MaxSpawnsInFlight = 1;
@@ -50,13 +50,13 @@ namespace Scrapyard.Engine.Directing
         public double MinSpawnDistance = 2500;
 
         /// <summary>Metres along the surface from the player to a cluster's centre at most.</summary>
-        public double MaxSpawnDistance = 10000;
+        public double MaxSpawnDistance = 9000;
 
         /// <summary>Metres from any player to a cluster's circle at least.</summary>
         public double MinPlayerDistance = 2500;
 
-        /// <summary>Metres from any grid's box to a cluster's circle at least.</summary>
-        public double MinGridClearance = 300;
+        /// <summary>Metres from any grid's box and any live cluster to a cluster's circle at least.</summary>
+        public double MinGridClearance = 2000;
 
         /// <summary>Candidate sites one placement job tries before it fails.</summary>
         public int MaxCandidatesPerJob = 96;

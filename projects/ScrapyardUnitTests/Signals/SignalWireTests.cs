@@ -10,7 +10,7 @@ namespace Scrapyard.UnitTests.Signals
     public class SignalWireTests
     {
         private static readonly Guid Key = new Guid("03020100-0504-0706-0809-0a0b0c0d0e0f");
-        private static readonly SignalDisplay Display = new SignalDisplay(new SignalSettings());
+        private static readonly SignalDisplay Display = new SignalDisplay(new SignalSettings { VisibleSeconds = 3 });
 
         internal static List<SignalMarker> Markers(int count, string label = "Salvage")
         {

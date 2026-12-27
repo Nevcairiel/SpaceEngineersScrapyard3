@@ -71,7 +71,7 @@ of each player.
 | --- | --- |
 | `a cluster is still being placed. Try again when it stands` | Only one cluster is placed at a time. Wait some seconds |
 | `no player is alive on a planet and outside a safe zone` | Only such a player can get a cluster |
-| `the area is full: 10 clusters within 15000 m are the limit. Travel on to place more`, or `the area around every player is full: …` | The limit is `Director.MaxClustersPerArea` |
+| `the area is full: 15 clusters within 15000 m are the limit. Travel on to place more`, or `the area around every player is full: …` | The limit is `Director.MaxClustersPerArea` |
 | `not placed: …` | It found no place, for [the reason in the answer](Logs-and-messages.md#messages-about-the-search-for-a-place). Try again |
 
 ## List and repeat clusters
@@ -113,11 +113,11 @@ switch the director until the next restart. To keep it off, use `/sy settings Di
 
 ```text
 Director on, 0 active jobs
-You: 4210/6000 m, cooldown 87 s
+You: 1210/1500 m, cooldown 87 s
 ```
 
 - `0 active jobs`: the director isn't placing a cluster at the moment.
-- `4210/6000 m`: how far you are from where you got your last cluster, in a straight line. If this starts from 0 without
+- `1210/1500 m`: how far you are from where you got your last cluster, in a straight line. If this starts from 0 without
   a new cluster, the chance said no.
 - `new to the director`, `no travel point` or `first attempt free`: you haven't got your first cluster yet. It needs no
   travel.
@@ -132,7 +132,7 @@ You: 4210/6000 m, cooldown 87 s
 
 The director checks each player every 15 seconds, so nothing happens at once.
 
-If `last: the area is full (12 of 10)` shows where hardly any cluster is left, some have ended in the last ten minutes.
+If `last: the area is full (17 of 15)` shows where hardly any cluster is left, some have ended in the last ten minutes.
 They still count for that time.
 
 ## Reports in the clipboard
