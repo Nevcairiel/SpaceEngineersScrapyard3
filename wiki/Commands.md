@@ -42,8 +42,8 @@ used because of a mistake in the content, the answer tells you.
 **Long answers.** If an answer is too long for one message, you get several. If a single line is still too long, it ends
 in `…`.
 
-**No answer.** `/sy spawn` gives no answer when it works. All other commands always answer. If you get none, your
-command may be too long, but that only happens with about 2000 letters.
+**No answer.** `/sy spawn` gives no answer when it works. For an admin, all other commands answer. If you still get
+none, your command may be too long, but that only happens with about 2000 letters.
 
 **The time in front of an answer** is a setting of the game for the whole chat. `/timestamp off` and `/timestamp on`
 change it, only for you.
@@ -228,7 +228,8 @@ You: 4210/6000 m, cooldown 87 s
   every 15 seconds.
 - **`attempt open`** together with a retry is normal. The director found no place on this ground. It tries again, and
   you don't have to travel or pass the chance again.
-- **`waiting for a placement slot`** means that the director is placing a cluster for somebody else. Yours is next.
+- **`waiting for a placement slot`** means that the director is placing a cluster for somebody else. It checks you again
+  afterwards.
 - **`in a safe zone`**, **`not on a planet`** and **`dead`** are reasons why you get no cluster at the moment.
 - **`last: …`** is only in `/sy diagnostics`. It says how the last attempt ended. It can be older than the rest of the
   line.

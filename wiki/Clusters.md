@@ -11,8 +11,8 @@ them under [`Director`](All-settings.md#director) in [the settings](Settings.md#
 - **After that, players have to travel.** They must get 6 km away from where they were when their last cluster spawned
   (`Director.TravelDistanceTrigger`). This is measured along the ground and in a straight line, so flying in a circle
   doesn't help. Going to another planet counts as far enough.
-- **Then it is up to chance.** A cluster spawns with a chance of 60 % (`Director.SpawnChancePerTrigger`). If none
-  spawns, the player has to travel another 6 km from there.
+- **Then it is up to chance.** A cluster spawns with a chance of 60 % (`Director.SpawnChancePerTrigger`). If the chance
+  says no, the player has to travel another 6 km from there.
 - **Where it spawns:** mostly ahead of a player who travels, between 2.5 km and 10 km away from them
   (`Director.MinSpawnDistance` and `Director.MaxSpawnDistance`). It also stays 2.5 km away from every other player
   (`Director.MinPlayerDistance`), 300 m away from all grids (`Director.MinGridClearance`) and out of safe zones.

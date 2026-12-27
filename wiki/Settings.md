@@ -170,7 +170,7 @@ The settings file and [All settings](All-settings.md) describe each setting. For
 - **`Director.PlansPerJob` (4)** is how many good places Scrapyard compares when some grids of a cluster find no room.
   Raise it to 8 if grids of long lines are often missing, such as the wagons of a train. With 1, it uses the first good
   place. That saves some work, but more grids are missing.
-- **`Spawn.StaticBurial` (0.5 m)** is how deep buildings are always sunk under the lowest ground below them. A higher
+- **`Spawn.StaticBurial` (0.5 m)** is how deep buildings sink, at least, under the lowest ground below them. A higher
   value hides more of a building, and the ground can then come up through its floor. Keep it well below 2.5 m, the
   height of one large block.
 - **`Spawn.PieceTimeoutTicks` (600)** is how long a grid may take to spawn. Raise it on a slow server if the log often

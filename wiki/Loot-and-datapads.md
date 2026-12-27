@@ -129,7 +129,8 @@ To use the set, name it in [`Datapads`](Content-elements.md#datapads) in a rule,
 the other datapads aren't used.
 
 - In one cluster, each text is used only once. When all texts of a set are used, this cluster gets no more from it.
-- Spaces at the start of a line are removed. Blank lines between paragraphs stay.
+- The indentation that all lines have in common is removed. If a line is indented further than the others, its extra
+  spaces stay. Blank lines between paragraphs stay.
 - **Don't write a comment inside the text.** The game then drops everything before the comment. Scrapyard reports this
   as `split by a comment` and doesn't use the datapad. Put comments outside the element.
 - **Write every brace twice.** `{{` gives `{`, and `}}` gives `}`. A single brace is an error. For example,

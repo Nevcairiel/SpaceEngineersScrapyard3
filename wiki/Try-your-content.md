@@ -22,8 +22,8 @@ How to read the errors:
   because you may have written it under the wrong name.
 - **Some mistakes affect much more:**
   - If the `Profile` of a slot can't be found, the slot counts as `Required`, because the profile might say so. Its
-    parent then isn't used either, and this can go up to the whole theme. To avoid this, write `Required` on the slot
-    itself.
+    parent then isn't used either, and this can go up to the whole theme. If the parent can do without the slot, write
+    `Required="false"` on the slot itself to avoid this.
   - With a mistake in a set of [processing rules](Processing-rules.md), the whole set isn't used, and neither is any
     structure that needs it.
   - With a mistake in `Defaults` or in the first element of the manifest, nothing from your mod is used. A mistake in

@@ -53,8 +53,8 @@ namespace Scrapyard.Engine.Settings
                     + "ground and in a straight line.",
                 s => s.Director.TravelDistanceTrigger, (s, v) => s.Director.TravelDistanceTrigger = v, 0, MaxDistanceMetres, positive: true));
             fields.Add(Field<double>(defaults, "Director.SpawnChancePerTrigger", "", SettingType.Double,
-                "How likely it is that a cluster spawns once a player has travelled that far. 0.6 is 60 %. If "
-                    + "none spawns, the player has to travel the same distance again.",
+                "How likely it is that a cluster spawns once a player has travelled that far. 0.6 is 60 %. If the "
+                    + "chance says no, the player has to travel the same distance again.",
                 s => s.Director.SpawnChancePerTrigger, (s, v) => s.Director.SpawnChancePerTrigger = v, 0, 1));
             fields.Add(Field<int>(defaults, "Director.RetryDelayTicks", "ticks", SettingType.Integer,
                 "How long the director waits after a failed attempt before it tries again for the same player. An "
@@ -124,9 +124,9 @@ namespace Scrapyard.Engine.Settings
                 "How long a grid may take to spawn before Scrapyard gives up on it. Raise it on a slow server.",
                 s => s.PieceTimeoutTicks, (s, v) => s.PieceTimeoutTicks = v, 1, int.MaxValue - 1));
             fields.Add(Field<float>(defaults, "Spawn.StaticBurial", "metres", SettingType.Single,
-                "How deep a building always sinks into the ground, measured from the lowest ground below it. With "
-                    + "a higher value, the ground can come up through its floor. Keep it well below 2.5 m, the height "
-                    + "of a large block.",
+                "How deep a building sinks into the ground, at least, measured from the lowest ground below it. "
+                    + "With a higher value, the ground can come up through its floor. Keep it well below 2.5 m, the "
+                    + "height of a large block.",
                 s => s.StaticBurial, (s, v) => s.StaticBurial = v, 0, MaxDistanceMetres, positive: true));
             fields.Add(Field<bool>(defaults, "Spawn.ClearTrees", "", SettingType.Boolean,
                 "Removes the trees where the grids of a cluster stand, if the server has loaded the ground there. "
