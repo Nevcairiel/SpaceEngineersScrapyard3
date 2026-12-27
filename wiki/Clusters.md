@@ -60,8 +60,8 @@ Every grid and subgrid counts by itself. It no longer counts for the cluster whe
 - a player owns a block of it. If the player loses that block, and another block of the grid still has an owner, the
   grid counts again;
 - no block of it has an owner any more;
-- it breaks in two, even if only a small part comes off. Neither part counts then. Only what breaks off right at the
-  spawn still counts.
+- it breaks in two, even if only a small part comes off. Neither part counts then. Only parts that come loose at the
+  spawn, because the content mod removes a block that held them, still count.
 
 Grids that nobody can own, such as fences and pieces of road, only count if the cluster has nothing else. Such a cluster
 ends when they are removed or cut apart.

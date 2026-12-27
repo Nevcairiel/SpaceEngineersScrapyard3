@@ -85,6 +85,7 @@ Some things to know:
 The game can't save a prefab, but a blueprint is almost one. For each building or vehicle:
 
 1. Save it as a blueprint with Ctrl + B. You find it as `bp.sbc` in `%AppData%\SpaceEngineers\Blueprints\local\<name>`.
+   If you save it again, the game makes a new folder, such as `<name>_1`.
 2. Copy only this file into the `Data\Prefabs` folder of your mod, and give it another name, such as `Silo.sbc`.
 3. Open it in a text editor and change its beginning and its end as below. `Subtype` is the name of the prefab.
 
@@ -94,6 +95,7 @@ The game can't save a prefab, but a blueprint is almost one. For each building o
 | `<ShipBlueprint xsi:type="MyObjectBuilder_ShipBlueprintDefinition">` | `<Prefab xsi:type="MyObjectBuilder_PrefabDefinition">` |
 | `<Id Type="MyObjectBuilder_ShipBlueprintDefinition" Subtype="…" />` | `<Id Type="MyObjectBuilder_PrefabDefinition" Subtype="My Silo" />` |
 | `<DisplayName>…</DisplayName>` | Delete it. It has your name |
+| `<DLC>…</DLC>`, if there is one | Leave it as it is |
 | Everything between `</CubeGrids>` and `</ShipBlueprint>` | Delete it. It has your Steam ID |
 | `</ShipBlueprint>` | `</Prefab>` |
 | `</ShipBlueprints>` | `</Prefabs>` |
@@ -176,8 +178,8 @@ With `Mode="Extend"` you add entries to a pool of another mod, or slots to its t
 </Theme>
 ```
 
-- `/sy content` lists the ids of the other mod. After you have added something, `/sy show pool OtherMod/Sheds` shows it
-  with the word `Extension`.
+- `/sy content` lists the ids of the other mod. What you have added is listed below your own mod, as `Extension` with
+  the id and the word `applied`.
 - You can't change what is already there, such as its `Weight` or `Loot`.
 - In what you add, an id without a `/` is from your own mod, and your own profiles and `Defaults` are used. But the
   owner, the conditions and the loot of the theme stay those of the other mod. If you need your own, write `Loot` on the

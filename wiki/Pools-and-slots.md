@@ -95,7 +95,8 @@ tool](Measure-a-build.md#use-the-sy-authoring-tool) measures the numbers for you
   right, `y` is up and `-z` is forward.
 - The grid moves and tilts with the parent when it is placed. For a tilt of its own, use `Forward` and `Up` instead of
   `Yaw`.
-- It can overlap its parent, but no other grid.
+- It can overlap its parent, but no other grid. If the parent is pinned too, the grid can also overlap what the parent
+  stands in, such as a crate on a truck in a garage.
 - Only dynamic grids can be pinned like this, and only one for each slot.
 
 | Warning | What it means and what to do |
@@ -146,8 +147,8 @@ tool](Measure-a-build.md#measure-an-original-build) and the placement Ground. Th
 
 ### Keep grids apart
 
-The boxes of two grids never overlap, except that of a pinned grid and its parent. With `Spacing` they keep more
-distance. Between two grids, the larger value of the two is used.
+The boxes of two grids never overlap, except where one is [pinned](#pinned-at-a-fixed-spot) in the other. With `Spacing`
+they keep more distance. Between two grids, the larger value of the two is used.
 
 - **If `Spacing` is larger than the largest `Distance`, the grid never finds room.** `/sy errors` doesn't warn you. This
   also counts for the `Spacing` of the parent and in `Defaults`.

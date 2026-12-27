@@ -138,6 +138,8 @@ high above its bottom:
 - Small grids at least 0.5 m. Where the ground is higher than that, Scrapyard looks for another place.
 - Large ones at least 0.5 m plus its `MaxHeightVariation`, because Scrapyard doesn't look for another place for them.
 
+If your `GroundOffset` is deeper than that, put them at least that high.
+
 | Error or warning | What it means and what to do |
 | --- | --- |
 | **Error:** `ForceStatic: the prefab has … grids that no other grid holds` | Something in the prefab is only held by landing gear, a connector or a merge block, such as a parked vehicle. So Scrapyard can't tell which grid is the main one. Make it a station in the prefab and leave out `ForceStatic` |

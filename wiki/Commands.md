@@ -33,9 +33,9 @@ All commands start with `/sy`. Only players with the rank Admin or Owner can use
 
 - `/sy content` copies a list of the ids. The part after the `/` is enough, unless two mods have the same id. Upper and
   lower case matter. Put an id with spaces in double quotes.
-- Leave out what is in `[ ]`. Without a place, or with `here`, the main grid spawns about 10 m ahead of your character
-  or the seat you sit in. The spectator camera doesn't count. Get out of a large ship first, or the cluster can spawn
-  inside it.
+- You can leave out what is in `[ ]`. Without a place, or with `here`, the main grid spawns about 10 m ahead of your
+  character or the seat you sit in. The spectator camera doesn't count. Get out of a large ship first, or the cluster
+  can spawn inside it.
 - After `at`, write a GPS entry from the game, or three numbers. The place must be on a planet, but it can be in the
   air. The grids always stand on the ground.
 - The same seed gives the same cluster again, as long as the place and the mods are the same. Only the loot is always
