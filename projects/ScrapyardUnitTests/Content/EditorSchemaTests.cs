@@ -386,9 +386,12 @@ namespace Scrapyard.UnitTests.Content
             Assert.Contains("Value: true or false.", Help("Theme_Signal", "Enabled"));
             Assert.Contains("At least 1, also when it comes from the SlotProfile.", Help("Theme_Anchor", "Chance"));
             Assert.Contains("Value: an id, or ModId/Id", Help("ScrapyardContent_Structure", "Processing"));
+            Assert.Contains("put commas between them", Help("ScrapyardContent_Structure", "Processing"));
+            Assert.Contains("with commas between them", Help("Conditions_Planets", "Allowed"));
             Assert.Contains("If left out: false.", Help("Slot_Pinned", "OnGround"));
             Assert.Contains("If left out: false.", Help("Slot_Scatter", "FaceParent"));
             Assert.Contains("can't have a NothingWeight", Help("Theme_Anchor", "Ref"));
+            Assert.Contains("Otherwise the theme isn't used", Help("Theme_Anchor", "Ref"));
             Assert.Contains("a pool inside that pool", Help("ScrapyardContent_Pool", "NothingWeight"));
             Assert.Contains("its first grid always spawns", Help("ScrapyardManifest_Pool", "NothingWeight"));
             Assert.Contains("an entry that another mod added", Help("Theme_Anchor", "Ref"));
@@ -404,7 +407,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Contains("With 0 nothing spawns, and you get a warning", Help("Theme_Slot", "Count"));
             Assert.Contains("warning", Help("Structure_Slot", "Chance"));
             Assert.DoesNotContain("With 0", Help("Theme_Anchor", "Chance"));
-            Assert.Contains("If you add a required slot to another mod's theme", Help("Theme_Slot", "Required"));
+            Assert.Contains("If you add slots to another mod's theme and a required one has a mistake", Help("Theme_Slot", "Required"));
             Assert.Contains("neither is its parent, unless the slot itself has Required=\"false\"", Help("Entry_Slot", "Profile"));
             Assert.Contains("A structure and a pool can't have the same Id either", Help("Pool_Entry", "Id"));
             Assert.Contains("For a pool, the Weight of all its entries together, plus its NothingWeight", Help("Pool_Entry", "Weight"));

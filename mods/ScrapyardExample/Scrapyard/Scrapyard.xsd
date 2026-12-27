@@ -79,7 +79,7 @@
           <xs:documentation>A named set of values that several structures can share.</xs:documentation>
           <xs:documentation>You can write it several times.</xs:documentation>
           <xs:documentation>If left out: Structures use their own values and those from Defaults.</xs:documentation>
-          <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that names it.</xs:documentation>
+          <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that uses it.</xs:documentation>
           <xs:documentation>Example: &amp;lt;StructureProfile Id="Building" GroundOffset="-1.5" MaxSlope="8" MaxHeightVariation="2" Processing="Harmless" Loot="BasicLoot" /&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -142,7 +142,7 @@
           <xs:documentation>A named set of rules that change a prefab when it spawns.</xs:documentation>
           <xs:documentation>You can write it several times.</xs:documentation>
           <xs:documentation>If left out: Your mod has no such rules of its own.</xs:documentation>
-          <xs:documentation>If it has a mistake: The whole set isn't used, and neither is any structure that names it.</xs:documentation>
+          <xs:documentation>If it has a mistake: The whole set isn't used, and neither is any structure that uses it, also through its Profile or Defaults.</xs:documentation>
           <xs:documentation>Example: &amp;lt;ProcessingRules Id="Harmless"&amp;gt;&amp;lt;RemoveBlocks Type="Warhead" /&amp;gt;&amp;lt;ClearInventories Type="CargoContainer" /&amp;gt;&amp;lt;/ProcessingRules&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -185,7 +185,7 @@
           <xs:documentation>A named set of values that several structures can share.</xs:documentation>
           <xs:documentation>You can write it several times.</xs:documentation>
           <xs:documentation>If left out: Structures use their own values and those from Defaults.</xs:documentation>
-          <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that names it.</xs:documentation>
+          <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that uses it.</xs:documentation>
           <xs:documentation>Example: &amp;lt;StructureProfile Id="Building" GroundOffset="-1.5" MaxSlope="8" MaxHeightVariation="2" Processing="Harmless" Loot="BasicLoot" /&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -248,7 +248,7 @@
           <xs:documentation>A named set of rules that change a prefab when it spawns.</xs:documentation>
           <xs:documentation>You can write it several times.</xs:documentation>
           <xs:documentation>If left out: Your mod has no such rules of its own.</xs:documentation>
-          <xs:documentation>If it has a mistake: The whole set isn't used, and neither is any structure that names it.</xs:documentation>
+          <xs:documentation>If it has a mistake: The whole set isn't used, and neither is any structure that uses it, also through its Profile or Defaults.</xs:documentation>
           <xs:documentation>Example: &amp;lt;ProcessingRules Id="Harmless"&amp;gt;&amp;lt;RemoveBlocks Type="Warhead" /&amp;gt;&amp;lt;ClearInventories Type="CargoContainer" /&amp;gt;&amp;lt;/ProcessingRules&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -388,7 +388,7 @@
           <xs:documentation>One way the grid can lie, such as on its side. If you write several, each grid picks one at random.</xs:documentation>
           <xs:documentation>Angles count from how the grid stands without a pose. The poses of a structure replace all poses of its profile. A Pose without attributes is the grid as built. If a pose turns the grid, the structure can't have a Footprint, a Pivot, a slot with Pinned, or a slot with a Line that has an Offset. You can write it several times.</xs:documentation>
           <xs:documentation>If left out: Structures stand as built, or use their own poses.</xs:documentation>
-          <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that names it.</xs:documentation>
+          <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that uses it.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Pose Roll="90" /&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -399,7 +399,7 @@
         <xs:documentation>Two of the same kind in your mod can't have the same Id. If they do, neither is used.</xs:documentation>
         <xs:documentation>Value: a name without '/' or ',' and without spaces at the start or end.</xs:documentation>
         <xs:documentation>Required.</xs:documentation>
-        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that names it.</xs:documentation>
+        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that uses it.</xs:documentation>
         <xs:documentation>Example: Id="Building"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -414,7 +414,7 @@
         <xs:documentation>Measured from the highest ground below the grid. For a building, use a value below 0. A building always sinks by at least 0.5 m, so 0 to -0.5 changes nothing. For a dynamic grid, use a value above 0.</xs:documentation>
         <xs:documentation>Value: a number, in metres.</xs:documentation>
         <xs:documentation>If left out: From Defaults, otherwise 0.</xs:documentation>
-        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that names it.</xs:documentation>
+        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that uses it.</xs:documentation>
         <xs:documentation>Example: GroundOffset="-1.5"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -429,7 +429,7 @@
         <xs:documentation>0 is flat ground. 90 allows any slope.</xs:documentation>
         <xs:documentation>Value: a number from 0 to 90, in degrees.</xs:documentation>
         <xs:documentation>If left out: From Defaults, otherwise 25.</xs:documentation>
-        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that names it.</xs:documentation>
+        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that uses it.</xs:documentation>
         <xs:documentation>Example: MaxSlope="8"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -444,7 +444,7 @@
         <xs:documentation>For a dynamic grid the slope itself doesn't count, only the bumps on it.</xs:documentation>
         <xs:documentation>Value: a number of 0 or more, in metres.</xs:documentation>
         <xs:documentation>If left out: From Defaults, otherwise 3.</xs:documentation>
-        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that names it.</xs:documentation>
+        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that uses it.</xs:documentation>
         <xs:documentation>Example: MaxHeightVariation="2"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -459,7 +459,7 @@
         <xs:documentation>They replace the ones from Defaults. They aren't added to them. Processing="" means none. If there are no ProcessingRules with one of the ids, structures that get it from here aren't used.</xs:documentation>
         <xs:documentation>Value: an id, or ModId/Id for one from another mod, without ',' and without spaces at the start or end. If you write several, put commas between them.</xs:documentation>
         <xs:documentation>If left out: From Defaults, otherwise none.</xs:documentation>
-        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that names it.</xs:documentation>
+        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that uses it.</xs:documentation>
         <xs:documentation>Example: Processing="Harmless"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -472,7 +472,7 @@
         <xs:documentation>Loot="" means no loot. If there are no LootRules with this id, there is no loot either.</xs:documentation>
         <xs:documentation>Value: an id, or ModId/Id for one from another mod, without ',' and without spaces at the start or end.</xs:documentation>
         <xs:documentation>If left out: From the theme. If the structure is placed alone, from Defaults.</xs:documentation>
-        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that names it.</xs:documentation>
+        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that uses it.</xs:documentation>
         <xs:documentation>Example: Loot="BasicLoot"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -528,7 +528,7 @@
     <xs:attribute name="Count">
       <xs:annotation>
         <xs:documentation>How many grids to place.</xs:documentation>
-        <xs:documentation>A range such as 2-4 picks a random value from 2 to 4. With Pinned, only 1 is possible. With 0 nothing spawns, and you get a warning.</xs:documentation>
+        <xs:documentation>A range such as 2-4 picks a random value from 2 to 4. With Pinned, more than 1 isn't possible. With 0 nothing spawns, and you get a warning.</xs:documentation>
         <xs:documentation>Value: a whole number or a range such as 3-4, without spaces.</xs:documentation>
         <xs:documentation>If left out: 1.</xs:documentation>
         <xs:documentation>If it has a mistake: The profile isn't used, and neither is any slot that names it. The parent of such a slot isn't used either, unless the slot itself has Required="false".</xs:documentation>
@@ -619,7 +619,7 @@
           <xs:documentation>Places something around this structure, or inside it.</xs:documentation>
           <xs:documentation>A slot needs to know what to place: write a Ref or Entry elements. It also needs to know where: write one of Scatter, Pinned and Line, here or in its SlotProfile. You can write it several times.</xs:documentation>
           <xs:documentation>If left out: Nothing else is placed there.</xs:documentation>
-          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Slot Ref="Cars"&amp;gt;&amp;lt;Pinned Yaw="0 180"&amp;gt;&amp;lt;Offset x="0" y="1" z="5" /&amp;gt;&amp;lt;/Pinned&amp;gt;&amp;lt;/Slot&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -644,7 +644,7 @@
       <xs:element name="Footprint" type="Structure_FootprintType">
         <xs:annotation>
           <xs:documentation>Your own box for the grid, instead of the box around all its blocks. Use it for a grid with a long overhang, such as a crane.</xs:documentation>
-          <xs:documentation>Write two opposite corners of the box, Min and Max, measured from the pivot. Each value of Min must be smaller than the same value of Max. The middle of the bottom of your box becomes the new pivot.</xs:documentation>
+          <xs:documentation>Write two opposite corners of the box, Min and Max. They are measured from the middle of the bottom of the box around all blocks. Each value of Min must be smaller than the same value of Max. The middle of the bottom of your box becomes the new pivot.</xs:documentation>
           <xs:documentation>If left out: The box around all blocks is used.</xs:documentation>
           <xs:documentation>If it has a mistake: The structure isn't used, and neither is anything that needs it.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Footprint&amp;gt;&amp;lt;Min x="-20" y="0" z="-2.5" /&amp;gt;&amp;lt;Max x="-15" y="40" z="2.5" /&amp;gt;&amp;lt;/Footprint&amp;gt;</xs:documentation>
@@ -895,7 +895,7 @@
           <xs:documentation>Places something around the anchor.</xs:documentation>
           <xs:documentation>A slot needs to know what to place: write a Ref or Entry elements. It also needs to know where: write one of Scatter, Pinned and Line, here or in its SlotProfile. You can write it several times.</xs:documentation>
           <xs:documentation>If left out: Nothing else is placed there.</xs:documentation>
-          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Slot Ref="Sheds" Count="1-3"&amp;gt;&amp;lt;Scatter Distance="15-30" /&amp;gt;&amp;lt;/Slot&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -1055,7 +1055,7 @@
           <xs:documentation>Removes blocks from the prefab.</xs:documentation>
           <xs:documentation>Needs at least one of Name, Type and Subtype. If you write more than one, a block must match all of them. Capital letters matter. You can write it several times.</xs:documentation>
           <xs:documentation>If left out: No blocks are removed.</xs:documentation>
-          <xs:documentation>If it has a mistake: The whole set isn't used, and neither is any structure that names it.</xs:documentation>
+          <xs:documentation>If it has a mistake: The whole set isn't used, and neither is any structure that uses it, also through its Profile or Defaults.</xs:documentation>
           <xs:documentation>Example: &amp;lt;RemoveBlocks Type="Warhead" /&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -1064,7 +1064,7 @@
           <xs:documentation>Empties the inventories of blocks.</xs:documentation>
           <xs:documentation>Without Name, Type and Subtype it empties every block. If you write any of them, at least one can't be empty. If you write more than one, a block must match all of them. Capital letters matter. You can write it several times.</xs:documentation>
           <xs:documentation>If left out: The items that were saved in the prefab stay in it.</xs:documentation>
-          <xs:documentation>If it has a mistake: The whole set isn't used, and neither is any structure that names it.</xs:documentation>
+          <xs:documentation>If it has a mistake: The whole set isn't used, and neither is any structure that uses it, also through its Profile or Defaults.</xs:documentation>
           <xs:documentation>Example: &amp;lt;ClearInventories Type="CargoContainer" /&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -1075,7 +1075,7 @@
         <xs:documentation>Two of the same kind in your mod can't have the same Id. If they do, neither is used.</xs:documentation>
         <xs:documentation>Value: a name without '/' or ',' and without spaces at the start or end.</xs:documentation>
         <xs:documentation>Required.</xs:documentation>
-        <xs:documentation>If it has a mistake: The whole set isn't used, and neither is any structure that names it.</xs:documentation>
+        <xs:documentation>If it has a mistake: The whole set isn't used, and neither is any structure that uses it, also through its Profile or Defaults.</xs:documentation>
         <xs:documentation>Example: Id="Harmless"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -1092,7 +1092,7 @@
           <xs:documentation>One way the grid can lie, such as on its side. If you write several, each grid picks one at random.</xs:documentation>
           <xs:documentation>Angles count from how the grid stands without a pose. The poses of a structure replace all poses of its profile. A Pose without attributes is the grid as built. If a pose turns the grid, the structure can't have a Footprint, a Pivot, a slot with Pinned, or a slot with a Line that has an Offset. You can write it several times.</xs:documentation>
           <xs:documentation>If left out: Structures stand as built, or use their own poses.</xs:documentation>
-          <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that names it.</xs:documentation>
+          <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that uses it.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Pose Roll="90" /&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -1103,7 +1103,7 @@
         <xs:documentation>Two of the same kind in your mod can't have the same Id. If they do, neither is used.</xs:documentation>
         <xs:documentation>Value: a name without '/' or ',' and without spaces at the start or end.</xs:documentation>
         <xs:documentation>Required.</xs:documentation>
-        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that names it.</xs:documentation>
+        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that uses it.</xs:documentation>
         <xs:documentation>Example: Id="Building"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -1118,7 +1118,7 @@
         <xs:documentation>Measured from the highest ground below the grid. For a building, use a value below 0. A building always sinks by at least 0.5 m, so 0 to -0.5 changes nothing. For a dynamic grid, use a value above 0.</xs:documentation>
         <xs:documentation>Value: a number, in metres.</xs:documentation>
         <xs:documentation>If left out: From Defaults, otherwise 0.</xs:documentation>
-        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that names it.</xs:documentation>
+        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that uses it.</xs:documentation>
         <xs:documentation>Example: GroundOffset="-1.5"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -1133,7 +1133,7 @@
         <xs:documentation>0 is flat ground. 90 allows any slope.</xs:documentation>
         <xs:documentation>Value: a number from 0 to 90, in degrees.</xs:documentation>
         <xs:documentation>If left out: From Defaults, otherwise 25.</xs:documentation>
-        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that names it.</xs:documentation>
+        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that uses it.</xs:documentation>
         <xs:documentation>Example: MaxSlope="8"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -1148,7 +1148,7 @@
         <xs:documentation>For a dynamic grid the slope itself doesn't count, only the bumps on it.</xs:documentation>
         <xs:documentation>Value: a number of 0 or more, in metres.</xs:documentation>
         <xs:documentation>If left out: From Defaults, otherwise 3.</xs:documentation>
-        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that names it.</xs:documentation>
+        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that uses it.</xs:documentation>
         <xs:documentation>Example: MaxHeightVariation="2"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -1163,7 +1163,7 @@
         <xs:documentation>They replace the ones from Defaults. They aren't added to them. Processing="" means none. If there are no ProcessingRules with one of the ids, structures that get it from here aren't used.</xs:documentation>
         <xs:documentation>Value: an id, or ModId/Id for one from another mod, without ',' and without spaces at the start or end. If you write several, put commas between them.</xs:documentation>
         <xs:documentation>If left out: From Defaults, otherwise none.</xs:documentation>
-        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that names it.</xs:documentation>
+        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that uses it.</xs:documentation>
         <xs:documentation>Example: Processing="Harmless"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -1176,7 +1176,7 @@
         <xs:documentation>Loot="" means no loot. If there are no LootRules with this id, there is no loot either.</xs:documentation>
         <xs:documentation>Value: an id, or ModId/Id for one from another mod, without ',' and without spaces at the start or end.</xs:documentation>
         <xs:documentation>If left out: From the theme. If the structure is placed alone, from Defaults.</xs:documentation>
-        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that names it.</xs:documentation>
+        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that uses it.</xs:documentation>
         <xs:documentation>Example: Loot="BasicLoot"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -1232,7 +1232,7 @@
     <xs:attribute name="Count">
       <xs:annotation>
         <xs:documentation>How many grids to place.</xs:documentation>
-        <xs:documentation>A range such as 2-4 picks a random value from 2 to 4. With Pinned, only 1 is possible. With 0 nothing spawns, and you get a warning.</xs:documentation>
+        <xs:documentation>A range such as 2-4 picks a random value from 2 to 4. With Pinned, more than 1 isn't possible. With 0 nothing spawns, and you get a warning.</xs:documentation>
         <xs:documentation>Value: a whole number or a range such as 3-4, without spaces.</xs:documentation>
         <xs:documentation>If left out: 1.</xs:documentation>
         <xs:documentation>If it has a mistake: The profile isn't used, and neither is any slot that names it. The parent of such a slot isn't used either, unless the slot itself has Required="false".</xs:documentation>
@@ -1323,7 +1323,7 @@
           <xs:documentation>Places something around this structure, or inside it.</xs:documentation>
           <xs:documentation>A slot needs to know what to place: write a Ref or Entry elements. It also needs to know where: write one of Scatter, Pinned and Line, here or in its SlotProfile. You can write it several times.</xs:documentation>
           <xs:documentation>If left out: Nothing else is placed there.</xs:documentation>
-          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Slot Ref="Cars"&amp;gt;&amp;lt;Pinned Yaw="0 180"&amp;gt;&amp;lt;Offset x="0" y="1" z="5" /&amp;gt;&amp;lt;/Pinned&amp;gt;&amp;lt;/Slot&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -1348,7 +1348,7 @@
       <xs:element name="Footprint" type="Structure_FootprintType">
         <xs:annotation>
           <xs:documentation>Your own box for the grid, instead of the box around all its blocks. Use it for a grid with a long overhang, such as a crane.</xs:documentation>
-          <xs:documentation>Write two opposite corners of the box, Min and Max, measured from the pivot. Each value of Min must be smaller than the same value of Max. The middle of the bottom of your box becomes the new pivot.</xs:documentation>
+          <xs:documentation>Write two opposite corners of the box, Min and Max. They are measured from the middle of the bottom of the box around all blocks. Each value of Min must be smaller than the same value of Max. The middle of the bottom of your box becomes the new pivot.</xs:documentation>
           <xs:documentation>If left out: The box around all blocks is used.</xs:documentation>
           <xs:documentation>If it has a mistake: The structure isn't used, and neither is anything that needs it.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Footprint&amp;gt;&amp;lt;Min x="-20" y="0" z="-2.5" /&amp;gt;&amp;lt;Max x="-15" y="40" z="2.5" /&amp;gt;&amp;lt;/Footprint&amp;gt;</xs:documentation>
@@ -1599,7 +1599,7 @@
           <xs:documentation>Places something around the anchor.</xs:documentation>
           <xs:documentation>A slot needs to know what to place: write a Ref or Entry elements. It also needs to know where: write one of Scatter, Pinned and Line, here or in its SlotProfile. You can write it several times.</xs:documentation>
           <xs:documentation>If left out: Nothing else is placed there.</xs:documentation>
-          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Slot Ref="Sheds" Count="1-3"&amp;gt;&amp;lt;Scatter Distance="15-30" /&amp;gt;&amp;lt;/Slot&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -1759,7 +1759,7 @@
           <xs:documentation>Removes blocks from the prefab.</xs:documentation>
           <xs:documentation>Needs at least one of Name, Type and Subtype. If you write more than one, a block must match all of them. Capital letters matter. You can write it several times.</xs:documentation>
           <xs:documentation>If left out: No blocks are removed.</xs:documentation>
-          <xs:documentation>If it has a mistake: The whole set isn't used, and neither is any structure that names it.</xs:documentation>
+          <xs:documentation>If it has a mistake: The whole set isn't used, and neither is any structure that uses it, also through its Profile or Defaults.</xs:documentation>
           <xs:documentation>Example: &amp;lt;RemoveBlocks Type="Warhead" /&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -1768,7 +1768,7 @@
           <xs:documentation>Empties the inventories of blocks.</xs:documentation>
           <xs:documentation>Without Name, Type and Subtype it empties every block. If you write any of them, at least one can't be empty. If you write more than one, a block must match all of them. Capital letters matter. You can write it several times.</xs:documentation>
           <xs:documentation>If left out: The items that were saved in the prefab stay in it.</xs:documentation>
-          <xs:documentation>If it has a mistake: The whole set isn't used, and neither is any structure that names it.</xs:documentation>
+          <xs:documentation>If it has a mistake: The whole set isn't used, and neither is any structure that uses it, also through its Profile or Defaults.</xs:documentation>
           <xs:documentation>Example: &amp;lt;ClearInventories Type="CargoContainer" /&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -1779,7 +1779,7 @@
         <xs:documentation>Two of the same kind in your mod can't have the same Id. If they do, neither is used.</xs:documentation>
         <xs:documentation>Value: a name without '/' or ',' and without spaces at the start or end.</xs:documentation>
         <xs:documentation>Required.</xs:documentation>
-        <xs:documentation>If it has a mistake: The whole set isn't used, and neither is any structure that names it.</xs:documentation>
+        <xs:documentation>If it has a mistake: The whole set isn't used, and neither is any structure that uses it, also through its Profile or Defaults.</xs:documentation>
         <xs:documentation>Example: Id="Harmless"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -1796,7 +1796,7 @@
         <xs:documentation>The grid is turned by Roll first, then by Pitch, then by Yaw.</xs:documentation>
         <xs:documentation>Value: a number from -360 to 360, in degrees.</xs:documentation>
         <xs:documentation>If left out: 0.</xs:documentation>
-        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that names it.</xs:documentation>
+        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that uses it.</xs:documentation>
         <xs:documentation>Example: Roll="90"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -1811,7 +1811,7 @@
         <xs:documentation>The grid is turned by Roll first, then by Pitch, then by Yaw.</xs:documentation>
         <xs:documentation>Value: a number from -360 to 360, in degrees.</xs:documentation>
         <xs:documentation>If left out: 0.</xs:documentation>
-        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that names it.</xs:documentation>
+        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that uses it.</xs:documentation>
         <xs:documentation>Example: Pitch="90"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -1826,7 +1826,7 @@
         <xs:documentation>The grid is turned by Roll first, then by Pitch, then by Yaw. The Yaw of a structure works the other way round, as it says where the front is.</xs:documentation>
         <xs:documentation>Value: a number from -360 to 360, in degrees.</xs:documentation>
         <xs:documentation>If left out: 0.</xs:documentation>
-        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that names it.</xs:documentation>
+        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that uses it.</xs:documentation>
         <xs:documentation>Example: Yaw="45"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -1841,7 +1841,7 @@
         <xs:documentation>It doesn't change how often the grid itself spawns. With 0 it is never picked, and you get a warning. At least one pose needs a Weight above 0.</xs:documentation>
         <xs:documentation>Value: a number of 0 or more.</xs:documentation>
         <xs:documentation>If left out: 1.</xs:documentation>
-        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that names it.</xs:documentation>
+        <xs:documentation>If it has a mistake: The profile isn't used, and neither is any structure that uses it.</xs:documentation>
         <xs:documentation>Example: Weight="3"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -1991,7 +1991,7 @@
           <xs:documentation>Places something around this structure, or inside it.</xs:documentation>
           <xs:documentation>A slot needs to know what to place: write a Ref or Entry elements. It also needs to know where: write one of Scatter, Pinned and Line, here or in its SlotProfile. Only together with Prefab. An entry with Ref that has this isn't used. You can write it several times.</xs:documentation>
           <xs:documentation>If left out: Nothing else is placed there.</xs:documentation>
-          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Slot Ref="Sheds" Profile="NearAnchor" Count="1-2" Chance="0.7" Spacing="4" Required="true" Poses="false" /&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -2016,7 +2016,7 @@
       <xs:element name="Footprint" type="Entry_FootprintType">
         <xs:annotation>
           <xs:documentation>Your own box for the grid, instead of the box around all its blocks. Use it for a grid with a long overhang, such as a crane.</xs:documentation>
-          <xs:documentation>Write two opposite corners of the box, Min and Max, measured from the pivot. Each value of Min must be smaller than the same value of Max. The middle of the bottom of your box becomes the new pivot. Only together with Prefab. An entry with Ref that has this isn't used.</xs:documentation>
+          <xs:documentation>Write two opposite corners of the box, Min and Max. They are measured from the middle of the bottom of the box around all blocks. Each value of Min must be smaller than the same value of Max. The middle of the bottom of your box becomes the new pivot. Only together with Prefab. An entry with Ref that has this isn't used.</xs:documentation>
           <xs:documentation>If left out: The box around all blocks is used.</xs:documentation>
           <xs:documentation>If it has a mistake: The structure isn't used, and neither is anything that needs it.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Footprint&amp;gt;&amp;lt;Min x="-20" y="0" z="-2.5" /&amp;gt;&amp;lt;Max x="-15" y="40" z="2.5" /&amp;gt;&amp;lt;/Footprint&amp;gt;</xs:documentation>
@@ -2234,7 +2234,7 @@
           <xs:documentation>Places something around this structure, or inside it.</xs:documentation>
           <xs:documentation>A slot needs to know what to place: write a Ref or Entry elements. It also needs to know where: write one of Scatter, Pinned and Line, here or in its SlotProfile. Only together with Prefab. An entry with Ref that has this isn't used. You can write it several times.</xs:documentation>
           <xs:documentation>If left out: Nothing else is placed there.</xs:documentation>
-          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Slot Ref="Sheds" Profile="NearAnchor" Count="1-2" Chance="0.7" Spacing="4" Required="true" Poses="false" /&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -2259,7 +2259,7 @@
       <xs:element name="Footprint" type="Entry_FootprintType">
         <xs:annotation>
           <xs:documentation>Your own box for the grid, instead of the box around all its blocks. Use it for a grid with a long overhang, such as a crane.</xs:documentation>
-          <xs:documentation>Write two opposite corners of the box, Min and Max, measured from the pivot. Each value of Min must be smaller than the same value of Max. The middle of the bottom of your box becomes the new pivot. Only together with Prefab. An entry with Ref that has this isn't used.</xs:documentation>
+          <xs:documentation>Write two opposite corners of the box, Min and Max. They are measured from the middle of the bottom of the box around all blocks. Each value of Min must be smaller than the same value of Max. The middle of the bottom of your box becomes the new pivot. Only together with Prefab. An entry with Ref that has this isn't used.</xs:documentation>
           <xs:documentation>If left out: The box around all blocks is used.</xs:documentation>
           <xs:documentation>If it has a mistake: The structure isn't used, and neither is anything that needs it.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Footprint&amp;gt;&amp;lt;Min x="-20" y="0" z="-2.5" /&amp;gt;&amp;lt;Max x="-15" y="40" z="2.5" /&amp;gt;&amp;lt;/Footprint&amp;gt;</xs:documentation>
@@ -2477,7 +2477,7 @@
           <xs:documentation>Places something around this structure, or inside it.</xs:documentation>
           <xs:documentation>A slot needs to know what to place: write a Ref or Entry elements. It also needs to know where: write one of Scatter, Pinned and Line, here or in its SlotProfile. Only together with Prefab. An entry with Ref that has this isn't used. You can write it several times.</xs:documentation>
           <xs:documentation>If left out: Nothing else is placed there.</xs:documentation>
-          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Slot Ref="Sheds" Profile="NearAnchor" Count="1-2" Chance="0.7" Spacing="4" Required="true" Poses="false" /&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -2502,7 +2502,7 @@
       <xs:element name="Footprint" type="Entry_FootprintType">
         <xs:annotation>
           <xs:documentation>Your own box for the grid, instead of the box around all its blocks. Use it for a grid with a long overhang, such as a crane.</xs:documentation>
-          <xs:documentation>Write two opposite corners of the box, Min and Max, measured from the pivot. Each value of Min must be smaller than the same value of Max. The middle of the bottom of your box becomes the new pivot. Only together with Prefab. An entry with Ref that has this isn't used.</xs:documentation>
+          <xs:documentation>Write two opposite corners of the box, Min and Max. They are measured from the middle of the bottom of the box around all blocks. Each value of Min must be smaller than the same value of Max. The middle of the bottom of your box becomes the new pivot. Only together with Prefab. An entry with Ref that has this isn't used.</xs:documentation>
           <xs:documentation>If left out: The box around all blocks is used.</xs:documentation>
           <xs:documentation>If it has a mistake: The structure isn't used, and neither is anything that needs it.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Footprint&amp;gt;&amp;lt;Min x="-20" y="0" z="-2.5" /&amp;gt;&amp;lt;Max x="-15" y="40" z="2.5" /&amp;gt;&amp;lt;/Footprint&amp;gt;</xs:documentation>
@@ -2810,7 +2810,7 @@
           <xs:documentation>Places each grid at a random spot around the parent, on the ground.</xs:documentation>
           <xs:documentation>Write only one of Scatter, Pinned and Line. It replaces the whole placement from the SlotProfile.</xs:documentation>
           <xs:documentation>If left out: Use another placement, or the one from its SlotProfile.</xs:documentation>
-          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Scatter Distance="15-30" /&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -2819,7 +2819,7 @@
           <xs:documentation>Places one grid at a fixed spot in or on its parent. With OnGround, on the ground beside it.</xs:documentation>
           <xs:documentation>Without OnGround="true" it is only for dynamic grids, such as vehicles: no prefab that the slot can pick may have a static grid. Write only one of Scatter, Pinned and Line. It replaces the whole placement from the SlotProfile.</xs:documentation>
           <xs:documentation>If left out: Use another placement, or the one from its SlotProfile.</xs:documentation>
-          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Pinned Yaw="0 180"&amp;gt;&amp;lt;Offset x="0" y="1" z="5" /&amp;gt;&amp;lt;/Pinned&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -2828,7 +2828,7 @@
           <xs:documentation>A row of grids, such as a fence or a train.</xs:documentation>
           <xs:documentation>Each grid is placed next to the one before it, and all face the same way. It needs either a Distance or an Offset, for its first grid. Write only one of Scatter, Pinned and Line. It replaces the whole placement from the SlotProfile.</xs:documentation>
           <xs:documentation>If left out: Use another placement, or the one from its SlotProfile.</xs:documentation>
-          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Line Distance="25-60" Direction="90" FaceParent="true" /&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -2837,7 +2837,7 @@
           <xs:documentation>The planets on which it can spawn.</xs:documentation>
           <xs:documentation>Conditions with nothing in them allow every planet.</xs:documentation>
           <xs:documentation>If left out: Every planet.</xs:documentation>
-          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Conditions&amp;gt;&amp;lt;Planets Blocked="Pertam" /&amp;gt;&amp;lt;/Conditions&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -2848,7 +2848,7 @@
         <xs:documentation>Not allowed together with Entry elements.</xs:documentation>
         <xs:documentation>Value: an id, or ModId/Id for one from another mod, without ',' and without spaces at the start or end.</xs:documentation>
         <xs:documentation>If left out: Use Entry elements instead.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Ref="Sheds"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -2863,7 +2863,7 @@
         <xs:documentation>If there is no profile with this id, the slot isn't used, and neither is its parent, unless the slot itself has Required="false".</xs:documentation>
         <xs:documentation>Value: an id, or ModId/Id for one from another mod, without ',' and without spaces at the start or end.</xs:documentation>
         <xs:documentation>If left out: None.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Profile="NearAnchor"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -2875,10 +2875,10 @@
     <xs:attribute name="Count">
       <xs:annotation>
         <xs:documentation>How many grids to place.</xs:documentation>
-        <xs:documentation>A range such as 2-4 picks a random value from 2 to 4. With Pinned, only 1 is possible. With 0 nothing spawns, and you get a warning.</xs:documentation>
+        <xs:documentation>A range such as 2-4 picks a random value from 2 to 4. With Pinned, more than 1 isn't possible. With 0 nothing spawns, and you get a warning.</xs:documentation>
         <xs:documentation>Value: a whole number or a range such as 3-4, without spaces.</xs:documentation>
         <xs:documentation>If left out: From its SlotProfile, otherwise 1.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Count="1-3"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -2893,7 +2893,7 @@
         <xs:documentation>0.5 means 50 %. With 0 nothing spawns, and you get a warning.</xs:documentation>
         <xs:documentation>Value: a number from 0 to 1.</xs:documentation>
         <xs:documentation>If left out: From its SlotProfile, otherwise 1.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Chance="0.7"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -2908,7 +2908,7 @@
         <xs:documentation>Between two grids, the larger of their two values counts. If it is larger than the Distance, the grid never finds room.</xs:documentation>
         <xs:documentation>Value: a number of 0 or more, in metres.</xs:documentation>
         <xs:documentation>If left out: From its SlotProfile, otherwise from Defaults, otherwise 0.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Spacing="4"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -2923,7 +2923,7 @@
         <xs:documentation>One grid that finds room is enough. If the value has a mistake, it counts as true.</xs:documentation>
         <xs:documentation>Value: true or false.</xs:documentation>
         <xs:documentation>If left out: From its SlotProfile, otherwise false.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Required="true"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -2939,7 +2939,7 @@
         <xs:documentation>With false they always stand as built. This doesn't change the slots that these grids have themselves.</xs:documentation>
         <xs:documentation>Value: true or false.</xs:documentation>
         <xs:documentation>If left out: From its SlotProfile, otherwise true.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Poses="false"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -2966,7 +2966,7 @@
           <xs:documentation>Places each grid at a random spot around the parent, on the ground.</xs:documentation>
           <xs:documentation>Write only one of Scatter, Pinned and Line. It replaces the whole placement from the SlotProfile.</xs:documentation>
           <xs:documentation>If left out: Use another placement, or the one from its SlotProfile.</xs:documentation>
-          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Scatter Distance="15-30" /&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -2975,7 +2975,7 @@
           <xs:documentation>Places one grid at a fixed spot in or on its parent. With OnGround, on the ground beside it.</xs:documentation>
           <xs:documentation>Without OnGround="true" it is only for dynamic grids, such as vehicles: no prefab that the slot can pick may have a static grid. Write only one of Scatter, Pinned and Line. It replaces the whole placement from the SlotProfile.</xs:documentation>
           <xs:documentation>If left out: Use another placement, or the one from its SlotProfile.</xs:documentation>
-          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Pinned Yaw="0 180"&amp;gt;&amp;lt;Offset x="0" y="1" z="5" /&amp;gt;&amp;lt;/Pinned&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -2984,7 +2984,7 @@
           <xs:documentation>A row of grids, such as a fence or a train.</xs:documentation>
           <xs:documentation>Each grid is placed next to the one before it, and all face the same way. It needs either a Distance or an Offset, for its first grid. Write only one of Scatter, Pinned and Line. It replaces the whole placement from the SlotProfile.</xs:documentation>
           <xs:documentation>If left out: Use another placement, or the one from its SlotProfile.</xs:documentation>
-          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Line Distance="25-60" Direction="90" FaceParent="true" /&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -2993,7 +2993,7 @@
           <xs:documentation>The planets on which it can spawn.</xs:documentation>
           <xs:documentation>Conditions with nothing in them allow every planet.</xs:documentation>
           <xs:documentation>If left out: Every planet.</xs:documentation>
-          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Conditions&amp;gt;&amp;lt;Planets Blocked="Pertam" /&amp;gt;&amp;lt;/Conditions&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -3004,7 +3004,7 @@
         <xs:documentation>Not allowed together with Entry elements.</xs:documentation>
         <xs:documentation>Value: an id, or ModId/Id for one from another mod, without ',' and without spaces at the start or end.</xs:documentation>
         <xs:documentation>If left out: Use Entry elements instead.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Ref="Cars"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -3019,7 +3019,7 @@
         <xs:documentation>If there is no profile with this id, the slot isn't used, and neither is its parent, unless the slot itself has Required="false".</xs:documentation>
         <xs:documentation>Value: an id, or ModId/Id for one from another mod, without ',' and without spaces at the start or end.</xs:documentation>
         <xs:documentation>If left out: None.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Profile="NearAnchor"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -3031,10 +3031,10 @@
     <xs:attribute name="Count">
       <xs:annotation>
         <xs:documentation>How many grids to place.</xs:documentation>
-        <xs:documentation>A range such as 2-4 picks a random value from 2 to 4. With Pinned, only 1 is possible. With 0 nothing spawns, and you get a warning.</xs:documentation>
+        <xs:documentation>A range such as 2-4 picks a random value from 2 to 4. With Pinned, more than 1 isn't possible. With 0 nothing spawns, and you get a warning.</xs:documentation>
         <xs:documentation>Value: a whole number or a range such as 3-4, without spaces.</xs:documentation>
         <xs:documentation>If left out: From its SlotProfile, otherwise 1.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Count="1-2"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -3049,7 +3049,7 @@
         <xs:documentation>0.5 means 50 %. With 0 nothing spawns, and you get a warning.</xs:documentation>
         <xs:documentation>Value: a number from 0 to 1.</xs:documentation>
         <xs:documentation>If left out: From its SlotProfile, otherwise 1.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Chance="0.7"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -3064,7 +3064,7 @@
         <xs:documentation>Between two grids, the larger of their two values counts. If it is larger than the Distance, the grid never finds room.</xs:documentation>
         <xs:documentation>Value: a number of 0 or more, in metres.</xs:documentation>
         <xs:documentation>If left out: From its SlotProfile, otherwise from Defaults, otherwise 0.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Spacing="4"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -3079,7 +3079,7 @@
         <xs:documentation>One grid that finds room is enough. If the value has a mistake, it counts as true.</xs:documentation>
         <xs:documentation>Value: true or false.</xs:documentation>
         <xs:documentation>If left out: From its SlotProfile, otherwise false.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Required="true"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -3095,7 +3095,7 @@
         <xs:documentation>With false they always stand as built. This doesn't change the slots that these grids have themselves.</xs:documentation>
         <xs:documentation>Value: true or false.</xs:documentation>
         <xs:documentation>If left out: From its SlotProfile, otherwise true.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Poses="false"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -3122,7 +3122,7 @@
           <xs:documentation>Places each grid at a random spot around the parent, on the ground.</xs:documentation>
           <xs:documentation>Write only one of Scatter, Pinned and Line. It replaces the whole placement from the SlotProfile.</xs:documentation>
           <xs:documentation>If left out: Use another placement, or the one from its SlotProfile.</xs:documentation>
-          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Scatter Distance="15-30" /&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -3131,7 +3131,7 @@
           <xs:documentation>Places one grid at a fixed spot in or on its parent. With OnGround, on the ground beside it.</xs:documentation>
           <xs:documentation>Without OnGround="true" it is only for dynamic grids, such as vehicles: no prefab that the slot can pick may have a static grid. Write only one of Scatter, Pinned and Line. It replaces the whole placement from the SlotProfile.</xs:documentation>
           <xs:documentation>If left out: Use another placement, or the one from its SlotProfile.</xs:documentation>
-          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Pinned Yaw="0 180"&amp;gt;&amp;lt;Offset x="0" y="1" z="5" /&amp;gt;&amp;lt;/Pinned&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -3140,7 +3140,7 @@
           <xs:documentation>A row of grids, such as a fence or a train.</xs:documentation>
           <xs:documentation>Each grid is placed next to the one before it, and all face the same way. It needs either a Distance or an Offset, for its first grid. Write only one of Scatter, Pinned and Line. It replaces the whole placement from the SlotProfile.</xs:documentation>
           <xs:documentation>If left out: Use another placement, or the one from its SlotProfile.</xs:documentation>
-          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Line Distance="25-60" Direction="90" FaceParent="true" /&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -3149,7 +3149,7 @@
           <xs:documentation>The planets on which it can spawn.</xs:documentation>
           <xs:documentation>Conditions with nothing in them allow every planet.</xs:documentation>
           <xs:documentation>If left out: Every planet.</xs:documentation>
-          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+          <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Conditions&amp;gt;&amp;lt;Planets Blocked="Pertam" /&amp;gt;&amp;lt;/Conditions&amp;gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -3160,7 +3160,7 @@
         <xs:documentation>Not allowed together with Entry elements.</xs:documentation>
         <xs:documentation>Value: an id, or ModId/Id for one from another mod, without ',' and without spaces at the start or end.</xs:documentation>
         <xs:documentation>If left out: Use Entry elements instead.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Ref="Sheds"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -3175,7 +3175,7 @@
         <xs:documentation>If there is no profile with this id, the slot isn't used, and neither is its parent, unless the slot itself has Required="false".</xs:documentation>
         <xs:documentation>Value: an id, or ModId/Id for one from another mod, without ',' and without spaces at the start or end.</xs:documentation>
         <xs:documentation>If left out: None.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Profile="NearAnchor"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -3187,10 +3187,10 @@
     <xs:attribute name="Count">
       <xs:annotation>
         <xs:documentation>How many grids to place.</xs:documentation>
-        <xs:documentation>A range such as 2-4 picks a random value from 2 to 4. With Pinned, only 1 is possible. With 0 nothing spawns, and you get a warning.</xs:documentation>
+        <xs:documentation>A range such as 2-4 picks a random value from 2 to 4. With Pinned, more than 1 isn't possible. With 0 nothing spawns, and you get a warning.</xs:documentation>
         <xs:documentation>Value: a whole number or a range such as 3-4, without spaces.</xs:documentation>
         <xs:documentation>If left out: From its SlotProfile, otherwise 1.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Count="1-2"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -3205,7 +3205,7 @@
         <xs:documentation>0.5 means 50 %. With 0 nothing spawns, and you get a warning.</xs:documentation>
         <xs:documentation>Value: a number from 0 to 1.</xs:documentation>
         <xs:documentation>If left out: From its SlotProfile, otherwise 1.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Chance="0.7"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -3220,7 +3220,7 @@
         <xs:documentation>Between two grids, the larger of their two values counts. If it is larger than the Distance, the grid never finds room.</xs:documentation>
         <xs:documentation>Value: a number of 0 or more, in metres.</xs:documentation>
         <xs:documentation>If left out: From its SlotProfile, otherwise from Defaults, otherwise 0.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Spacing="4"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -3235,7 +3235,7 @@
         <xs:documentation>One grid that finds room is enough. If the value has a mistake, it counts as true.</xs:documentation>
         <xs:documentation>Value: true or false.</xs:documentation>
         <xs:documentation>If left out: From its SlotProfile, otherwise false.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Required="true"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -3251,7 +3251,7 @@
         <xs:documentation>With false they always stand as built. This doesn't change the slots that these grids have themselves.</xs:documentation>
         <xs:documentation>Value: true or false.</xs:documentation>
         <xs:documentation>If left out: From its SlotProfile, otherwise true.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Poses="false"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -3406,7 +3406,7 @@
         <xs:documentation>Measured from the edge of one grid's box to the edge of the other's, seen from above. A range such as 2-4 picks a random value from 2 to 4. More than 10000 m gives a warning.</xs:documentation>
         <xs:documentation>Value: a number or a range such as 5-10, without spaces, in metres.</xs:documentation>
         <xs:documentation>Required.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Distance="15-30"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -3421,7 +3421,7 @@
         <xs:documentation>With several numbers, each grid picks one at random. Write a number twice to make it twice as likely.</xs:documentation>
         <xs:documentation>Value: one or more numbers from -360 to 360, with spaces between them, in degrees.</xs:documentation>
         <xs:documentation>If left out: A random direction. With FaceParent, straight at the parent.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Yaw="0 180"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -3436,7 +3436,7 @@
         <xs:documentation>A Yaw then turns it further from there.</xs:documentation>
         <xs:documentation>Value: true or false.</xs:documentation>
         <xs:documentation>If left out: false.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: FaceParent="true"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -3483,7 +3483,7 @@
         <xs:documentation>Buildings need this.</xs:documentation>
         <xs:documentation>Value: true or false.</xs:documentation>
         <xs:documentation>If left out: false.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: OnGround="true"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -3499,7 +3499,7 @@
         <xs:documentation>Not allowed together with Up and Forward. With several numbers, each grid picks one at random. Write a number twice to make it twice as likely.</xs:documentation>
         <xs:documentation>Value: one or more numbers from -360 to 360, with spaces between them, in degrees.</xs:documentation>
         <xs:documentation>If left out: The same way as the parent, or as Up and Forward set it.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Yaw="0 180"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -3527,7 +3527,7 @@
         <xs:documentation>Not allowed together with Offset. Measured from the edge of one grid's box to the edge of the other's, seen from above. A range such as 2-4 picks a random value from 2 to 4.</xs:documentation>
         <xs:documentation>Value: a number or a range such as 5-10, without spaces, in metres.</xs:documentation>
         <xs:documentation>If left out: Use Offset instead.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Distance="25-60"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -3541,7 +3541,7 @@
         <xs:documentation>Which way the first grid faces. 0 is the way the parent faces, 90 is a quarter turn to the right of that. With FaceParent, 0 is straight at the parent and 180 is away from it.</xs:documentation>
         <xs:documentation>Value: a number from -360 to 360, in degrees.</xs:documentation>
         <xs:documentation>If left out: A random direction. With FaceParent, straight at the parent.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Yaw="90"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -3556,7 +3556,7 @@
         <xs:documentation>A Yaw then turns it further from there.</xs:documentation>
         <xs:documentation>Value: true or false.</xs:documentation>
         <xs:documentation>If left out: false.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: FaceParent="true"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -3571,7 +3571,7 @@
         <xs:documentation>Which way the row runs, seen from its first grid: 0 is ahead, 90 to the right, 180 behind it, 270 to the left.</xs:documentation>
         <xs:documentation>Value: a number from -360 to 360, in degrees.</xs:documentation>
         <xs:documentation>If left out: 0.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Direction="90"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -3586,7 +3586,7 @@
         <xs:documentation>A range such as 2-4 picks a random value from 2 to 4.</xs:documentation>
         <xs:documentation>Value: a number or a range such as 5-10, without spaces, in metres.</xs:documentation>
         <xs:documentation>If left out: 0.</xs:documentation>
-        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.</xs:documentation>
+        <xs:documentation>If it has a mistake: The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.</xs:documentation>
         <xs:documentation>Example: Gap="2-4"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -3932,7 +3932,7 @@
       <xs:element name="Min" type="Footprint_MinType">
         <xs:annotation>
           <xs:documentation>The corner of the box with the smaller values: at the bottom left, in front.</xs:documentation>
-          <xs:documentation>Measured from the pivot.</xs:documentation>
+          <xs:documentation>Measured from the middle of the bottom of the box around all blocks.</xs:documentation>
           <xs:documentation>If left out: The structure isn't used, as a Footprint needs both corners.</xs:documentation>
           <xs:documentation>If it has a mistake: The structure isn't used, and neither is anything that needs it.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Min x="-20" y="0" z="-2.5" /&amp;gt;</xs:documentation>
@@ -3941,7 +3941,7 @@
       <xs:element name="Max" type="Footprint_MaxType">
         <xs:annotation>
           <xs:documentation>The corner of the box with the larger values: at the top right, behind.</xs:documentation>
-          <xs:documentation>Measured from the pivot.</xs:documentation>
+          <xs:documentation>Measured from the middle of the bottom of the box around all blocks.</xs:documentation>
           <xs:documentation>If left out: The structure isn't used, as a Footprint needs both corners.</xs:documentation>
           <xs:documentation>If it has a mistake: The structure isn't used, and neither is anything that needs it.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Max x="-15" y="40" z="2.5" /&amp;gt;</xs:documentation>
@@ -4086,7 +4086,7 @@
       <xs:element name="Min" type="Footprint_MinType">
         <xs:annotation>
           <xs:documentation>The corner of the box with the smaller values: at the bottom left, in front.</xs:documentation>
-          <xs:documentation>Measured from the pivot.</xs:documentation>
+          <xs:documentation>Measured from the middle of the bottom of the box around all blocks.</xs:documentation>
           <xs:documentation>If left out: The structure isn't used, as a Footprint needs both corners.</xs:documentation>
           <xs:documentation>If it has a mistake: The structure isn't used, and neither is anything that needs it.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Min x="-20" y="0" z="-2.5" /&amp;gt;</xs:documentation>
@@ -4095,7 +4095,7 @@
       <xs:element name="Max" type="Footprint_MaxType">
         <xs:annotation>
           <xs:documentation>The corner of the box with the larger values: at the top right, behind.</xs:documentation>
-          <xs:documentation>Measured from the pivot.</xs:documentation>
+          <xs:documentation>Measured from the middle of the bottom of the box around all blocks.</xs:documentation>
           <xs:documentation>If left out: The structure isn't used, as a Footprint needs both corners.</xs:documentation>
           <xs:documentation>If it has a mistake: The structure isn't used, and neither is anything that needs it.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Max x="-15" y="40" z="2.5" /&amp;gt;</xs:documentation>
@@ -4424,7 +4424,7 @@
       <xs:element name="Planets" type="Conditions_PlanetsType" minOccurs="0">
         <xs:annotation>
           <xs:documentation>The kinds of planet on which it can spawn, such as EarthLike or Mars.</xs:documentation>
-          <xs:documentation>Write the kind of planet, not the name a player gave it. A planet that is both in Allowed and in Blocked is blocked. You get no warning for a mistyped name.</xs:documentation>
+          <xs:documentation>Write the kind of planet, not the name a player gave it. A planet that is both in Allowed and in Blocked is blocked.</xs:documentation>
           <xs:documentation>If left out: Every planet.</xs:documentation>
           <xs:documentation>If it has a mistake: Whatever has these conditions isn't used. For the conditions in Defaults, that is your whole mod.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Planets Blocked="Pertam" /&amp;gt;</xs:documentation>
@@ -4445,7 +4445,7 @@
       <xs:element name="Planets" type="Conditions_PlanetsType" minOccurs="0">
         <xs:annotation>
           <xs:documentation>The kinds of planet on which it can spawn, such as EarthLike or Mars.</xs:documentation>
-          <xs:documentation>Write the kind of planet, not the name a player gave it. A planet that is both in Allowed and in Blocked is blocked. You get no warning for a mistyped name.</xs:documentation>
+          <xs:documentation>Write the kind of planet, not the name a player gave it. A planet that is both in Allowed and in Blocked is blocked.</xs:documentation>
           <xs:documentation>If left out: Every planet.</xs:documentation>
           <xs:documentation>If it has a mistake: Whatever has these conditions isn't used. For the conditions in Defaults, that is your whole mod.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Planets Blocked="Pertam" /&amp;gt;</xs:documentation>
@@ -4466,7 +4466,7 @@
       <xs:element name="Planets" type="Conditions_PlanetsType" minOccurs="0">
         <xs:annotation>
           <xs:documentation>The kinds of planet on which it can spawn, such as EarthLike or Mars.</xs:documentation>
-          <xs:documentation>Write the kind of planet, not the name a player gave it. A planet that is both in Allowed and in Blocked is blocked. You get no warning for a mistyped name.</xs:documentation>
+          <xs:documentation>Write the kind of planet, not the name a player gave it. A planet that is both in Allowed and in Blocked is blocked.</xs:documentation>
           <xs:documentation>If left out: Every planet.</xs:documentation>
           <xs:documentation>If it has a mistake: Whatever has these conditions isn't used. For the conditions in Defaults, that is your whole mod.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Planets Blocked="Pertam" /&amp;gt;</xs:documentation>
@@ -4487,7 +4487,7 @@
       <xs:element name="Planets" type="Conditions_PlanetsType" minOccurs="0">
         <xs:annotation>
           <xs:documentation>The kinds of planet on which it can spawn, such as EarthLike or Mars.</xs:documentation>
-          <xs:documentation>Write the kind of planet, not the name a player gave it. A planet that is both in Allowed and in Blocked is blocked. You get no warning for a mistyped name.</xs:documentation>
+          <xs:documentation>Write the kind of planet, not the name a player gave it. A planet that is both in Allowed and in Blocked is blocked.</xs:documentation>
           <xs:documentation>If left out: Every planet.</xs:documentation>
           <xs:documentation>If it has a mistake: Whatever has these conditions isn't used. For the conditions in Defaults, that is your whole mod.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Planets Blocked="Pertam" /&amp;gt;</xs:documentation>
@@ -4508,7 +4508,7 @@
       <xs:element name="Planets" type="Conditions_PlanetsType" minOccurs="0">
         <xs:annotation>
           <xs:documentation>The kinds of planet on which it can spawn, such as EarthLike or Mars.</xs:documentation>
-          <xs:documentation>Write the kind of planet, not the name a player gave it. A planet that is both in Allowed and in Blocked is blocked. You get no warning for a mistyped name.</xs:documentation>
+          <xs:documentation>Write the kind of planet, not the name a player gave it. A planet that is both in Allowed and in Blocked is blocked.</xs:documentation>
           <xs:documentation>If left out: Every planet.</xs:documentation>
           <xs:documentation>If it has a mistake: Whatever has these conditions isn't used. For the conditions in Defaults, that is your whole mod.</xs:documentation>
           <xs:documentation>Example: &amp;lt;Planets Blocked="Pertam" /&amp;gt;</xs:documentation>
@@ -4528,7 +4528,7 @@
         <xs:documentation>Empty means all planets too.</xs:documentation>
         <xs:documentation>Value: names, with commas between them.</xs:documentation>
         <xs:documentation>If left out: All planets.</xs:documentation>
-        <xs:documentation>If it has a mistake: Whatever has these conditions isn't used. For the conditions in Defaults, that is your whole mod.</xs:documentation>
+        <xs:documentation>If it has a mistake: A mistyped name matches no planet, and you get no warning.</xs:documentation>
         <xs:documentation>Example: Allowed="EarthLike, Mars"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -4541,7 +4541,7 @@
         <xs:documentation>Empty means none too.</xs:documentation>
         <xs:documentation>Value: names, with commas between them.</xs:documentation>
         <xs:documentation>If left out: None.</xs:documentation>
-        <xs:documentation>If it has a mistake: Whatever has these conditions isn't used. For the conditions in Defaults, that is your whole mod.</xs:documentation>
+        <xs:documentation>If it has a mistake: A mistyped name matches no planet, and you get no warning.</xs:documentation>
         <xs:documentation>Example: Blocked="Pertam"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -4732,7 +4732,7 @@
         <xs:documentation>A block that was never renamed has no name here.</xs:documentation>
         <xs:documentation>Value: text.</xs:documentation>
         <xs:documentation>If left out: Any name.</xs:documentation>
-        <xs:documentation>If it has a mistake: The whole set isn't used, and neither is any structure that names it.</xs:documentation>
+        <xs:documentation>If it has a mistake: If no block has this name, nothing happens, and you get no warning.</xs:documentation>
         <xs:documentation>Example: Name="DeleteThisBlock"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
@@ -4771,7 +4771,7 @@
         <xs:documentation>A block that was never renamed has no name here.</xs:documentation>
         <xs:documentation>Value: text.</xs:documentation>
         <xs:documentation>If left out: Any name.</xs:documentation>
-        <xs:documentation>If it has a mistake: The whole set isn't used, and neither is any structure that names it.</xs:documentation>
+        <xs:documentation>If it has a mistake: If no block has this name, nothing happens, and you get no warning.</xs:documentation>
         <xs:documentation>Example: Name="Empty this"</xs:documentation>
       </xs:annotation>
       <xs:simpleType>

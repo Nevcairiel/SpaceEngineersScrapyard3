@@ -2,7 +2,7 @@ namespace Scrapyard.Engine.Content.Schema
 {
     public static partial class ContentSchema
     {
-        private const string SlotLost = "The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.";
+        private const string SlotLost = "The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.";
         private const string AnchorLost = "The theme isn't used.";
         private const string PlacementLost = "The placement isn't used, and neither is the slot or profile it is written in.";
         private const string OverProfile = "It replaces the whole placement from the SlotProfile.";
@@ -18,7 +18,7 @@ namespace Scrapyard.Engine.Content.Schema
             e.Field(Fields.OptionalCount, "How many grids to place.", profile + NumberText(Fields.Count.Fallback.Min) + ".",
                 constraints: BothEnds + (anchor
                     ? " More than 1 needs a Line."
-                    : " With Pinned, only 1 is possible. With 0 nothing spawns, and you get a warning."),
+                    : " With Pinned, more than 1 isn't possible. With 0 nothing spawns, and you get a warning."),
                 effectiveMinimum: anchor ? (float?)SlotRules.AnchorCount : null);
             e.Field(Fields.SlotChance, "The chance that the slot is used at all. It is rolled once, for all grids of the slot together.", profile + NumberText(Fields.Chance.Fallback) + ".",
                 constraints: anchor ? "An anchor always spawns, so only 1 is possible."
@@ -139,13 +139,13 @@ namespace Scrapyard.Engine.Content.Schema
                 if (pinned) continue;
                 Element(parent, "Footprint", "Your own box for the grid, instead of the box around all its blocks. Use it for a grid with a long overhang, such as a crane.",
                     "The box around all blocks is used.", loss, parent == "Entry" ? Presence.Conditional : Presence.Optional,
-                    "Write two opposite corners of the box, Min and Max, measured from the pivot. Each value of Min must be smaller than the same value of Max. The middle of the bottom of your box becomes the new pivot." + prefab);
+                    "Write two opposite corners of the box, Min and Max. They are measured from the middle of the bottom of the box around all blocks. Each value of Min must be smaller than the same value of Max. The middle of the bottom of your box becomes the new pivot." + prefab);
                 Vector(parent, "Pivot", "Moves the pivot, the point by which the grid is placed.", "The pivot is the middle of the bottom of the box.", loss,
                     ContentRules.Pivot, "Measured from the middle of the bottom of the box." + prefab);
             }
             foreach (string corner in new[] { "Min", "Max" })
                 Vector("Footprint", corner, "The corner of the box with the " + (corner == "Min" ? "smaller values: at the bottom left, in front." : "larger values: at the top right, behind."), "The structure isn't used, as a Footprint needs both corners.", PieceLost,
-                    ContentRules.Corner, "Measured from the pivot.");
+                    ContentRules.Corner, "Measured from the middle of the bottom of the box around all blocks.");
             Vector("Pinned", "Offset", "The spot for the grid, measured from the pivot of the parent.", "The placement isn't used, as Pinned needs an Offset.",
                 PlacementLost, ContentRules.PinnedOffset, "With OnGround=\"true\", y isn't used and you can leave it out.");
             Vector("Line", "Offset", "A fixed spot for the first grid, measured from the pivot of the parent.",

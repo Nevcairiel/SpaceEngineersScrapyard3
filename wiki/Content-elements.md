@@ -140,7 +140,7 @@ A named set of values that several structures can share.
 
 - **Goes into:** [`ScrapyardManifest`](#scrapyardmanifest) or [`ScrapyardContent`](#scrapyardcontent). You can write it several times.
 - **If left out:** Structures use their own values and those from Defaults.
-- **If it has a mistake:** The profile isn't used, and neither is any structure that names it.
+- **If it has a mistake:** The profile isn't used, and neither is any structure that uses it.
 - **Can contain:** [`Pose`](#pose-in-structureprofile).
 
 | Attribute | What it does | Value | If left out |
@@ -168,7 +168,7 @@ A named set of values that several slots can share. It can also hold one placeme
 | Attribute | What it does | Value | If left out |
 | --- | --- | --- | --- |
 | `Id` | The name by which you use it elsewhere. Two of the same kind in your mod can't have the same Id. If they do, neither is used. | a name without '/' or ',' and without spaces at the start or end. | Required. |
-| `Count` | How many grids to place. A range such as 2-4 picks a random value from 2 to 4. With Pinned, only 1 is possible. With 0 nothing spawns, and you get a warning. | a whole number or a range such as 3-4, without spaces. | 1. |
+| `Count` | How many grids to place. A range such as 2-4 picks a random value from 2 to 4. With Pinned, more than 1 isn't possible. With 0 nothing spawns, and you get a warning. | a whole number or a range such as 3-4, without spaces. | 1. |
 | `Chance` | The chance that the slot is used at all. It is rolled once, for all grids of the slot together. 0.5 means 50 %. With 0 nothing spawns, and you get a warning. | a number from 0 to 1. | 1. |
 | `Spacing` | How much space the grids of this slot keep to the other grids of the cluster. Between two grids, the larger of their two values counts. If it is larger than the Distance, the grid never finds room. | a number of 0 or more, in metres. | From Defaults, otherwise 0. |
 | `Required` | With true, the parent needs this slot: if no grid of the slot finds room, the parent isn't placed here either. One grid that finds room is enough. Slots that write Required themselves don't use this value. | true or false. | false. |
@@ -305,7 +305,7 @@ A named set of rules that change a prefab when it spawns.
 
 - **Goes into:** [`ScrapyardManifest`](#scrapyardmanifest) or [`ScrapyardContent`](#scrapyardcontent). You can write it several times.
 - **If left out:** Your mod has no such rules of its own.
-- **If it has a mistake:** The whole set isn't used, and neither is any structure that names it.
+- **If it has a mistake:** The whole set isn't used, and neither is any structure that uses it, also through its Profile or Defaults.
 - **Can contain:** [`RemoveBlocks`](#removeblocks), [`ClearInventories`](#clearinventories).
 
 | Attribute | What it does | Value | If left out |
@@ -328,7 +328,7 @@ One way the grid can lie, such as on its side. If you write several, each grid p
 - **Goes into:** [`StructureProfile`](#structureprofile). You can write it several times.
 - **Keep in mind:** Angles count from how the grid stands without a pose. The poses of a structure replace all poses of its profile. A Pose without attributes is the grid as built. If a pose turns the grid, the structure can't have a Footprint, a Pivot, a slot with Pinned, or a slot with a Line that has an Offset.
 - **If left out:** Structures stand as built, or use their own poses.
-- **If it has a mistake:** The profile isn't used, and neither is any structure that names it.
+- **If it has a mistake:** The profile isn't used, and neither is any structure that uses it.
 
 | Attribute | What it does | Value | If left out |
 | --- | --- | --- | --- |
@@ -490,14 +490,14 @@ Places something around the anchor.
 - **Goes into:** [`Theme`](#theme). You can write it several times.
 - **Keep in mind:** A slot needs to know what to place: write a Ref or Entry elements. It also needs to know where: write one of Scatter, Pinned and Line, here or in its SlotProfile.
 - **If left out:** Nothing else is placed there.
-- **If it has a mistake:** The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.
+- **If it has a mistake:** The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.
 - **Can contain:** [`Entry`](#entry-in-slot-and-anchor), [`Scatter`](#scatter-in-slot), [`Pinned`](#pinned-in-slot), [`Line`](#line-in-slot), [`Conditions`](#conditions-in-slot).
 
 | Attribute | What it does | Value | If left out |
 | --- | --- | --- | --- |
 | `Ref` | The id of the structure or pool to place. Not allowed together with Entry elements. | an id, or ModId/Id for one from another mod, without ',' and without spaces at the start or end. | Use Entry elements instead. |
 | `Profile` | The SlotProfile that it takes values from. If there is no profile with this id, the slot isn't used, and neither is its parent, unless the slot itself has `Required="false"`. | an id, or ModId/Id for one from another mod, without ',' and without spaces at the start or end. | None. |
-| `Count` | How many grids to place. A range such as 2-4 picks a random value from 2 to 4. With Pinned, only 1 is possible. With 0 nothing spawns, and you get a warning. | a whole number or a range such as 3-4, without spaces. | From its SlotProfile, otherwise 1. |
+| `Count` | How many grids to place. A range such as 2-4 picks a random value from 2 to 4. With Pinned, more than 1 isn't possible. With 0 nothing spawns, and you get a warning. | a whole number or a range such as 3-4, without spaces. | From its SlotProfile, otherwise 1. |
 | `Chance` | The chance that the slot is used at all. It is rolled once, for all grids of the slot together. 0.5 means 50 %. With 0 nothing spawns, and you get a warning. | a number from 0 to 1. | From its SlotProfile, otherwise 1. |
 | `Spacing` | How much space the grids of this slot keep to the other grids of the cluster. Between two grids, the larger of their two values counts. If it is larger than the Distance, the grid never finds room. | a number of 0 or more, in metres. | From its SlotProfile, otherwise from Defaults, otherwise 0. |
 | `Required` | With true, the parent needs this slot: if no grid of the slot finds room, the parent isn't placed here either. One grid that finds room is enough. If the value has a mistake, it counts as true. | true or false. | From its SlotProfile, otherwise false. |
@@ -516,14 +516,14 @@ Places something around this structure, or inside it.
 - **Goes into:** [`Structure`](#structure). You can write it several times.
 - **Keep in mind:** A slot needs to know what to place: write a Ref or Entry elements. It also needs to know where: write one of Scatter, Pinned and Line, here or in its SlotProfile.
 - **If left out:** Nothing else is placed there.
-- **If it has a mistake:** The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.
+- **If it has a mistake:** The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.
 - **Can contain:** [`Entry`](#entry-in-slot-and-anchor), [`Scatter`](#scatter-in-slot), [`Pinned`](#pinned-in-slot), [`Line`](#line-in-slot), [`Conditions`](#conditions-in-slot).
 
 | Attribute | What it does | Value | If left out |
 | --- | --- | --- | --- |
 | `Ref` | The id of the structure or pool to place. Not allowed together with Entry elements. | an id, or ModId/Id for one from another mod, without ',' and without spaces at the start or end. | Use Entry elements instead. |
 | `Profile` | The SlotProfile that it takes values from. If there is no profile with this id, the slot isn't used, and neither is its parent, unless the slot itself has `Required="false"`. | an id, or ModId/Id for one from another mod, without ',' and without spaces at the start or end. | None. |
-| `Count` | How many grids to place. A range such as 2-4 picks a random value from 2 to 4. With Pinned, only 1 is possible. With 0 nothing spawns, and you get a warning. | a whole number or a range such as 3-4, without spaces. | From its SlotProfile, otherwise 1. |
+| `Count` | How many grids to place. A range such as 2-4 picks a random value from 2 to 4. With Pinned, more than 1 isn't possible. With 0 nothing spawns, and you get a warning. | a whole number or a range such as 3-4, without spaces. | From its SlotProfile, otherwise 1. |
 | `Chance` | The chance that the slot is used at all. It is rolled once, for all grids of the slot together. 0.5 means 50 %. With 0 nothing spawns, and you get a warning. | a number from 0 to 1. | From its SlotProfile, otherwise 1. |
 | `Spacing` | How much space the grids of this slot keep to the other grids of the cluster. Between two grids, the larger of their two values counts. If it is larger than the Distance, the grid never finds room. | a number of 0 or more, in metres. | From its SlotProfile, otherwise from Defaults, otherwise 0. |
 | `Required` | With true, the parent needs this slot: if no grid of the slot finds room, the parent isn't placed here either. One grid that finds room is enough. If the value has a mistake, it counts as true. | true or false. | From its SlotProfile, otherwise false. |
@@ -544,14 +544,14 @@ Places something around this structure, or inside it.
 - **Goes into:** [`Entry`](#entry). You can write it several times.
 - **Keep in mind:** A slot needs to know what to place: write a Ref or Entry elements. It also needs to know where: write one of Scatter, Pinned and Line, here or in its SlotProfile. Only together with Prefab. An entry with Ref that has this isn't used.
 - **If left out:** Nothing else is placed there.
-- **If it has a mistake:** The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.
+- **If it has a mistake:** The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.
 - **Can contain:** [`Entry`](#entry-in-slot-and-anchor), [`Scatter`](#scatter-in-slot), [`Pinned`](#pinned-in-slot), [`Line`](#line-in-slot), [`Conditions`](#conditions-in-slot).
 
 | Attribute | What it does | Value | If left out |
 | --- | --- | --- | --- |
 | `Ref` | The id of the structure or pool to place. Not allowed together with Entry elements. | an id, or ModId/Id for one from another mod, without ',' and without spaces at the start or end. | Use Entry elements instead. |
 | `Profile` | The SlotProfile that it takes values from. If there is no profile with this id, the slot isn't used, and neither is its parent, unless the slot itself has `Required="false"`. | an id, or ModId/Id for one from another mod, without ',' and without spaces at the start or end. | None. |
-| `Count` | How many grids to place. A range such as 2-4 picks a random value from 2 to 4. With Pinned, only 1 is possible. With 0 nothing spawns, and you get a warning. | a whole number or a range such as 3-4, without spaces. | From its SlotProfile, otherwise 1. |
+| `Count` | How many grids to place. A range such as 2-4 picks a random value from 2 to 4. With Pinned, more than 1 isn't possible. With 0 nothing spawns, and you get a warning. | a whole number or a range such as 3-4, without spaces. | From its SlotProfile, otherwise 1. |
 | `Chance` | The chance that the slot is used at all. It is rolled once, for all grids of the slot together. 0.5 means 50 %. With 0 nothing spawns, and you get a warning. | a number from 0 to 1. | From its SlotProfile, otherwise 1. |
 | `Spacing` | How much space the grids of this slot keep to the other grids of the cluster. Between two grids, the larger of their two values counts. If it is larger than the Distance, the grid never finds room. | a number of 0 or more, in metres. | From its SlotProfile, otherwise from Defaults, otherwise 0. |
 | `Required` | With true, the parent needs this slot: if no grid of the slot finds room, the parent isn't placed here either. One grid that finds room is enough. If the value has a mistake, it counts as true. | true or false. | From its SlotProfile, otherwise false. |
@@ -594,7 +594,7 @@ Places each grid at a random spot around the parent, on the ground.
 - **Goes into:** [`Slot`](#slot).
 - **Keep in mind:** Write only one of Scatter, Pinned and Line. It replaces the whole placement from the SlotProfile.
 - **If left out:** Use another placement, or the one from its SlotProfile.
-- **If it has a mistake:** The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.
+- **If it has a mistake:** The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.
 
 | Attribute | What it does | Value | If left out |
 | --- | --- | --- | --- |
@@ -634,7 +634,7 @@ Places one grid at a fixed spot in or on its parent. With OnGround, on the groun
 - **Goes into:** [`Slot`](#slot).
 - **Keep in mind:** Without `OnGround="true"` it is only for dynamic grids, such as vehicles: no prefab that the slot can pick may have a static grid. Write only one of Scatter, Pinned and Line. It replaces the whole placement from the SlotProfile.
 - **If left out:** Use another placement, or the one from its SlotProfile.
-- **If it has a mistake:** The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.
+- **If it has a mistake:** The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.
 - **Can contain:** [`Up`](#up-in-pinned), [`Forward`](#forward-in-pinned), [`Offset`](#offset-in-pinned).
 
 | Attribute | What it does | Value | If left out |
@@ -678,7 +678,7 @@ A row of grids, such as a fence or a train.
 - **Goes into:** [`Slot`](#slot).
 - **Keep in mind:** Each grid is placed next to the one before it, and all face the same way. It needs either a Distance or an Offset, for its first grid. Write only one of Scatter, Pinned and Line. It replaces the whole placement from the SlotProfile.
 - **If left out:** Use another placement, or the one from its SlotProfile.
-- **If it has a mistake:** The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.
+- **If it has a mistake:** The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.
 - **Can contain:** [`Offset`](#offset-in-line).
 
 | Attribute | What it does | Value | If left out |
@@ -859,7 +859,7 @@ Which way the front of the grid points, seen from the parent.
 Your own box for the grid, instead of the box around all its blocks. Use it for a grid with a long overhang, such as a crane.
 
 - **Goes into:** [`Structure`](#structure).
-- **Keep in mind:** Write two opposite corners of the box, Min and Max, measured from the pivot. Each value of Min must be smaller than the same value of Max. The middle of the bottom of your box becomes the new pivot.
+- **Keep in mind:** Write two opposite corners of the box, Min and Max. They are measured from the middle of the bottom of the box around all blocks. Each value of Min must be smaller than the same value of Max. The middle of the bottom of your box becomes the new pivot.
 - **If left out:** The box around all blocks is used.
 - **If it has a mistake:** The structure isn't used, and neither is anything that needs it.
 - **Can contain:** [`Min`](#min), [`Max`](#max).
@@ -876,7 +876,7 @@ Your own box for the grid, instead of the box around all its blocks. Use it for 
 Your own box for the grid, instead of the box around all its blocks. Use it for a grid with a long overhang, such as a crane.
 
 - **Goes into:** [`Entry`](#entry).
-- **Keep in mind:** Write two opposite corners of the box, Min and Max, measured from the pivot. Each value of Min must be smaller than the same value of Max. The middle of the bottom of your box becomes the new pivot. Only together with Prefab. An entry with Ref that has this isn't used.
+- **Keep in mind:** Write two opposite corners of the box, Min and Max. They are measured from the middle of the bottom of the box around all blocks. Each value of Min must be smaller than the same value of Max. The middle of the bottom of your box becomes the new pivot. Only together with Prefab. An entry with Ref that has this isn't used.
 - **If left out:** The box around all blocks is used.
 - **If it has a mistake:** The structure isn't used, and neither is anything that needs it.
 - **Can contain:** [`Min`](#min), [`Max`](#max).
@@ -933,7 +933,7 @@ Moves the pivot, the point by which the grid is placed.
 The corner of the box with the smaller values: at the bottom left, in front.
 
 - **Goes into:** [`Footprint`](#footprint).
-- **Keep in mind:** Measured from the pivot.
+- **Keep in mind:** Measured from the middle of the bottom of the box around all blocks.
 - **If left out:** The structure isn't used, as a Footprint needs both corners.
 - **If it has a mistake:** The structure isn't used, and neither is anything that needs it.
 
@@ -952,7 +952,7 @@ The corner of the box with the smaller values: at the bottom left, in front.
 The corner of the box with the larger values: at the top right, behind.
 
 - **Goes into:** [`Footprint`](#footprint).
-- **Keep in mind:** Measured from the pivot.
+- **Keep in mind:** Measured from the middle of the bottom of the box around all blocks.
 - **If left out:** The structure isn't used, as a Footprint needs both corners.
 - **If it has a mistake:** The structure isn't used, and neither is anything that needs it.
 
@@ -1080,7 +1080,7 @@ The planets on which it can spawn.
 - **Goes into:** [`Slot`](#slot).
 - **Keep in mind:** Conditions with nothing in them allow every planet.
 - **If left out:** Every planet.
-- **If it has a mistake:** The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add a required slot to another mod's theme, none of the slots you add there are used.
+- **If it has a mistake:** The slot isn't used. If it is a required slot, its parent isn't used either, and that can go up to the whole theme. If you add slots to another mod's theme and a required one has a mistake, none of them are used.
 - **Can contain:** [`Atmosphere`](#atmosphere), [`Planets`](#planets).
 
 ```xml
@@ -1107,14 +1107,14 @@ Whether the planet needs an atmosphere. Required: it must have one. Forbidden: i
 The kinds of planet on which it can spawn, such as EarthLike or Mars.
 
 - **Goes into:** [`Conditions`](#conditions).
-- **Keep in mind:** Write the kind of planet, not the name a player gave it. A planet that is both in Allowed and in Blocked is blocked. You get no warning for a mistyped name.
+- **Keep in mind:** Write the kind of planet, not the name a player gave it. A planet that is both in Allowed and in Blocked is blocked.
 - **If left out:** Every planet.
 - **If it has a mistake:** Whatever has these conditions isn't used. For the conditions in Defaults, that is your whole mod.
 
 | Attribute | What it does | Value | If left out |
 | --- | --- | --- | --- |
-| `Allowed` | Only these planets. Empty means all planets too. | names, with commas between them. | All planets. |
-| `Blocked` | Not these planets. Empty means none too. | names, with commas between them. | None. |
+| `Allowed` | Only these planets. Empty means all planets too. **If it has a mistake:** A mistyped name matches no planet, and you get no warning. | names, with commas between them. | All planets. |
+| `Blocked` | Not these planets. Empty means none too. **If it has a mistake:** A mistyped name matches no planet, and you get no warning. | names, with commas between them. | None. |
 
 ```xml
 <Planets Blocked="Pertam" />
@@ -1204,11 +1204,11 @@ Removes blocks from the prefab.
 - **Goes into:** [`ProcessingRules`](#processingrules). You can write it several times.
 - **Keep in mind:** Needs at least one of Name, Type and Subtype. If you write more than one, a block must match all of them. Capital letters matter.
 - **If left out:** No blocks are removed.
-- **If it has a mistake:** The whole set isn't used, and neither is any structure that names it.
+- **If it has a mistake:** The whole set isn't used, and neither is any structure that uses it, also through its Profile or Defaults.
 
 | Attribute | What it does | Value | If left out |
 | --- | --- | --- | --- |
-| `Name` | The name that the block was given in the terminal, as saved in the prefab. A block that was never renamed has no name here. | text. | Any name. |
+| `Name` | The name that the block was given in the terminal, as saved in the prefab. A block that was never renamed has no name here. **If it has a mistake:** If no block has this name, nothing happens, and you get no warning. | text. | Any name. |
 | `Type` | The type of the block, such as Warhead. **If it has a mistake:** A type or subtype that the game doesn't have gives a warning and matches nothing. | text. | Any type. |
 | `Subtype` | The subtype of the block. **If it has a mistake:** A type or subtype that the game doesn't have gives a warning and matches nothing. | text. | Any subtype. |
 
@@ -1223,11 +1223,11 @@ Empties the inventories of blocks.
 - **Goes into:** [`ProcessingRules`](#processingrules). You can write it several times.
 - **Keep in mind:** Without Name, Type and Subtype it empties every block. If you write any of them, at least one can't be empty. If you write more than one, a block must match all of them. Capital letters matter.
 - **If left out:** The items that were saved in the prefab stay in it.
-- **If it has a mistake:** The whole set isn't used, and neither is any structure that names it.
+- **If it has a mistake:** The whole set isn't used, and neither is any structure that uses it, also through its Profile or Defaults.
 
 | Attribute | What it does | Value | If left out |
 | --- | --- | --- | --- |
-| `Name` | The name that the block was given in the terminal, as saved in the prefab. A block that was never renamed has no name here. | text. | Any name. |
+| `Name` | The name that the block was given in the terminal, as saved in the prefab. A block that was never renamed has no name here. **If it has a mistake:** If no block has this name, nothing happens, and you get no warning. | text. | Any name. |
 | `Type` | The type of the block, such as Warhead. **If it has a mistake:** A type or subtype that the game doesn't have gives a warning and matches nothing. | text. | Any type. |
 | `Subtype` | The subtype of the block. **If it has a mistake:** A type or subtype that the game doesn't have gives a warning and matches nothing. | text. | Any subtype. |
 

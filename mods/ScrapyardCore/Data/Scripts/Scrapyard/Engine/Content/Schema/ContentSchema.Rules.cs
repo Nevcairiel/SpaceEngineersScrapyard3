@@ -5,8 +5,9 @@ namespace Scrapyard.Engine.Content.Schema
     public static partial class ContentSchema
     {
         private const string RuleLost = "This rule isn't used. The other rules still work.";
-        private const string ProcessingLost = "The whole set isn't used, and neither is any structure that names it.";
+        private const string ProcessingLost = "The whole set isn't used, and neither is any structure that uses it, also through its Profile or Defaults.";
         private const string UnknownBlock = "A type or subtype that the game doesn't have gives a warning and matches nothing.";
+        private const string UnknownPlanet = "A mistyped name matches no planet, and you get no warning.";
         private const string Braces = "To show { or }, write it twice: {{ or }}.";
         private const string ConditionLost = "Whatever has these conditions isn't used. For the conditions in Defaults, that is your whole mod.";
 
@@ -27,11 +28,11 @@ namespace Scrapyard.Engine.Content.Schema
             air.Field(Fields.Atmosphere, ContentRules.Atmosphere.Description + ", with these capital letters.", "Required.",
                 constraints: "Spaces around the word don't matter.");
             var planets = Element("Conditions", "Planets", "The kinds of planet on which it can spawn, such as EarthLike or Mars.",
-                "Every planet.", ConditionLost, constraints: "Write the kind of planet, not the name a player gave it. A planet that is both in Allowed and in Blocked is blocked. You get no warning for a mistyped name.");
+                "Every planet.", ConditionLost, constraints: "Write the kind of planet, not the name a player gave it. A planet that is both in Allowed and in Blocked is blocked.");
             planets.Field("Allowed", ContentRules.List, "Only these planets.", "All planets.",
-                constraints: "Empty means all planets too.");
+                constraints: "Empty means all planets too.", invalid: UnknownPlanet);
             planets.Field("Blocked", ContentRules.List, "Not these planets.", "None.",
-                constraints: "Empty means none too.");
+                constraints: "Empty means none too.", invalid: UnknownPlanet);
         }
 
         private static void Sets(string root)
@@ -85,7 +86,8 @@ namespace Scrapyard.Engine.Content.Schema
                     remove ? "No blocks are removed." : "The items that were saved in the prefab stay in it.", ProcessingLost,
                     constraints: (remove ? "Needs at least one of Name, Type and Subtype." : "Without Name, Type and Subtype it empties every block. If you write any of them, at least one can't be empty.")
                         + " If you write more than one, a block must match all of them. Capital letters matter.", repeatable: true);
-                selector.Field("Name", ContentRules.Text, "The name that the block was given in the terminal, as saved in the prefab.", "Any name.", constraints: "A block that was never renamed has no name here.");
+                selector.Field("Name", ContentRules.Text, "The name that the block was given in the terminal, as saved in the prefab.", "Any name.", constraints: "A block that was never renamed has no name here.",
+                    invalid: "If no block has this name, nothing happens, and you get no warning.");
                 selector.Field("Type", ContentRules.Text, "The type of the block, such as Warhead.", "Any type.", invalid: UnknownBlock);
                 selector.Field("Subtype", ContentRules.Text, "The subtype of the block.", "Any subtype.", invalid: UnknownBlock);
             }

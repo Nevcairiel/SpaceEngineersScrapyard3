@@ -9,7 +9,7 @@ namespace Scrapyard.Engine.Content.Schema
     {
         private const string ModLost = "Nothing from your mod is used.";
         private const string PieceLost = "The structure isn't used, and neither is anything that needs it.";
-        private const string ProfileLost = "The profile isn't used, and neither is any structure that names it.";
+        private const string ProfileLost = "The profile isn't used, and neither is any structure that uses it.";
         private const string SlotProfileLost = "The profile isn't used, and neither is any slot that names it. The parent of such a slot isn't used either, unless the slot itself has Required=\"false\".";
         private const string IdRule = "Two of the same kind in your mod can't have the same Id. If they do, neither is used.";
         private const string SharedId = " A structure and a pool can't have the same Id either.";
