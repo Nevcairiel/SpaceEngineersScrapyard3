@@ -489,6 +489,18 @@ threw. A failed read of the main file is tried once more. What the file holds de
 
 These paths are tested with faults that the unit tests inject. No physical write was interrupted on a server.
 
+### Save As
+
+`SettingsStore.Carry` writes the accepted file into the world storage of the new world. That is the file as the session
+knows it, with the changes in chat, not one that was changed by hand while the world ran.
+
+- If the same bytes are there already, nothing is touched. After a new world was created, it can be the same folder.
+- Else `.pending` and `.bak` of the world that is replaced go first. If one of them stays, nothing is written: a write
+  that is cut off could pass for the start of the other world's backup at the next load.
+- It is tried once. A failure is an `ERROR` line in the logs, and changes in chat are then refused, as the file is
+  missing or another one.
+- A store that was blocked stays so until the next load.
+
 ### Recovery at the start
 
 What an admin has to do is in the wiki under [Repair the settings](../../wiki/Settings.md#repair-the-settings). The

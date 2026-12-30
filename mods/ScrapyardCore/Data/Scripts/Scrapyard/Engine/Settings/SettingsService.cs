@@ -46,6 +46,9 @@ namespace Scrapyard.Engine.Settings
             _temporary = true;
         }
 
+        /// <summary>Gives the file to the world that world storage has just become that of.</summary>
+        public void Carry() => _store.Carry();
+
         public List<string> Execute(AdminCommand command)
         {
             ReplySeverity severity;

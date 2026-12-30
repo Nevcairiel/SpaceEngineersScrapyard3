@@ -37,8 +37,8 @@ out, and the reasons.
   the list of the first session, `GameTestList.Second()` that of the second.
 - The first session's last case is `half-cluster-saved-first`. It saves the world with `MyAPIGateway.Session.Save()` in
   the update in which its cluster is half placed. It saves when it fails too, so that the second session runs. No other
-  case of the two sessions saves. What is to be in the save is prepared by the cases before it, such as
-  `table-saved-first` and `session-handover-save`.
+  case of the first session saves, and in the second only `settings-save-as`, its last. What is to be in the save is
+  prepared by the cases before it, such as `table-saved-first` and `session-handover-save`.
 - The result of the first session ends with `NEXT passed=<n> failed=<n>` in place of `DONE`. The script then ends the
   server and starts it again on the same world folder, without a fresh copy. The testing mod finds the result that ends
   with `NEXT`, runs the second list and writes one result with the lines of both and a `DONE` line with the counts of
@@ -83,14 +83,16 @@ out, and the reasons.
   Torch itself doesn't exit when its session stops, so the script then ends the process.
 - **What must be so after the stop:** the static references of `ScrapyardSession` are null, no variable of the world
   starts with `Scrapyard.` any more, no error line came, and the save at the stop is newer than the request. Its
-  `Scrapyard.Table` must have a later clock than the one the session loaded, as the game keeps the loaded one until the
-  mod sets another. That save needs `AutoRestartSave`, which the script sets.
+  `Scrapyard.Table` must have a later clock than the one saved last before the stop, as the game keeps that one until the
+  mod sets another. The script reads it after the last case, as `settings-save-as` saves too. The save at the stop needs
+  `AutoRestartSave`, which the script sets.
 - **The end of the unload is taken from `MySession.OnUnloaded`.** The game leaves `MySession.Static` set when Torch
   stops it, so that says nothing.
 
 ### What a run changes
 
-- On the dev server only things inside `Instance`: links in `Mods`, the world `Saves\SYTest`, some entries of
+- On the dev server only things inside `Instance`: links in `Mods`, the world `Saves\SYTest`, its copies `SYTest Copy A`
+  and `SYTest Copy B`, which `settings-save-as` makes and the next run removes, some entries of
   `SpaceEngineers-Dedicated.cfg`, and the files of the last run in the testing mod's storage, which it deletes.
 - The world is a fresh copy of `tests/worlds/SYTest` in every run, with autosave 0.
 - In the repository only what git ignores. It deletes the game's prefab caches (`*.sbcB5`) under `mods`, as the game
@@ -176,6 +178,8 @@ A case implements `IGameTest`. It goes into `GameTestList` and into `tools/InGam
 - **No later case may write the main settings file,** not even a change that it takes back. The reset would leave
   another `.bak`, and the check at the second start fails. A case that has to write uses a file name of its own, as
   `commands-spawn` does with `CommandsTest.xml` for the switch of `Logging.Debug`.
+- `settings-save-as` writes only in the copies. It goes back to the test world with the bytes that are there already, and
+  that save leaves the settings files alone.
 - The second start reads a copy of `tests/settings/SecondStart.xml` as `ScrapyardSettingsFixture.xml`. It has a byte
   order mark and a character beyond ASCII on purpose, and `.gitattributes` marks it `-text` so that git keeps its bytes.
 - The case has values of its own instead of asking the catalogue. A changed default of these settings needs a change
@@ -787,8 +791,8 @@ The suite has no client and draws nothing. So what a player sees, and what goes 
   passwords and private logs stay out of the repository.
 - **Take a fresh copy of the world for each run.** Keep a clean one, one with broken settings and one with changed
   content apart, with a session name each. The settings file goes by the session's name, so two saves with one name
-  share it. Save As and the game's backups leave that file out, so copy it by hand. Switch the autosave off for a local
-  run that has to be repeated.
+  share it. The game's backups and Save As in the Load Game menu leave that file out, so copy it by hand. Switch the
+  autosave off for a local run that has to be repeated.
 - **For a report without a line** the world settings `TrashRemovalEnabled`, `StationVoxelSupport`, `ResetOwnership` and
   `EnableSelectivePhysicsUpdates` must be off. Each logs a warning at the start. A warning alone makes `/sy errors` a
   report, though it gives no notice on joining.
@@ -1011,6 +1015,10 @@ Use Creative.
 7. Paste `/sy settings`, one group, `/sy diagnostics`, `/sy content` and `/sy show theme Farm`: each must be whole. A
    single key, a wrong lookup and `/sy director` leave the clipboard alone.
 8. `/sy repeat` with a live cluster, an ended one and an unknown id: only the first is repeated.
+9. In single player: a new world with the default name still has the `:` in it after its first save. Change a setting in
+   chat. Save As from the pause menu under a name with a `:`, change another setting, save once more and load the copy.
+   It has the name without the `:` and both settings. Save As under the same name with the `:` again, save and load:
+   still so. The suite can't do this, as a dedicated server has no menu and calls no `HandleInput`.
 
 ### Commands and the public chat
 
@@ -1225,7 +1233,7 @@ The maintainer approved this list.
 | The catches in `SaveData`, in `BeforeStart` and around the command server, and the reply "the Scrapyard engine is not running in this session" | They need a fault built into the core. The code is short and was read in three reviews |
 | `GameDirectorWorld`: a planet or a subscription that throws. The tracker's guard for a single grid | The same |
 | `GameDirectorWorld`: a tie of two planets, which goes by entity id | Takes two grounds at exactly the same height. Either is right |
-| Autosave, Save As and Torch's save | By reading all call `SaveData`. The mod's own save and the one at shutdown are run |
+| Autosave, Save As from the menu and Torch's save | By reading all call `SaveData`. The mod's own save, also under another name, and the one at shutdown are run |
 | A grid claimed at the load | `SavedTableTests` covers the rule, `cluster-claimed` the game's side |
 | `PlanChecker`: the heading of a ring piece that faces its parent, and how long a hole in a line is | A finished plan shows neither. `PlanJobLineTests` covers both rules |
 | `PlanChecker`: how far ahead the first standing piece of a line is, when the line's first piece was dropped | The plan doesn't have the length of the missing piece. It is checked that the piece is a `LineNext`, lies straight ahead of the `Offset`, and that a piece of the same slot and parent was dropped |

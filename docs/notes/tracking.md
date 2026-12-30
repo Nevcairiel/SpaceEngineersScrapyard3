@@ -365,10 +365,19 @@ file (01_211_019). For all else here it wasn't.
 - Two builds of one mod can have different assembly names, and then don't see each other's files:
   `ScrapyardCore_Scrapyard` is the local core, `ScrapyardTests_ScrapyardTests` the testing mod,
   `3856055120.sbm_Scrapyard` an item from the Workshop.
-- **Backups and Save As leave the storage out.** The game backs up the top-level files of the world's folder. The copy
-  that Save As made had no `Storage` folder (measured). `MyGuiScreenLoadSandbox.CopyBackupUpALevel` copies a backup's
-  top-level files back, so the files in storage stay as they are, which can be newer than the restored world (read, and
-  measured by calling the method on a copy, without the menu, the cloud and loading the world afterwards).
+- **In a Save As world storage is the new world's by the time of `SaveData()`.** `MySession.Save` sets `CurrentPath`
+  first, whose setter sets `WorldSavePath` too. A file written there from then on is in the new folder, and the save
+  itself touches only the top-level files (read; from a mod with `Session.Save(name)`, tested). The folder may not exist
+  yet, writing makes it. A file that was open, such as the world log, stays in the old folder.
+- **A copy with a `:` in its name would lose its storage at a later load** (read). `MyGuiScreenSaveAs` takes the `:` out
+  of the folder and of the first save's `SessionName`, then sets `MySession.Name` to the text as typed. The next save
+  writes that, and a load looks in the folder with `-`. Every default world name has a `:`. So the session sets the name
+  to that of the folder (`SaveAsWatch`). It does so in `HandleInput`, which the game calls right after the menus in the
+  same frame, also while paused and never on a dedicated server.
+- **Backups and Save As themselves leave the storage out.** The game backs up the top-level files of the world's folder.
+  The copy that Save As made had no `Storage` folder (measured). `MyGuiScreenLoadSandbox.CopyBackupUpALevel` copies a
+  backup's top-level files back, so the files in storage stay as they are, which can be newer than the restored world
+  (read, and measured by calling the method on a copy, without the menu, the cloud and loading the world afterwards).
 - That is why the table is not such a file.
 
 ### The settings file
@@ -444,6 +453,17 @@ the wiki under [Set up the world](../../wiki/Install-and-set-up.md#set-up-the-wo
 
 ## Left on purpose
 
+- **The settings are not taken along** in these cases (read):
+  - Save As in the Load Game menu. The game copies the top-level files, and no mod runs.
+  - A world whose name differs from its folder, saved under the name of its own folder. `CurrentPath` stays the same, so
+    nothing shows that the storage moved. The game does that by itself with a world started from the Workshop. Until the
+    next load, changes in chat are refused as the file is missing.
+  - A world in a subfolder of `Saves`. The copy gets the settings, but lies beside the world, and a load reads the
+    storage right below `Saves`.
+  - A name that ends in a dot. The API refuses every file in the storage of such a world, as it compares the path with one
+    that has lost the dot. So a load can't use the storage either.
+- **A Save As over a world that then fails has already replaced its settings** (read). The game writes the world's files
+  after `SaveData()`, and a mod can't look at the result.
 - **A save may fail when it overlaps another write of the variables** (read, not run). The async save and the world for
   a joining client are both serialised in a `Parallel.Start` task, from the live dictionary. `SetVariable` is a `Remove`
   and an `Add`. If `SaveData()` of a later save runs meanwhile, the serialiser may throw or write a mix. A failed save

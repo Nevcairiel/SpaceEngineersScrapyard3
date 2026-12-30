@@ -75,6 +75,8 @@ namespace Scrapyard.Game
         private GameDirectorWorld _world;
 
         private SignalScan _signals;
+        // Made with the settings.
+        private SaveAsWatch _saveAs;
         internal SettingsService SettingsService { get; private set; }
         internal SettingsFile Settings => SettingsService?.File;
         internal GridsCheck GridClearance { get; private set; }
@@ -178,6 +180,7 @@ namespace Scrapyard.Game
                     GameSettingsFile.Load(line => Important(LogPrefix + line)),
                     () => Director == null ? (bool?)null : Director.Enabled, enabled => Director.Enabled = enabled,
                     () => _link?.Server?.Enabled, enabled => _link.Server.SetEnabled(enabled));
+                _saveAs = new SaveAsWatch(MyAPIGateway.Session.CurrentPath);
                 _log.Debug = World.Debug;
                 SettingsService.LogStatus = () => _log.Problem == null ? "" : ". " + _log.Problem;
                 SettingsService.DebugChanged = enabled => _log.Debug = enabled;
@@ -504,10 +507,21 @@ namespace Scrapyard.Game
         /// Stores the cluster table in the world, and the text that could not be read at load
         /// if there was one. Every save calls it, on the update thread, after the game has
         /// taken the world's state; a variable set here is in that save. Nothing else of the
-        /// engine is set in the world, and nothing at another time.
+        /// engine is set in the world, and nothing at another time. In a Save As world storage
+        /// is already the new world's here, and gets the settings.
         /// </summary>
         public override void SaveData()
         {
+            try
+            {
+                if (_saveAs != null && _saveAs.Saved(MyAPIGateway.Session.CurrentPath, MyAPIGateway.Session.Name))
+                    SettingsService.Carry();
+            }
+            catch (Exception e)
+            {
+                Important(LogPrefix + "error: saving the settings with the new world failed: " + e);
+            }
+
             if (Tracking == null)
                 return;
 
@@ -525,9 +539,29 @@ namespace Scrapyard.Game
             }
         }
 
+        // The game calls it in the frame of a Save As, after the dialog and before anything
+        // else can save, also while it is paused.
+        private void KeepName()
+        {
+            if (_saveAs == null) return;
+            try
+            {
+                string name = _saveAs.NewName(MyAPIGateway.Session.Name);
+                if (name == null) return;
+                MyAPIGateway.Session.Name = name;
+                Important(LogPrefix + "settings: the world keeps the name of its folder, '" + name + "', as its settings go by it");
+            }
+            catch (Exception e)
+            {
+                Important(LogPrefix + "error: keeping the name of the new world failed: " + e);
+            }
+        }
+
         public override void HandleInput()
         {
-            if (_unloaded || _controls == null) return;
+            if (_unloaded) return;
+            KeepName();
+            if (_controls == null) return;
             try
             {
                 bool dismissing;

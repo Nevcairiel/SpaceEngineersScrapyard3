@@ -72,9 +72,12 @@ below `<Signals>` becomes `<Enabled>true</Enabled>`.
 - `Director.MinSpawnDistance` and `Director.MaxSpawnDistance` belong together, and so do `Signals.IntervalSeconds` and
   `Signals.VisibleSeconds`. If one of a pair can't be used, both get their defaults. After an update, this can also happen
   if you have set only one of them and it doesn't fit the new default of the other. Then set both.
-- **The game's backups and "Save As" don't include the file.** If you rename the world, or change between a local copy
-  of the mod and the Workshop, Scrapyard also starts with a new file. Copy the old one into the new folder while the
-  world is stopped.
+- **"Save As" in the pause menu takes the settings along,** with your changes in chat. If you save over another world,
+  its settings are replaced too. The new world can't keep a colon in its name, as its folder has none: `Mars: Base`
+  becomes `Mars Base`.
+- **The game's backups and "Save As" in the Load Game menu don't include the file.** If you rename the world, or change
+  between a local copy of the mod and the Workshop, Scrapyard also starts with a new file. Copy the old one into the new
+  folder while the world is stopped. Do the same after "Save As" if your worlds are in subfolders of `Saves`.
 - After an update, an old file still shows the old descriptions and defaults. A setting that you haven't set has the new
   default all the same, and `/sy settings` shows it. To get a fresh file, stop the world, move the old one away and load
   the world once. Then stop it again and put your values into the new file.

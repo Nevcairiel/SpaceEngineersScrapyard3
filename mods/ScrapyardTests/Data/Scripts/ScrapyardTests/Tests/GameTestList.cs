@@ -72,7 +72,8 @@ namespace Scrapyard.Tests
         /// saved half placed is looked at before table-saved: it is checked as the load left
         /// it, and its ticks put the clock well past the load before table-saved asks when
         /// the record without a world ended. Nothing takes a cluster id before table-saved
-        /// checks the next id as the load left it; the spawn in this session comes last.
+        /// checks the next id as the load left it, so the spawn in this session comes after it.
+        /// The last case saves: until it, nothing in this session does.
         /// </summary>
         public static IList<IGameTest> Second()
         {
@@ -85,6 +86,7 @@ namespace Scrapyard.Tests
                 new LootNotAfterLoadSecondTest(),
                 new SettingsTest(true),
                 new SecondSessionSpawnTest(),
+                new SaveAsTest(),
             };
         }
 

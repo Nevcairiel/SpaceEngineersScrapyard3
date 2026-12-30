@@ -1013,6 +1013,10 @@ How an admin uses all this is in the [wiki](../wiki/Home.md). Here are the decis
 - **Nothing is reloaded.** There is no command for it and nothing watches the file (the maintainer's decision). There is
   no command either that writes over a file changed by hand.
 - The file has no id of the world in it, so that an admin can copy it to another save as it is.
+- **Save As in the game takes the settings along** and replaces those of a world that is overwritten, as the whole of
+  that world is replaced. The copy keeps the name of its folder, without a `:`, as a load finds the settings by the name
+  (both the maintainer's decision). The settings are not also kept in the saved world, which would cover backups and
+  Save As in the Load Game menu: then removing the file would no longer give the defaults.
 - **Game setup.** Four settings of the game matter ([Set up the world](../wiki/Install-and-set-up.md#set-up-the-world)).
   The engine warns at the load and changes none of them, as they belong to the admin.
 

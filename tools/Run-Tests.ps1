@@ -172,6 +172,11 @@ Get-ChildItem -LiteralPath (Join-Path $repoRoot 'mods') -Recurse -File -Filter '
 
 # World: always a fresh copy, so every run starts from the same state.
 Copy-TestWorld
+# The worlds that settings-save-as makes. The first must not be there when it does.
+foreach ($copy in 'SYTest Copy A', 'SYTest Copy B') {
+    $path = Join-Path (Split-Path -Parent $world) $copy
+    if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
+}
 $by = if ($FarPlanet) { $farOffset } else { 0, 0, 0 }
 if ($FarPlanet) {
     $path = Join-Path $world 'SANDBOX_0_0_0_.sbs'
@@ -225,7 +230,7 @@ $runStart = [DateTime]::UtcNow
 $worldFiles = @((Join-Path $world 'Sandbox.sbc'), (Join-Path $world 'SANDBOX_0_0_0_.sbs'))
 $notSaved = $false
 $stopProblems = @()
-# The world's settings and variables as the second session loads them.
+# The world's settings and variables as they were last saved before the stop.
 $loadedWorld = ''
 # The result file as the first session left it.
 $firstText = ''
@@ -275,6 +280,9 @@ if ($outcome -eq 'NEXT') {
         Start-Server
         $outcome = Wait-Server 'DONE' $firstRun 'DONE'
         if ($outcome -eq 'DONE') {
+            # settings-save-as saved the world in this session, with a later table. Only one
+            # later than that shows that the stop saved its own.
+            $loadedWorld = [System.IO.File]::ReadAllText($worldFiles[0])
             $saved = Save-ByStop
             $stopProblems = @(Get-StopProblems (Get-RunLog 'Torch') $saved $loadedWorld)
         }

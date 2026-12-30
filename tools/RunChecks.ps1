@@ -282,8 +282,8 @@ function Move-World([string] $text, [double[]] $by) {
 # that the server stopped even when it gave up waiting for the game.
 # $saved: the text of the world's Sandbox.sbc after the stop, $null when the stop wrote
 # none: the server saves at a stop, after the last case, and so the table with it.
-# $before: the same file as the session loaded it. The game keeps the table it loaded until
-# the mod sets a new one, so only a later clock shows that the stop saved this session's.
+# $before: the same file as it was before the stop. The game keeps the table it has until
+# the mod sets a new one, so only a later clock shows that the stop saved its own.
 function Get-StopProblems([string] $torchLog, [string] $saved, [string] $before) {
     $problems = @(Get-StopLineProblems $torchLog)
     if (-not $saved) { $problems += 'the server did not save the world at the stop' }
@@ -291,8 +291,8 @@ function Get-StopProblems([string] $torchLog, [string] $saved, [string] $before)
         $clock = Get-TableClock $saved
         $loaded = Get-TableClock $before
         if ($null -eq $clock) { $problems += 'the world saved at the stop has no Scrapyard.Table' }
-        elseif ($null -eq $loaded) { $problems += 'the world the session loaded had no Scrapyard.Table' }
-        elseif ($clock -le $loaded) { $problems += "the stop saved an old Scrapyard.Table: its clock is $clock, that of the loaded one $loaded" }
+        elseif ($null -eq $loaded) { $problems += 'the world before the stop had no Scrapyard.Table' }
+        elseif ($clock -le $loaded) { $problems += "the stop saved an old Scrapyard.Table: its clock is $clock, that of the one before the stop $loaded" }
     }
     return $problems
 }

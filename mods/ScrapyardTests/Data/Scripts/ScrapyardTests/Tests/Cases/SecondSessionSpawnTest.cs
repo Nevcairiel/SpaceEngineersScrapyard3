@@ -19,9 +19,8 @@ namespace Scrapyard.Tests.Cases
     /// <summary>
     /// The engine spawns in a session that loaded its table: a truck through the session's
     /// runner, over the table and the tracker the load made, gets a record with an id above
-    /// every id the first session took, is placed and counts. The last case of the second
-    /// session, after table-saved-second has checked the next id as the load left it. It does
-    /// not save. Its grid is removed again.
+    /// every id the first session took, is placed and counts. It comes after
+    /// table-saved-second, which checks the next id as the load left it. It does not save. Its grid is removed again.
     /// </summary>
     public sealed class SecondSessionSpawnTest : IGameTest, IAbandonableGameTest
     {

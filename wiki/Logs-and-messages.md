@@ -19,7 +19,8 @@ Scrapyard writes into two logs on the server:
   newest `SpaceEngineersDedicated_….log` in the data folder of the server. In a world you host yourself, it is the
   newest `SpaceEngineers_….log` in `%AppData%\SpaceEngineers`. Players find the log of their own game there too.
 - The world log has the same, and more detail with debug on. It is in the folder of [the settings
-  file](Settings.md#the-settings-file). Each line starts with the ticks since the world was loaded.
+  file](Settings.md#the-settings-file). After "Save As" it stays in the folder of the world before, until you load the
+  new one. Each line starts with the ticks since the world was loaded.
 
 `/sy debug on` writes details about each cluster into the world log: its theme, seed and place, and why other places
 weren't used. It stays on after a restart until `/sy debug off`.
@@ -32,6 +33,9 @@ So a log is gone after two more loads. Copy it before if you need it. `/sy diagn
 | `World log limited to errors` | The file has almost reached 4 MiB, and only gets errors now | Load the world again. Turn debug off if you don't need it |
 | `World log full` | It gets nothing more | The same |
 | `World log unavailable` | The two files are damaged or can't be written | Stop the world and move both files away. If it happens again, check the permissions of the folder |
+| `settings: the world keeps the name of its folder, …` | You used "Save As" with a colon in the name | Nothing. The new world has that name, so that [its settings are found](Settings.md#the-settings-file) |
+| `settings: ERROR Could not write the settings of the new world. …` | "Save As" could not write the settings file | Stop the world. Copy the file from the folder of the world before, and remove the `.pending` and `.bak` files beside it. If the name of the new world ends in a dot, save it under another name instead |
+| `settings: ERROR The file could not be read at the load, so the new world did not get it.` | The settings file already had a problem when you loaded the world | The same, and check the permissions of the folder |
 
 ### Messages about content
 

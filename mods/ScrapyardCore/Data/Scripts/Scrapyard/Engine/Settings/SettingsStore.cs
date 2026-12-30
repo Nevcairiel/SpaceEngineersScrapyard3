@@ -200,6 +200,40 @@ namespace Scrapyard.Engine.Settings
             return file;
         }
 
+        // Whether the file is gone. One that can't be looked at counts as still there.
+        private bool Remove(string name)
+        {
+            try { _delete(name); }
+            catch (Exception e) { Report("failed to remove " + name + " (" + e.GetType().Name + ")"); }
+            byte[] left;
+            return Read(name, out left) && left == null;
+        }
+
+        /// <summary>
+        /// Writes the accepted file into world storage that has become another world's, and
+        /// replaces the files of a world that was there. File and Blocked stay as they are.
+        /// </summary>
+        internal void Carry()
+        {
+            byte[] bytes = File.Bytes;
+            if (bytes == null)
+            {
+                Report("ERROR The file could not be read at the load, so the new world did not get it.");
+                return;
+            }
+            if (Matches(_main, bytes)) return;
+
+            // First, and only without them the main file: at a load, a write that was cut
+            // off could pass for the start of the other world's backup.
+            bool alone = Remove(_pending);
+            alone &= Remove(_backup);
+            bool opened;
+            if (alone) Write(_main, bytes, out opened);
+            if (alone && Matches(_main, bytes)) Report("saved with the new world");
+            else Report("ERROR Could not write the settings of the new world. Stop it and copy " + _main
+                + " from the folder of the world before. Remove .pending and .bak.");
+        }
+
         // A null input requests reset. Return a failure reason or null, including
         // on a verified commit whose pending-file cleanup failed (see Blocked).
         internal string Save(Setting field, string input)
