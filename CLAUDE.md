@@ -48,7 +48,6 @@ the [handoff](docs/Handoff.md) has its state and the next step.
   a new one there for evidence, logs, patches and copies that no commit
   holds, named after its phase or task.
 - Leave personal saves alone.
-- Push this repository and SY-Content together, as they need each other.
 - **Read [Testing.md](docs/Testing.md) before** running the in-game suite
   or a player server, or uploading. The suite replaces the test world, so
   run it only on `SY-Torch-DevServer`, and never run both servers at once.
