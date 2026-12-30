@@ -68,7 +68,11 @@ the [handoff](docs/Handoff.md) has its state and the next step.
   missing or untested. **Minor:** everything else.
 - Fix critical and major findings, then have them re-checked. Fix minor
   ones only if cheap, without a re-check. List the rest in the report.
-  Fixes get commits of their own.
+- Fixes get commits of their own while the review runs. Once it is done,
+  fold them into the commit they fix, if that is not pushed yet and it
+  goes without conflicts. A fix of something older, or one worth its own
+  explanation, stays separate. The files must be the same before and
+  after.
 - A re-check covers only the fixes and what they touch. If critical or
   major findings remain after two re-checks, bring them to the maintainer.
 - Documents and pure moves are reviewed with the next task.
