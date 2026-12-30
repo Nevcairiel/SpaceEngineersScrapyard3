@@ -54,6 +54,10 @@ the [handoff](docs/Handoff.md) has its state and the next step.
 - Keep pure C# 6 logic in `Engine` and game calls in `Game`. `Engine`
   imports only `System`, `VRageMath` and `Scrapyard.Engine` namespaces.
   Mod scripts use no reflection.
+- `Vendor`, next to them, has the API files of other mods. Never edit
+  them, only replace one with a newer copy from its author. Each one is
+  named in the README under License, and its topic in the notes says
+  where it is from.
 - Verify APIs against the installed assemblies. In documents, tell apart
   what was read in the source, tested automatically or seen by a player.
 - Line endings are LF.

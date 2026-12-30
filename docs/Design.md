@@ -1194,8 +1194,8 @@ appears over a few ticks. At 2.5 km or more nobody sees that. The engine doesn't
     `InstallationSpawnsUnderwater`, `MinWaterDepth`, `MaxWaterDepth`, `MinWaterCoverage` and `MaxWaterCoverage`
     (`Spawning/Profiles/SpawnConditionsProfile.cs`, used in `Spawning/PathPlacements.cs` and
     `Spawning/SpawnConditions.cs`). `CanSpawnUnderwater` and `MustSpawnUnderwater` there are for ships and creatures.
-    The API of the water mod is reached by mod message 50271. MES has a copy of its client (`API/WaterApi.cs`) with
-    `HasWater`, `IsUnderwater`, `GetDepth`, `GetClosestSurfacePoint` and `SphereIntersectsWater`.
+    The API file of the water mod is already in the core, but nothing uses it yet. What it does and how the mod keeps
+    its water is in the [notes on water](notes/water.md).
 - **Loading the ground under a building that spawns alone,** and clearing a tree on a client that already has the ground
   ([§6.1](#61-creating-grids)).
 - **Loading content anew within a session.** It would have to account for running jobs, queued loot, live clusters and
@@ -1247,6 +1247,7 @@ the core never depends on the name of its own mod or folder.
 - `Engine` is pure logic: reading and checking content, rolling, geometry, the rule of travel, counting, the life of
   clusters, choosing loot. It reaches the game only through small interfaces for terrain, time and prefab data.
 - `Game` is a thin layer behind those interfaces, with what only the game can do.
+- `Vendor` has the API files of other mods, unchanged.
 
 **Layers of tests.**
 

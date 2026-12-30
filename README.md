@@ -78,3 +78,6 @@ Scrapyard is under the [MIT license](LICENSE).
 [ScrapyardExample](mods/ScrapyardExample/Data/Prefabs) and
 [ScrapyardExampleAddOn](mods/ScrapyardExampleAddOn/Data/Prefabs). They come from the old Scrapyard mod and belong to the
 people who built them.
+
+It doesn't cover [WaterModAPI.cs](mods/ScrapyardCore/Data/Scripts/Scrapyard/Vendor/WaterModAPI.cs) either. That file
+is the API of the [Water Mod](https://github.com/jakariamods/SE-Water) for other mods and belongs to its author.
