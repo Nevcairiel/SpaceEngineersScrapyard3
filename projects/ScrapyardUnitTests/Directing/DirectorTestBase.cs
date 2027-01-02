@@ -100,6 +100,7 @@ namespace Scrapyard.UnitTests.Directing
             SpawnChancePerTrigger = 0.6,
             RetryDelayTicks = 3600,
             SpawnCooldownTicks = 7200,
+            MaxPlayerAltitude = 0,
             AreaRadius = 15000,
             MaxClustersPerArea = 10,
             MaxSpawnsInFlight = 1,

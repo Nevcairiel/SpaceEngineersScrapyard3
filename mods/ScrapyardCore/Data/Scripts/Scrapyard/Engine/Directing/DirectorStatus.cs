@@ -44,7 +44,7 @@ namespace Scrapyard.Engine.Directing
         /// <summary>All jobs, players and themes. No chat limits.</summary>
         /// <param name="table">Whose clock the director's ticks are on.</param>
         /// <param name="places">The world's players as of now. Of an identity listed twice the first counts.</param>
-        /// <param name="planet">The world's planet of an entity id, null for none: asked only for the planet of a player who is alive on it and has a travel point there.</param>
+        /// <param name="planet">The world's planet of an entity id, null for none: asked once for each player who is alive on one.</param>
         public static List<string> Lines(Director director, ClusterTable table, IList<PlayerState> places, Func<long, PlanetGround> planet)
         {
             var lines = new List<string> { Header(director) };
@@ -148,6 +148,12 @@ namespace Scrapyard.Engine.Directing
                     facts.Add("in a safe zone");
             }
 
+            // Asked for once: the world looks it up each time.
+            PlanetGround ground = isConnected && state.Alive && state.Planet != 0 ? planet(state.Planet) : null;
+            double height;
+            if (ground != null && Travel.TooHigh(state.Position, ground.Terrain.SurfaceAt(state.Position), ground.Centre, director.Settings.MaxPlayerAltitude, out height))
+                facts.Add("too high (" + (height / 1000).ToString("0.0", Invariant) + " km above the ground)");
+
             if (record == null)
             {
                 facts.Add("new to the director, first attempt free");
@@ -158,7 +164,7 @@ namespace Scrapyard.Engine.Directing
             if (!record.HasPoint)
                 facts.Add("no travel point");
             else if (isConnected && state.Alive && state.Planet != 0)
-                facts.Add(Way(record, state, planet, director.Settings.TravelDistanceTrigger, brief));
+                facts.Add(Way(record, state, ground, director.Settings.TravelDistanceTrigger, brief));
 
             if (!record.FirstUsed)
                 facts.Add("first attempt free");
@@ -188,14 +194,13 @@ namespace Scrapyard.Engine.Directing
         // How far the player is from their travel point now, along the surface, as the
         // director measures it (Travel.FarEnough); rounded down, so that it does not read as
         // the trigger before it is.
-        private static string Way(PlayerTravel record, PlayerState state, Func<long, PlanetGround> planet, double trigger, bool brief)
+        private static string Way(PlayerTravel record, PlayerState state, PlanetGround ground, double trigger, bool brief)
         {
             if (record.Planet != state.Planet)
                 return "travel point on another planet";
 
             // Within a metre of the centre the angle the distance is measured by means nothing
             // much, so there the distance is not known.
-            PlanetGround ground = planet(state.Planet);
             const string NotKnown = "distance not known";
             if (ground == null || !(ground.Radius > 0) || !ground.Centre.IsValid() || !record.Point.IsValid() || !state.Position.IsValid()
                 || (record.Point - ground.Centre).LengthSquared() < 1 || (state.Position - ground.Centre).LengthSquared() < 1)

@@ -53,6 +53,11 @@ namespace Scrapyard.Engine.Settings
                     + "Travel during this time counts. Players in fast vehicles are mostly held back by this and not "
                     + "by the distance. 0 means no pause.",
                 s => s.Director.SpawnCooldownTicks, (s, v) => s.Director.SpawnCooldownTicks = v, 0, int.MaxValue));
+            fields.Add(Field<double>(defaults, "Director.MaxPlayerAltitude", "metres", SettingType.Double,
+                "How high above the ground a player can be and still get new clusters. Without this limit, long flights "
+                    + "leave clusters behind that nobody has seen. Travel higher up still counts, so a cluster can "
+                    + "spawn once the player comes down. 0 means no limit.",
+                s => s.Director.MaxPlayerAltitude, (s, v) => s.Director.MaxPlayerAltitude = v, 0, MaxDistanceMetres));
             fields.Add(Field<double>(defaults, "Director.MinSpawnDistance", "metres", SettingType.Double,
                 "The shortest distance between a new cluster and the player it spawns for. Measured along the ground to "
                     + "the edge of the cluster. Can't be above MaxSpawnDistance. To bring clusters closer, lower "

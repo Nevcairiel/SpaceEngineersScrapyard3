@@ -17,6 +17,7 @@ namespace Scrapyard.UnitTests.Directing
     /// </summary>
     public class DirectorStatusTests : DirectorTestBase
     {
+        private static readonly Vector3D Top = CentreA + Up * RadiusA;
         private const string On0 = "Director on, 0 in flight";
         private const string On1 = "Director on, 1 in flight";
         private const string NoThemes = "No themes tried";
@@ -212,6 +213,32 @@ namespace Scrapyard.UnitTests.Directing
             Put(Player(7, OnA(0)));
 
             Assert.Equal(new[] { On0, "P7: no travel point, first attempt free", NoThemes }, Status());
+        }
+
+        [Fact]
+        public void APlayerWhoIsTooHigh()
+        {
+            _settings.MaxPlayerAltitude = 4000;
+            Meet(7, 8, 9);
+            Known(Rec(7), OnA(0), 1);
+            Put(Player(7, Top + Up * 8240));
+            Put(Player(8, Top + Up * 3999));
+            Put(Player(9, Top + Up * 8240, alive: false));
+            Put(Player(10, Top + Up * 40000));
+            // 5 km over the ball, and 3 over its ground there.
+            _terrainA.Fix(Top + Up * 5000, Top + Up * 2000);
+            Put(Player(11, Top + Up * 5000));
+
+            Assert.Equal(new[]
+            {
+                On0,
+                "P7: too high (8.2 km above the ground), 0 of 6000 m from the travel point",
+                "P8: no travel point, first attempt free",
+                "P9: dead, no travel point, first attempt free",
+                "P10: too high (40.0 km above the ground), " + NewFacts,
+                "P11" + New,
+                NoThemes,
+            }, Status());
         }
 
         [Fact]

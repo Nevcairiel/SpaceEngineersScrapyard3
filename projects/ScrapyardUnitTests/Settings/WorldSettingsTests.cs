@@ -63,7 +63,7 @@ namespace Scrapyard.UnitTests.Settings
                 .Concat(typeof(SpawnSettings).GetFields().Select(f => "Spawn." + f.Name))
                 .Concat(typeof(TrackingSettings).GetFields().Select(f => "Tracking." + f.Name));
             var keys = SettingsCatalogue.All.Select(f => f.Key).ToArray();
-            Assert.Equal(34, keys.Length);
+            Assert.Equal(35, keys.Length);
             Assert.Equal(keys.Length, keys.Distinct().Count());
             // The rest are plain fields under other names: EveryPlainFieldIsChangedByOneSetting.
             Assert.Empty(names.Except(keys));

@@ -495,15 +495,19 @@ alive.
 4. **Travelled far enough, or an attempt is open.** The distance from the travel point is measured along the surface:
    the angle between the two places as seen from the centre of the planet, times its average radius. So height doesn't
    count. This is MES's rule. Whoever stays in one place or potters around a base causes no spawns.
-5. **Room in the area.** Clusters are counted whose centre is within `AreaRadius`, straight through space, of the ground
+5. **Not too high:** at most `MaxPlayerAltitude` above the ground below the player. Otherwise a long flight would leave
+   clusters behind that nobody has seen, and fill the areas of those on the ground. MES has the same limit, at 6 km. It
+   is no failed attempt: nothing is rolled and no pause begins. As the distance goes on counting, one attempt is waiting
+   when the player comes down, however far they flew. Jobs under way go on.
+6. **Room in the area.** Clusters are counted whose centre is within `AreaRadius`, straight through space, of the ground
    below the player. So one who flies high is counted where they would be on foot. If the limit is reached, the attempt
    has failed. This is found before the roll, so the roll is still to come at the next one. What counts is below.
-6. **A free slot.** With `MaxSpawnsInFlight` jobs in flight the player waits. A job is in flight from the evaluation
+7. **A free slot.** With `MaxSpawnsInFlight` jobs in flight the player waits. A job is in flight from the evaluation
    that makes it until its spawn has ended. Loot doesn't count, and neither do the jobs of `/sy theme`, `/sy structure`
    and `/sy repeat`, as they are rare.
-7. **The chance roll,** once for each distance travelled and not once per evaluation. It keeps clusters from appearing
+8. **The chance roll,** once for each distance travelled and not once per evaluation. It keeps clusters from appearing
    like clockwork. The first attempt of a session and an attempt that is already open skip it.
-8. **A placement job** is made for this place and direction, with a seed of its own.
+9. **A placement job** is made for this place and direction, with a seed of its own.
 
 **What counts in the area,** whoever placed it:
 
@@ -555,8 +559,8 @@ Switched on again, it evaluates nobody at once.
 **A cluster that was asked for.** `/sy spawn` is for tests and for filling a new world (`Director.Request`). It draws one
 of the players who are eligible and whose area has room, and makes a job for them.
 
-- It skips the distance travelled, the chance, both pauses and the switch. The rest is the director's own: theme, site,
-  checks, the limit of the area, and the one slot. So a request is refused while any job is in flight.
+- It skips the distance travelled, the altitude, the chance, both pauses and the switch. The rest is the director's own:
+  theme, site, checks, the limit of the area, and the one slot. So a request is refused while any job is in flight.
 - A landing has an outcome like any other: the attempt is used, the travel point moves and the cooldown begins. A
   failure costs the player nothing, as they didn't ask for it: no `RetryDelayTicks`, and an open attempt stays open.
 - The draws come from a random of the commands, so the director's own rolls stay as they would have been.
@@ -574,7 +578,7 @@ A cell is rolled once when it first comes within the ring of a player, and again
 - *Gains:* a player who moves around one small area can't refill it each time the memory expires, odds mean exactly what
   the content says, and relogging can't reroll.
 - *Not chosen at first,* as the roll with the limit per area is the behaviour of MES that has proven itself.
-- It would replace steps 5 and 7.
+- It would replace steps 6 and 8.
 
 ### 5.2 Choosing a site
 

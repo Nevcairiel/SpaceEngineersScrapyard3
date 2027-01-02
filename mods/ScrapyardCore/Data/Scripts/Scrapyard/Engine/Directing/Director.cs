@@ -339,8 +339,8 @@ namespace Scrapyard.Engine.Directing
         }
 
         /// <summary>
-        /// Starts a job for a player drawn at random, whatever they travelled, whatever they
-        /// wait for and whether the director is on. Who could get one is who an evaluation
+        /// Starts a job for a player drawn at random, whatever they travelled, however high they
+        /// are, whatever they wait for and whether the director is on. Who could get one is who an evaluation
         /// takes (alive, on a planet the world knows, in no safe zone) and whose area has room:
         /// one whose area is full is passed over for another. The job is one like any other,
         /// stepped by <see cref="Update"/>, and its landing counts like any other. When it
@@ -848,11 +848,15 @@ namespace Scrapyard.Engine.Directing
             if (!record.Open && !Travel.FarEnough(record, state, planet, _settings.TravelDistanceTrigger))
                 return false;
 
-            // 5. The area. Its sample is counted in what the update returns.
+            // 5. Not too high above the ground. No failed attempt: no outcome and no delay. Its
+            // sample, which the area uses too, is counted in what the update returns.
             _areaSamples++;
             Vector3D areaPoint = AreaPoint(planet, state.Position);
-            if (!Going)
+            double height;
+            if (!Going || Travel.TooHigh(state.Position, areaPoint, planet.Centre, _settings.MaxPlayerAltitude, out height))
                 return false;
+
+            // 6. The area.
             int clusters = Area(areaPoint);
             if (clusters >= _settings.MaxClustersPerArea)
             {
@@ -860,7 +864,7 @@ namespace Scrapyard.Engine.Directing
                 return false;
             }
 
-            // 6. The placements in flight. A busy slot is no failed attempt: no retry delay; the
+            // 7. The placements in flight. A busy slot is no failed attempt: no retry delay; the
             // player waits for a slot and is looked at again at their next evaluation, or at the
             // first run that begins with a slot free.
             if (_jobs.Count >= _settings.MaxSpawnsInFlight)
@@ -869,7 +873,7 @@ namespace Scrapyard.Engine.Directing
                 return true;
             }
 
-            // 7. The chance, unless the attempt is open or it is the player's first.
+            // 8. The chance, unless the attempt is open or it is the player's first.
             if (!record.Open)
             {
                 // A used first attempt came with a landing, which gave the record its point.
@@ -884,7 +888,7 @@ namespace Scrapyard.Engine.Directing
                 record.Open = true;
             }
 
-            // 8. The job, stepped from the next update on; none when the director was switched
+            // 9. The job, stepped from the next update on; none when the director was switched
             // off or unloaded meanwhile, from within.
             if (!Going)
                 return false;

@@ -37,6 +37,12 @@ namespace Scrapyard.Engine.Directing
         /// </summary>
         public int SpawnCooldownTicks = 7200;
 
+        /// <summary>
+        /// Metres above the ground under them up to which a player gets an attempt. Their travel
+        /// is noted and counted higher up too. 0 or below: no limit.
+        /// </summary>
+        public double MaxPlayerAltitude = 4000;
+
         /// <summary>Metres around a player within which clusters are counted for the area's limit.</summary>
         public double AreaRadius = 15000;
 

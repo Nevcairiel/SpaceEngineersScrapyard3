@@ -16,6 +16,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(0.6, settings.SpawnChancePerTrigger);
             Assert.Equal(3600, settings.RetryDelayTicks);
             Assert.Equal(7200, settings.SpawnCooldownTicks);
+            Assert.Equal(4000, settings.MaxPlayerAltitude);
             Assert.Equal(15000, settings.AreaRadius);
             Assert.Equal(15, settings.MaxClustersPerArea);
             Assert.Equal(1, settings.MaxSpawnsInFlight);

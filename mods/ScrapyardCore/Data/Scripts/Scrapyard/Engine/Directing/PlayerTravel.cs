@@ -115,6 +115,17 @@ namespace Scrapyard.Engine.Directing
         }
 
         /// <summary>
+        /// Whether a player is higher above the ground under them than
+        /// <paramref name="most"/> metres, with the height. For a most of 0 or below, and where
+        /// the height is no number, they never are.
+        /// </summary>
+        public static bool TooHigh(Vector3D position, Vector3D ground, Vector3D centre, double most, out double height)
+        {
+            height = Vector3D.Distance(position, centre) - Vector3D.Distance(ground, centre);
+            return most > 0 && height > most;
+        }
+
+        /// <summary>
         /// The player has travelled far enough for an attempt: they have no travel point yet,
         /// or it is on another planet than theirs, or they are at least <paramref name="trigger"/>
         /// metres from it along the surface. A travel point that can't be measured from is far

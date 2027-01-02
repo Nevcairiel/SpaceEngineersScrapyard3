@@ -11,6 +11,7 @@ spawns with a certain chance, mostly ahead of them. If the chance says no, they 
 | Travel until the next cluster, in a straight line | 1.5 km | `Director.TravelDistanceTrigger` |
 | Chance that it spawns | 60 % | `Director.SpawnChancePerTrigger` |
 | Pause after a cluster | 2 minutes | `Director.SpawnCooldownTicks` |
+| Highest altitude of the player, above the ground | 4 km | `Director.MaxPlayerAltitude` |
 | Distance to the player who travels | 2.5 to 9 km | `Director.MinSpawnDistance`, `Director.MaxSpawnDistance` |
 | At least this far from every player | 2.5 km | `Director.MinPlayerDistance` |
 | At least this far from all grids and other clusters | 2 km | `Director.MinGridClearance` |
@@ -24,6 +25,8 @@ spawns with a certain chance, mostly ahead of them. If the chance says no, they 
 - To bring clusters closer, lower both `Director.MinSpawnDistance` and `Director.MinPlayerDistance`. With
   [signals](Signals.md) on, keep both above `Signals.DiscoveryRange`. Otherwise a cluster counts as visited as soon as
   it spawns.
+- A player who flies higher than that gets no clusters, but the distance still counts. So a cluster can spawn as soon as
+  they come down.
 - With the water mod, clusters only come to dry land, a little away from the shore. The tide doesn't reach them, but the
   waves of a storm can for a while.
 - A player who is dead, not on a planet or in a safe zone gets no cluster. A ship steered from far away doesn't count as

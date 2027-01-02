@@ -406,8 +406,8 @@ entry in `SettingsCatalogue.Build`. The rest follows from that entry. Then look 
 - **`Director.MaxSpawnsInFlight` takes only 1.** Two reservations may overlap in their clearance, see [the
   design](../Design.md#52-choosing-a-site).
 - **A zero that means something.** `EvaluationIntervalTicks` evaluates in each run. `RetryDelayTicks` and
-  `SpawnCooldownTicks` switch the wait off. `HeadingLifeTicks` keeps a heading for one evaluation only.
-  `MaxClustersPerArea` stops all attempts, with a warning. `ContainersPerTick` stops the loot.
+  `SpawnCooldownTicks` switch the wait off. `MaxPlayerAltitude` is no limit. `HeadingLifeTicks` keeps a heading for one
+  evaluation only. `MaxClustersPerArea` stops all attempts, with a warning. `ContainersPerTick` stops the loot.
 - **`GroundSamples.MostForOnePiece` (100,000) is no setting,** on purpose. It protects against a footprint that is far
   too large. Make it one only if a measurement asks for it.
 

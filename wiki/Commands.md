@@ -61,8 +61,9 @@ alone. Place a theme that uses it instead.
 ## Place a cluster around a random player
 
 `/sy spawn` places a cluster in the same way as the director: a random theme, with the distances and limits from the
-settings. Nobody has to travel for it, and it also works while the director is off. This is useful for a test or to fill
-a new world. For the player it counts like any other cluster: their pause and their travel start again.
+settings. Nobody has to travel for it, the altitude of the player doesn't matter, and it also works while the director
+is off. This is useful for a test or to fill a new world. For the player it counts like any other cluster: their pause
+and their travel start again.
 
 If you get no answer, it worked. `/sy clusters` shows what has spawned near you, and `/sy diagnostics` the last cluster
 of each player.
@@ -127,7 +128,8 @@ You: 1210/1500 m, cooldown 87 s
 - `retry not before 42 s`: the last attempt failed. With `attempt open`, there was no good place, and the director tries
   again without more travel. Without it, the area around you is usually full.
 - `waiting for a placement slot`: the director is placing a cluster for somebody else first.
-- `in a safe zone`, `not on a planet` or `dead`: why you get no cluster at the moment.
+- `in a safe zone`, `not on a planet`, `dead` or `too high (8.2 km above the ground)`: why you get no cluster at the
+  moment. The highest altitude is `Director.MaxPlayerAltitude`.
 - `last: …`: how the last attempt ended. Only in `/sy diagnostics`.
 
 The director checks each player every 15 seconds, so nothing happens at once.
