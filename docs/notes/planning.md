@@ -602,7 +602,8 @@ engine clears trees is in [grids](grids.md).
 - **Pieces that stand a few decimetres in the ground on steep slopes,** and on the Moon and Triton from moderate slopes
   on. The query can't see the surface detail. Accepted, as authors keep it small with `MaxSlope`.
 - **Ground that players dug isn't looked at.** The [design](../Design.md#52-choosing-a-site) says why. Neither are the
-  material of the ground and boulders. Water is [planned](../Design.md#12-not-built).
+  material of the ground and boulders. The director keeps clusters [off the water](../Design.md#52-choosing-a-site).
+  Clusters in the water are [not built](../Design.md#12-not-built).
 - **No thread of its own for planning.** The maintainer decided this with the figures under [What planning
   costs](#what-planning-costs). It would save well under a millisecond in most ticks. It would need rules for
   cancelling, for exceptions and for checking the site again.

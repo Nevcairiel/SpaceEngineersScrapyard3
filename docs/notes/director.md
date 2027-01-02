@@ -179,8 +179,9 @@ straight line. For any distance that matters here it is the same. What follows w
 
 ## The checks of a site
 
-The two checks of the engine and the two of the game's side are in `SiteChecks.cs`, `GridsCheck` and `SafeZonesCheck`.
-What the game says about safe zones is in the notes on [planning](planning.md).
+The three checks of the engine are in `SiteChecks.cs`, and the two of the game's side are `GridsCheck` and
+`SafeZonesCheck`. What the game says about safe zones is in the notes on [planning](planning.md), and what `WaterCheck`
+rests on in those on [water](water.md).
 
 **Grids near a place** are found with
 `MyGamePruningStructure.GetAllTopMostEntitiesInSphere(ref sphere, list, MyEntityQueryType.Both)`:
@@ -204,7 +205,7 @@ What the game says about safe zones is in the notes on [planning](planning.md).
 live cluster, though `GridsCheck` keeps off every grid that stands there. It looks like the same work twice. It isn't:
 the ground of a cluster stays taken when one of its grids was towed away.
 
-**What further checks could use.** Dug ground, water, trees and boulders are not checked, as the maintainer decided for
+**What further checks could use.** Dug ground, trees and boulders are not checked, as the maintainer decided for
 the first version.
 
 - *Dug ground* shows in these calls, which gave the following 1 m under the surface or at it (tested once):
@@ -217,7 +218,6 @@ the first version.
 - *Trees and boulders* exist only in environment sectors. There are none 2.5 km from every player, unless something
   dynamic is there, so a check would find nothing (read). Trees are cleared at the spawn instead, see the notes on
   [grids](grids.md).
-- *Water:* the water mod answers on mod message 50271 (`WaterAPI` in the MES source).
 
 ## The search for a site
 

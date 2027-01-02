@@ -392,7 +392,7 @@ namespace Scrapyard.Game
                 var settings = World.Director;
                 GridClearance = new GridsCheck(settings.MinGridClearance);
                 _world = new GameDirectorWorld(Important);
-                var checks = new List<ISiteCheck> { GridClearance, new SafeZonesCheck() };
+                var checks = new List<ISiteCheck> { GridClearance, new SafeZonesCheck(), new WaterCheck(PlanetWater.HighestRadius) };
                 Director = new Director(Content, Tracking.Table, _world, new GameFactions(), checks, Spawns.Spawn, settings, new Random(), log);
                 Director.Enabled = World.DirectorEnabled;
                 Director.TraceEnabled = () => World.Debug;

@@ -1,5 +1,8 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Scrapyard.Engine.Planning;
+using Scrapyard.Engine.Prefabs;
 using Scrapyard.Engine.Tracking;
 using VRageMath;
 
@@ -189,6 +192,83 @@ namespace Scrapyard.Engine.Directing
 
             distance = Vector3D.Distance(centre, candidate.Centre);
             return distance < candidate.Radius + radius;
+        }
+    }
+
+    /// <summary>
+    /// No ground under water. A candidate without a plan is asked for the ground at its centre
+    /// and at eight points on its circle; one with a plan for the ground at the plan's centre
+    /// and under the four lower corners of every piece. Ground exactly at the water's radius
+    /// is dry, and ground that could not be read refuses nothing. The water is asked for at
+    /// each call, as it can change; without any the terrain is not sampled.
+    /// </summary>
+    public sealed class WaterCheck : ISiteCheck
+    {
+        private const int EdgePoints = 8;
+
+        private readonly Func<PlanetGround, double?> _waterRadius;
+
+        /// <param name="waterRadius">How far from the planet's centre its water reaches at most, in metres. Null: it has none.</param>
+        public WaterCheck(Func<PlanetGround, double?> waterRadius)
+        {
+            _waterRadius = waterRadius;
+        }
+
+        public string Name
+        {
+            get { return "water"; }
+        }
+
+        public string Refuse(SiteCandidate candidate)
+        {
+            double? water = _waterRadius(candidate.Planet);
+            if (water == null)
+                return null;
+
+            return UnderWater(candidate.Planet, candidate.Centre, water.Value, "at its centre")
+                ?? (candidate.Plan == null ? AtTheEdge(candidate, water.Value) : UnderThePieces(candidate, water.Value));
+        }
+
+        private static string AtTheEdge(SiteCandidate candidate, double water)
+        {
+            Vector3D up = candidate.Planet.Terrain.UpAt(candidate.Centre);
+            Vector3D ahead = Vector3D.Normalize(Vector3D.CalculatePerpendicularVector(up));
+            Vector3D right = Vector3D.Cross(ahead, up);
+            for (int i = 0; i < EdgePoints; i++)
+            {
+                double angle = 2 * Math.PI * i / EdgePoints;
+                Vector3D point = candidate.Centre + (ahead * Math.Cos(angle) + right * Math.Sin(angle)) * candidate.Radius;
+                string why = UnderWater(candidate.Planet, point, water, "at its edge");
+                if (why != null)
+                    return why;
+            }
+            return null;
+        }
+
+        private static string UnderThePieces(SiteCandidate candidate, double water)
+        {
+            foreach (PlannedPiece piece in candidate.Plan.Pieces)
+            {
+                PieceMeasure measure = piece.Structure == null ? null : piece.Structure.Piece;
+                if (measure == null)
+                    continue;
+
+                BoundingBox box = measure.MeasuredBox;
+                for (int corner = 0; corner < 4; corner++)
+                {
+                    var local = new Vector3D((corner & 1) == 0 ? box.Min.X : box.Max.X, box.Min.Y, (corner & 2) == 0 ? box.Min.Z : box.Max.Z);
+                    string why = UnderWater(candidate.Planet, Vector3D.Transform(local, piece.World), water, "under " + piece.Structure.PieceName);
+                    if (why != null)
+                        return why;
+                }
+            }
+            return null;
+        }
+
+        private static string UnderWater(PlanetGround planet, Vector3D point, double water, string where)
+        {
+            double depth = water - Vector3D.Distance(planet.Terrain.SurfaceAt(point), planet.Centre);
+            return depth > 0 ? "the ground " + where + " is up to " + depth.ToString("0.0", CultureInfo.InvariantCulture) + " m under water" : null;
         }
     }
 }

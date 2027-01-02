@@ -65,7 +65,7 @@ If there was no good place, `/sy diagnostics` shows how many places failed for w
 in the log:
 
 ```text
-no site in 96 candidates: players 2, clusters 0, grids 5, safezones 0, the ground 89
+no site in 96 candidates: players 2, clusters 0, grids 5, safezones 0, water 0, the ground 89
 ```
 
 This is normal now and then. If a theme never finds a place, look at the highest number:
@@ -76,6 +76,7 @@ This is normal now and then. If a theme never finds a place, look at the highest
 | `players` or `grids` | There are many players or grids around. Travel on, or lower `Director.MinPlayerDistance` or `Director.MinGridClearance` |
 | `clusters` | There are clusters everywhere around. Travel on, or [remove some](Commands.md#remove-a-cluster) |
 | `safezones` | There are large safe zones around. Travel on |
+| `water` | The water mod has put much of the land around under water. Travel to a larger piece of dry land |
 
 If the line starts with `earlier rejections:`, a place was found after these.
 

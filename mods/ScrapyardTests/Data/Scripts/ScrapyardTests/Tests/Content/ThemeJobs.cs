@@ -71,6 +71,7 @@ namespace Scrapyard.Tests.Content
                     new ClustersCheck(new ClusterTable(), reservations, _settings.MinGridClearance),
                     new GridsCheck(_settings.MinGridClearance),
                     new SafeZonesCheck(),
+                    new WaterCheck(PlanetWater.HighestRadius),
                 },
                 Reservations = reservations,
                 Factions = new GameFactions(),

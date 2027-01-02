@@ -622,15 +622,17 @@ spread.
      so a long grid that lies diagonally to them keeps more ground free than it covers. Projections and grids that are
      being removed don't count.
    - `safezones`: no enabled safe zone touches it.
+   - `water`: with the water mod, the ground at its centre and at eight points on its edge is above the highest water of
+     calm weather, waves and tide included. So a cluster keeps away from a shore by its own radius.
 
    A candidate that passes **reserves its site** and is planned in full ([§5.3](#53-planning-a-cluster)).
 5. **Take the best of several sites.** A plan that leaves no piece out is taken at once. One with holes is kept, and the
    job goes on until `PlansPerJob` candidates had a plan. Then the one with the most pieces is taken. The pieces that
    stand are counted and not those that were dropped, as a dropped piece can have pieces of its own that were never
    tried. After `MaxCandidatesPerJob` the best plan so far counts, or the job ends without a spawn.
-6. **The last check.** The reservation moves to the plan's own centre and reach, and every check is asked once more. A
-   refusal fails the attempt, also when a less complete plan was made before. Then the plan goes to the spawn runner,
-   and nothing is checked again.
+6. **The last check.** The reservation moves to the plan's own centre and reach, and every check is asked once more.
+   `water` looks under the corners of each piece then, and no longer at the edge. A refusal fails the attempt, also when
+   a less complete plan was made before. Then the plan goes to the spawn runner, and nothing is checked again.
 
 **A reservation** refuses overlap only and not the clearance. Two jobs at once could come to stand closer than
 `MinGridClearance`, since each passes its checks before the other's cluster exists. A kept plan isn't reserved either.
@@ -1176,8 +1178,9 @@ appears over a few ticks. At 2.5 km or more nobody sees that. The engine doesn't
 
 ## 12. Not built
 
-- **Water.** It offers what MES offers for its planetary installations. When the water mod is loaded, a theme says where
-  it may stand, in any combination of three. With more than one, a site that fits any of them passes:
+- **Clusters in the water.** Today the director keeps every cluster on dry land ([§5.2](#52-choosing-a-site)). This
+  would offer what MES offers for its planetary installations. When the water mod is loaded, a theme says where it may
+  stand, in any combination of three. With more than one, a site that fits any of them passes:
   - *On land,* the default: the site isn't under water.
   - *On the surface:* the pieces are placed at the height of the water. The material and the slope of the ground don't
     matter there.
@@ -1194,8 +1197,7 @@ appears over a few ticks. At 2.5 km or more nobody sees that. The engine doesn't
     `InstallationSpawnsUnderwater`, `MinWaterDepth`, `MaxWaterDepth`, `MinWaterCoverage` and `MaxWaterCoverage`
     (`Spawning/Profiles/SpawnConditionsProfile.cs`, used in `Spawning/PathPlacements.cs` and
     `Spawning/SpawnConditions.cs`). `CanSpawnUnderwater` and `MustSpawnUnderwater` there are for ships and creatures.
-    The API file of the water mod is already in the core, but nothing uses it yet. What it does and how the mod keeps
-    its water is in the [notes on water](notes/water.md).
+    What the API of the water mod does and how the mod keeps its water is in the [notes on water](notes/water.md).
 - **Loading the ground under a building that spawns alone,** and clearing a tree on a client that already has the ground
   ([§6.1](#61-creating-grids)).
 - **Loading content anew within a session.** It would have to account for running jobs, queued loot, live clusters and

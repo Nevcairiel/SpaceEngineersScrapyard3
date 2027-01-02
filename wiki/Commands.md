@@ -41,8 +41,8 @@ All commands start with `/sy`. Only players with the rank Admin or Owner can use
 - The same seed gives the same cluster again, as long as the place and the mods are the same. Only the loot is always
   random.
 
-**These two commands don't keep away from players, bases or safe zones.** Choose a place with a few hundred metres of
-free ground.
+**These two commands don't keep away from players, bases, safe zones or water.** Choose a place with a few hundred
+metres of free ground.
 
 You get two answers. The first has the id, the seed and the exact place, so you can place the same cluster again. The
 second says how it went:

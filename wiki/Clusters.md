@@ -24,6 +24,8 @@ spawns with a certain chance, mostly ahead of them. If the chance says no, they 
 - To bring clusters closer, lower both `Director.MinSpawnDistance` and `Director.MinPlayerDistance`. With
   [signals](Signals.md) on, keep both above `Signals.DiscoveryRange`. Otherwise a cluster counts as visited as soon as
   it spawns.
+- With the water mod, clusters only come to dry land, a little away from the shore. The tide doesn't reach them, but the
+  waves of a storm can for a while.
 - A player who is dead, not on a planet or in a safe zone gets no cluster. A ship steered from far away doesn't count as
   the player.
 - An admin can place a cluster at any time with [`/sy spawn`](Commands.md#place-a-cluster-around-a-random-player).
